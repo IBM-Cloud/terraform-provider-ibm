@@ -2456,6 +2456,13 @@ func Validator() validate.ValidatorDict {
 				"ibm_sds_volume":         sdsaas.ResourceIBMSdsVolumeValidator(),
 				"ibm_sds_volume_mapping": sdsaas.ResourceIBMSdsVolumeValidator(),
 				"ibm_sds_host":           sdsaas.ResourceIBMSdsHostValidator(),
+
+				"ibm_brs_migration":              brsmigration.ResourceIbmBrsMigrationValidator(),
+				"ibm_brs_migration_discover":     brsmigration.ResourceIbmBrsMigrationDiscoverValidator(),
+				"ibm_brs_migration_host":         brsmigration.ResourceIbmBrsMigrationHostValidator(),
+				"ibm_brs_migration_volume":       brsmigration.ResourceIbmBrsMigrationVolumeValidator(),
+				"ibm_brs_migration_workload":     brsmigration.ResourceIbmBrsMigrationWorkloadValidator(),
+				"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRunValidator(),
 			},
 			DataSourceValidatorDictionary: map[string]*validate.ResourceValidator{
 				"ibm_is_subnet":                     vpc.DataSourceIBMISSubnetValidator(),
