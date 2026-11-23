@@ -6,9 +6,9 @@ package kms
 import (
 	"context"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -202,68 +202,263 @@ func DataSourceIBMKmsInstancePolicies() *schema.Resource {
 }
 
 func resourceIBMKmsInstancePolicyRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	var instID string
+	var pt string
+	if idPtr, ok := d.GetOk("instance_id"); !ok {
+		return diag.Errorf("[ERROR] Error retrieving instance policies: %s", "instance_id attribute not found")
+	} else {
+		instID = idPtr.(string)
+	}
+	if ptPtr, ok := d.GetOk("policy_type"); !ok {
+		return diag.Errorf("[ERROR] Error retrieving instance policies: %s", "policy_type attribute not found")
+	} else {
+		pt = ptPtr.(string)
+	}
+	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	policyType := d.Get("policy_type").(string)
-	if policyType != "" {
-		switch policyType {
 
-		case "dualAuthDelete":
-			var dualAuthInstancePolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetDualAuthInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
+	po := &kp.GetInstancePolicyOptions{
+		Policy:          &pt,
+		BluemixInstance: &instID,
+	}
+	result, _, err := kpAPI.GetInstancePolicyWithContext(context, po)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error retrieving instance policy: %s", err)
+	}
+
+	rotationList := make([]map[string]interface{}, 0)
+	dualAuthList := make([]map[string]interface{}, 0)
+	metricsList := make([]map[string]interface{}, 0)
+	keyCreateImportAccessList := make([]map[string]interface{}, 0)
+
+	if pt != "" {
+		switch v := result.(type) {
+		case *kp.GetInstancePoliciesOneOfGetInstancePolicyRotation:
+			for _, r := range v.Resources {
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil {
+					if r.PolicyData.Enabled != nil {
+						m["enabled"] = *r.PolicyData.Enabled
+					}
+					if r.PolicyData.Attributes != nil {
+						if r.PolicyData.Attributes.IntervalMonth != nil {
+							m["interval_month"] = int(*r.PolicyData.Attributes.IntervalMonth)
+						}
+					}
+				}
+				rotationList = append(rotationList, m)
 			}
-			dualAuthInstancePolicy = append(dualAuthInstancePolicy, *instancePolicies)
-			d.Set("dual_auth_delete", flex.FlattenInstancePolicy("dual_auth_delete", dualAuthInstancePolicy))
-
-		case "keyCreateImportAccess":
-			var createImportAccessPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetKeyCreateImportAccessInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
+		case *kp.GetInstancePoliciesOneOfGetInstancePolicyDualAuthDelete:
+			for _, r := range v.Resources {
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil && r.PolicyData.Enabled != nil {
+					m["enabled"] = *r.PolicyData.Enabled
+				}
+				dualAuthList = append(dualAuthList, m)
 			}
-			createImportAccessPolicy = append(createImportAccessPolicy, *instancePolicies)
-			d.Set("key_create_import_access", flex.FlattenInstancePolicy("key_create_import_access", createImportAccessPolicy))
-
-		case "metrics":
-			var metricsPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetMetricsInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
+		case *kp.GetInstancePoliciesOneOfGetInstancePolicyMetrics:
+			for _, r := range v.Resources {
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil && r.PolicyData.Enabled != nil {
+					m["enabled"] = *r.PolicyData.Enabled
+				}
+				metricsList = append(metricsList, m)
 			}
-			metricsPolicy = append(metricsPolicy, *instancePolicies)
-			d.Set("metrics", flex.FlattenInstancePolicy("metrics", metricsPolicy))
-
-		case "rotation":
-			var rotationPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetRotationInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
+		case *kp.GetInstancePoliciesOneOfGetInstancePolicyKeyCreateImportAccess:
+			for _, r := range v.Resources {
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil {
+					if r.PolicyData.Enabled != nil {
+						m["enabled"] = *r.PolicyData.Enabled
+					}
+					if r.PolicyData.Attributes != nil {
+						if r.PolicyData.Attributes.CreateRootKey != nil {
+							m["create_root_key"] = *r.PolicyData.Attributes.CreateRootKey
+						}
+						if r.PolicyData.Attributes.CreateStandardKey != nil {
+							m["create_standard_key"] = *r.PolicyData.Attributes.CreateStandardKey
+						}
+						if r.PolicyData.Attributes.ImportRootKey != nil {
+							m["import_root_key"] = *r.PolicyData.Attributes.ImportRootKey
+						}
+						if r.PolicyData.Attributes.ImportStandardKey != nil {
+							m["import_standard_key"] = *r.PolicyData.Attributes.ImportStandardKey
+						}
+						if r.PolicyData.Attributes.EnforceToken != nil {
+							m["enforce_token"] = *r.PolicyData.Attributes.EnforceToken
+						}
+					}
+				}
+				keyCreateImportAccessList = append(keyCreateImportAccessList, m)
 			}
-			rotationPolicy = append(rotationPolicy, *instancePolicies)
-			d.Set("rotation", flex.FlattenInstancePolicy("rotation", rotationPolicy))
-
 		default:
 			return diag.Errorf("Invalid Policy Type")
 		}
 	} else {
-		instancePolicies, err := kpAPI.GetInstancePolicies(context)
-		if err != nil {
-			return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
+		switch v := result.(type) {
+		case *kp.GetInstancePoliciesOneOfGetMultipleInstancePolicies:
+			for _, r := range v.Resources {
+				policyType := ""
+				if r.PolicyType != nil {
+					policyType = *r.PolicyType
+				}
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil {
+					if r.PolicyData.Enabled != nil {
+						m["enabled"] = *r.PolicyData.Enabled
+					}
+					if r.PolicyData.Attributes != nil {
+						if r.PolicyData.Attributes.IntervalMonth != nil {
+							m["interval_month"] = int(*r.PolicyData.Attributes.IntervalMonth)
+						}
+						if r.PolicyData.Attributes.CreateRootKey != nil {
+							m["create_root_key"] = *r.PolicyData.Attributes.CreateRootKey
+						}
+						if r.PolicyData.Attributes.CreateStandardKey != nil {
+							m["create_standard_key"] = *r.PolicyData.Attributes.CreateStandardKey
+						}
+						if r.PolicyData.Attributes.ImportRootKey != nil {
+							m["import_root_key"] = *r.PolicyData.Attributes.ImportRootKey
+						}
+						if r.PolicyData.Attributes.ImportStandardKey != nil {
+							m["import_standard_key"] = *r.PolicyData.Attributes.ImportStandardKey
+						}
+						if r.PolicyData.Attributes.EnforceToken != nil {
+							m["enforce_token"] = *r.PolicyData.Attributes.EnforceToken
+						}
+					}
+				}
+				switch policyType {
+				case "rotation":
+					rotationList = append(rotationList, m)
+				case "dualAuthDelete":
+					dualAuthList = append(dualAuthList, m)
+				case "metrics":
+					metricsList = append(metricsList, m)
+				case "keyCreateImportAccess":
+					keyCreateImportAccessList = append(keyCreateImportAccessList, m)
+				}
+			}
+		case *kp.GetInstancePoliciesOneOf:
+			for _, r := range v.Resources {
+				policyType := ""
+				if r.PolicyType != nil {
+					policyType = *r.PolicyType
+				}
+				m := map[string]interface{}{}
+				if r.CreatedBy != nil {
+					m["created_by"] = *r.CreatedBy
+				}
+				if r.CreationDate != nil {
+					m["creation_date"] = r.CreationDate.String()
+				}
+				if r.UpdatedBy != nil {
+					m["updated_by"] = *r.UpdatedBy
+				}
+				if r.LastUpdated != nil {
+					m["last_updated"] = r.LastUpdated.String()
+				}
+				if r.PolicyData != nil && r.PolicyData.Enabled != nil {
+					m["enabled"] = *r.PolicyData.Enabled
+				}
+				switch policyType {
+				case "rotation":
+					rotationList = append(rotationList, m)
+				case "dualAuthDelete":
+					dualAuthList = append(dualAuthList, m)
+				case "metrics":
+					metricsList = append(metricsList, m)
+				case "keyCreateImportAccess":
+					keyCreateImportAccessList = append(keyCreateImportAccessList, m)
+				}
+			}
+		default:
+			return diag.Errorf("Unexpected result type for multiple instance policies: %T", result)
 		}
-		d.Set("key_create_import_access", flex.FlattenInstancePolicy("key_create_import_access", instancePolicies))
-		d.Set("metrics", flex.FlattenInstancePolicy("metrics", instancePolicies))
-		d.Set("rotation", flex.FlattenInstancePolicy("rotation", instancePolicies))
-		d.Set("dual_auth_delete", flex.FlattenInstancePolicy("dual_auth_delete", instancePolicies))
 	}
 
-	d.Set("instance_id", instanceID)
-	d.SetId(instanceID)
+	if pt != "" {
+		switch pt {
+		case "rotation":
+			d.Set("rotation", rotationList)
+		case "dualAuthDelete":
+			d.Set("dual_auth_delete", dualAuthList)
+		case "metrics":
+			d.Set("metrics", metricsList)
+		case "keyCreateImportAccess":
+			d.Set("key_create_import_access", keyCreateImportAccessList)
+		}
+	} else {
+		d.Set("rotation", rotationList)
+		d.Set("dual_auth_delete", dualAuthList)
+		d.Set("metrics", metricsList)
+		d.Set("key_create_import_access", keyCreateImportAccessList)
+	}
+
+	d.Set("instance_id", instID)
+	d.SetId(instID)
 
 	return nil
-
 }

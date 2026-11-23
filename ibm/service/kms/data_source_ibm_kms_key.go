@@ -5,45 +5,63 @@ package kms
 
 import (
 	"context"
-	"log"
+	"fmt"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func DataSourceIBMKMSkey() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceIBMKMSKeyRead,
-
+		ReadContext:   dataSourceIBMKMSKeyRead,
+		SchemaVersion: 1,
+		StateUpgraders: []schema.StateUpgrader{
+			{
+				Type:    dataSourceIBMKeyV0().CoreConfigSchema().ImpliedType(),
+				Upgrade: dataSourceIBMKeyStateUpgradeV0,
+				Version: 0,
+			},
+		},
 		Schema: map[string]*schema.Schema{
 			"instance_id": {
 				Type:        schema.TypeString,
 				Required:    true,
 				Description: "Key protect or hpcs instance GUID",
 			},
-			"limit": {
-				Type:        schema.TypeInt,
-				Optional:    true,
-				Description: "Limit till the keys to be fetched",
-			},
 			"key_id": {
 				Type:         schema.TypeString,
 				Optional:     true,
-				ExactlyOneOf: []string{"alias", "key_name", "key_id"},
+				Description:  "The ID of the key to be fetched",
+				ExactlyOneOf: []string{"alias", "key_id"},
 			},
 			"key_name": {
-				Type:         schema.TypeString,
-				Optional:     true,
-				Description:  "The name of the key to be fetched",
-				ExactlyOneOf: []string{"alias", "key_name", "key_id"},
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "The name of the key to be fetched",
 			},
 			"alias": {
 				Type:         schema.TypeString,
 				Optional:     true,
 				Description:  "The alias associated with the key",
-				ExactlyOneOf: []string{"alias", "key_name", "key_id"},
+				ExactlyOneOf: []string{"alias", "key_id"},
+			},
+			"crn": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "The CRN of the key",
+			},
+			"extractable": {
+				Type:        schema.TypeBool,
+				Computed:    true,
+				Description: "If set to false, key is a nonextractable root key used for wrap and unwrap actions. If set to true, the key as a standard key that you can store in your apps and services.",
+			},
+			"aliases": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "The aliases associated with the key",
 			},
 			"endpoint_type": {
 				Type:         schema.TypeString,
@@ -51,6 +69,161 @@ func DataSourceIBMKMSkey() *schema.Resource {
 				ValidateFunc: validate.ValidateAllowedStringValues([]string{"public", "private"}),
 				Description:  "public or private",
 				Default:      "public",
+			},
+			"key_ring_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "The ID that identifies the key ring.",
+			},
+			"rotation": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"interval_month": {
+							Type:     schema.TypeInt,
+							Computed: true,
+						},
+						"enabled": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+					},
+				},
+			},
+			"dual_auth_delete": {
+				Type:     schema.TypeList,
+				Computed: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"auth_expiration": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+						"enabled": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+						"set_key_delettion": {
+							Type:     schema.TypeBool,
+							Computed: true,
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	instanceID, ok := d.Get("instance_id").(string)
+	if !ok {
+		return diag.Errorf("instance_id not defined")
+	}
+	var idIsSet bool
+	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	var keyID string
+
+	alias, ok := d.GetOk("alias")
+	if ok {
+		if keyStr, ok := alias.(string); ok {
+			keyID = keyStr
+			idIsSet = true
+		}
+	}
+
+	keyConf, ok := d.GetOk("key_id")
+	if ok {
+		if keyStr, ok := keyConf.(string); ok {
+			keyID = keyStr
+			idIsSet = true
+		}
+	}
+	if !idIsSet {
+		return diag.Errorf("key_id or alias must be set")
+	}
+	ko := &kp.GetKeyOptions{
+		ID:              &keyID,
+		BluemixInstance: &instanceID,
+	}
+
+	key, _, err := kpAPI.GetKeyWithContext(context, ko)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	if len(key.Resources) == 0 {
+		return diag.Errorf("did not obtain a key using identifier %s", keyID)
+	}
+	m := make(map[string]interface{})
+	// TODO: endpoint_type, instance type
+	r := key.Resources[0]
+	if r.ID != nil {
+		m["key_id"] = *r.ID
+	}
+	if r.Name != nil {
+		m["key_name"] = *r.Name
+	}
+	if r.Aliases != nil {
+		aliases := make([]string, 0, len(r.Aliases))
+		for _, a := range r.Aliases {
+			aliases = append(aliases, a)
+		}
+		m["aliases"] = aliases
+	}
+	if r.Crn != nil {
+		m["crn"] = *r.Crn
+	}
+	if r.Extractable != nil {
+		m["extractable"] = bool(*r.Extractable)
+	}
+	if r.KeyRingID != nil {
+		m["key_ring_id"] = *r.KeyRingID
+	}
+	policies := make([]map[string]interface{}, 0)
+	if r.Rotation != nil {
+		rm := map[string]interface{}{}
+		rp := r.Rotation
+		if rp.Enabled != nil {
+			rm["enabled"] = bool(*rp.Enabled)
+		}
+		if rp.IntervalMonth != nil {
+			rm["interval_month"] = int(*rp.IntervalMonth)
+		}
+		policies = append(policies, rm)
+	}
+	if r.DualAuthDelete != nil {
+		dm := map[string]interface{}{}
+		dp := r.DualAuthDelete
+		if dp.AuthExpiration != nil {
+			dm["auth_expiration"] = dp.AuthExpiration.String()
+		}
+		if dp.Enabled != nil {
+			dm["enabled"] = bool(*dp.Enabled)
+		}
+		if dp.KeySetForDeletion != nil {
+			dm["set_key_deletion"] = bool(*dp.KeySetForDeletion)
+		}
+		policies = append(policies, dm)
+	}
+	d.SetId(fmt.Sprintf("%s/%s", instanceID, keyID))
+	d.Set("instance_id", instanceID)
+
+	return nil
+}
+
+func dataSourceIBMKeyV0() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"key_protect_id": {
+				Type:     schema.TypeString,
+				Required: true,
+			},
+			"key_name": {
+				Type:     schema.TypeString,
+				Optional: true,
 			},
 			"keys": {
 				Type:     schema.TypeList,
@@ -180,163 +353,15 @@ func DataSourceIBMKMSkey() *schema.Resource {
 	}
 }
 
-func dataSourceIBMKMSKeyRead(d *schema.ResourceData, meta interface{}) error {
-	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	api, _, err := populateKPClient(d, meta, instanceID)
-	if err != nil {
-		return err
-	}
-	var totalKeys []kp.Key
-
-	if v, ok := d.GetOk("key_name"); ok {
-		limit := d.Get("limit")
-		limitVal := limit.(int)
-		offset := 0
-		//default page size of API is 200 as stated
-		pageSize := 200
-
-		// when the limit is not passed, the api works in default way to avoid backward compatibility issues
-
-		if limitVal == 0 {
-			keys, err := api.GetKeys(context.Background(), 0, offset)
-			if err != nil {
-				return flex.FmtErrorf("[ERROR] Get Keys failed with error: %s", err)
-			}
-			retreivedKeys := keys.Keys
-			totalKeys = append(totalKeys, retreivedKeys...)
-		} else {
-			// when the limit is passed by the user
-			for {
-				if offset < limitVal {
-					if (limitVal - offset) < pageSize {
-						keys, err := api.GetKeys(context.Background(), (limitVal - offset), offset)
-						if err != nil {
-							return flex.FmtErrorf("[ERROR] Get Keys failed with error: %s", err)
-						}
-						retreivedKeys := keys.Keys
-						totalKeys = append(totalKeys, retreivedKeys...)
-						break
-					} else {
-						keys, err := api.GetKeys(context.Background(), pageSize, offset)
-						if err != nil {
-							return flex.FmtErrorf("[ERROR] Get Keys failed with error: %s", err)
-						}
-						numOfKeysFetched := keys.Metadata.NumberOfKeys
-						retreivedKeys := keys.Keys
-						totalKeys = append(totalKeys, retreivedKeys...)
-						if numOfKeysFetched < pageSize || offset+pageSize == limitVal {
-							break
-						}
-
-						offset = offset + pageSize
-					}
-				}
+func dataSourceIBMKeyStateUpgradeV0(ctx context.Context, rawState map[string]interface{}, meta interface{}) (map[string]interface{}, error) {
+	if rawKeys, ok := rawState["keys"].([]interface{}); ok && len(rawKeys) > 0 {
+		if firstKey, ok := rawKeys[0].(map[string]interface{}); ok {
+			if policies, ok := firstKey["policies"]; ok && policies != nil {
+				rawState["policies"] = policies
 			}
 		}
-
-		if len(totalKeys) == 0 {
-			return flex.FmtErrorf("[ERROR] No keys in instance %s", instanceID)
-		}
-		var keyName string
-		var matchKeys []kp.Key
-		if v.(string) != "" {
-			keyName = v.(string)
-			for _, keyData := range totalKeys {
-				if keyData.Name == keyName {
-					matchKeys = append(matchKeys, keyData)
-				}
-			}
-		} else {
-			matchKeys = totalKeys
-		}
-		if len(matchKeys) == 0 {
-			return flex.FmtErrorf("[ERROR] No keys with name %s in instance  %s", keyName, instanceID)
-		}
-
-		keyMap := make([]map[string]interface{}, 0, len(matchKeys))
-
-		for _, key := range matchKeys {
-			keyInstance := make(map[string]interface{})
-			keyInstance["id"] = key.ID
-			keyInstance["name"] = key.Name
-			keyInstance["crn"] = key.CRN
-			keyInstance["standard_key"] = key.Extractable
-			keyInstance["aliases"] = key.Aliases
-			keyInstance["key_ring_id"] = key.KeyRingID
-			keyInstance["description"] = key.Description
-			policies, err := api.GetPolicies(context.Background(), key.ID)
-			if err != nil {
-				return flex.FmtErrorf("[ERROR] Failed to read policies: %s", err)
-			}
-			if len(policies) == 0 {
-				log.Printf("No Policy Configurations read\n")
-			} else {
-				keyInstance["policies"] = flex.FlattenKeyPolicies(policies)
-			}
-			keyMap = append(keyMap, keyInstance)
-
-		}
-		d.SetId(instanceID)
-		d.Set("keys", keyMap)
-		d.Set("instance_id", instanceID)
-	} else if v, ok := d.GetOk("key_id"); ok {
-		key, err := api.GetKey(context.Background(), v.(string))
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Get Keys failed with error: %s", err)
-		}
-		keyMap := make([]map[string]interface{}, 0, 1)
-		keyInstance := make(map[string]interface{})
-		keyInstance["id"] = key.ID
-		keyInstance["name"] = key.Name
-		keyInstance["crn"] = key.CRN
-		keyInstance["standard_key"] = key.Extractable
-		keyInstance["description"] = key.Description
-		keyInstance["aliases"] = key.Aliases
-		keyInstance["key_ring_id"] = key.KeyRingID
-		policies, err := api.GetPolicies(context.Background(), key.ID)
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Failed to read policies: %s", err)
-		}
-		if len(policies) == 0 {
-			log.Printf("No Policy Configurations read\n")
-		} else {
-			keyInstance["policies"] = flex.FlattenKeyPolicies(policies)
-		}
-		keyMap = append(keyMap, keyInstance)
-
-		d.SetId(instanceID)
-		d.Set("keys", keyMap)
-		d.Set("instance_id", instanceID)
-	} else {
-		aliasName := d.Get("alias").(string)
-		key, err := api.GetKey(context.Background(), aliasName)
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Get Keys failed with error: %s", err)
-		}
-		keyMap := make([]map[string]interface{}, 0, 1)
-		keyInstance := make(map[string]interface{})
-		keyInstance["id"] = key.ID
-		keyInstance["name"] = key.Name
-		keyInstance["crn"] = key.CRN
-		keyInstance["standard_key"] = key.Extractable
-		keyInstance["description"] = key.Description
-		keyInstance["aliases"] = key.Aliases
-		keyInstance["key_ring_id"] = key.KeyRingID
-		policies, err := api.GetPolicies(context.Background(), key.ID)
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Failed to read policies: %s", err)
-		}
-		if len(policies) == 0 {
-			log.Printf("No Policy Configurations read\n")
-		} else {
-			keyInstance["policies"] = flex.FlattenKeyPolicies(policies)
-		}
-		keyMap = append(keyMap, keyInstance)
-
-		d.SetId(instanceID)
-		d.Set("keys", keyMap)
-		d.Set("instance_id", instanceID)
+		delete(rawState, "keys")
 	}
 
-	return nil
+	return rawState, nil
 }

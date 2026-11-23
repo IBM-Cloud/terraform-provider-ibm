@@ -12,7 +12,7 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -128,20 +128,22 @@ func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
 	var keyCRN string
 	if standardKey {
 		if v, ok := d.GetOk("payload"); ok {
-			//import standard key
+			// import standard key
 			payload := v.(string)
 			stkey, err := api.CreateImportedStandardKey(context.Background(), name, nil, payload)
 			if err != nil {
 				return flex.FmtErrorf(
-					"Error while creating standard key: %s", err)
+					"Error while creating standard key: %s", err,
+				)
 			}
 			keyCRN = stkey.CRN
 		} else {
-			//create standard key
+			// create standard key
 			stkey, err := api.CreateStandardKey(context.Background(), name, nil)
 			if err != nil {
 				return flex.FmtErrorf(
-					"Error while creating standard key: %s", err)
+					"Error while creating standard key: %s", err,
+				)
 			}
 			keyCRN = stkey.CRN
 		}
@@ -154,14 +156,16 @@ func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
 			stkey, err := api.CreateImportedRootKey(context.Background(), name, nil, payload, encryptedNonce, iv)
 			if err != nil {
 				return flex.FmtErrorf(
-					"Error while creating Root key: %s", err)
+					"Error while creating Root key: %s", err,
+				)
 			}
 			keyCRN = stkey.CRN
 		} else {
 			stkey, err := api.CreateRootKey(context.Background(), name, nil)
 			if err != nil {
 				return flex.FmtErrorf(
-					"Error while creating Root key: %s", err)
+					"Error while creating Root key: %s", err,
+				)
 			}
 			keyCRN = stkey.CRN
 		}
@@ -189,7 +193,8 @@ func resourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
 	key, err := api.GetKey(context.Background(), keyid)
 	if err != nil {
 		return flex.FmtErrorf(
-			"Get Key failed with error: %s", err)
+			"Get Key failed with error: %s", err,
+		)
 	}
 	d.Set("key_id", keyid)
 	d.Set("standard_key", key.Extractable)
@@ -215,16 +220,13 @@ func resourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
 	d.Set(flex.ResourceControllerURL, rcontroller+"/services/kms/"+url.QueryEscape(crn1)+"%3A%3A")
 
 	return nil
-
 }
 
 func resourceIBMKeyUpdate(d *schema.ResourceData, meta interface{}) error {
-
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
 	return resourceIBMKeyRead(d, meta)
-
 }
 
 func resourceIBMKeyDelete(d *schema.ResourceData, meta interface{}) error {
@@ -245,11 +247,11 @@ func resourceIBMKeyDelete(d *schema.ResourceData, meta interface{}) error {
 	_, err1 := api.DeleteKey(context.Background(), keyid, kp.ReturnRepresentation, f)
 	if err1 != nil {
 		return flex.FmtErrorf(
-			"Error while deleting: %s", err1)
+			"Error while deleting: %s", err1,
+		)
 	}
 	d.SetId("")
 	return nil
-
 }
 
 func resourceIBMKeyExists(d *schema.ResourceData, meta interface{}) (bool, error) {
@@ -274,5 +276,4 @@ func resourceIBMKeyExists(d *schema.ResourceData, meta interface{}) (bool, error
 		return false, err
 	}
 	return true, nil
-
 }

@@ -33,7 +33,7 @@ import (
 	"github.com/IBM/ibm-cos-sdk-go-config/v2/resourceconfigurationv1"
 	"github.com/IBM/ibm-cos-sdk-go/aws"
 	"github.com/IBM/ibm-cos-sdk-go/service/s3"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/IBM/platform-services-go-sdk/globalsearchv2"
 	"github.com/IBM/platform-services-go-sdk/globaltaggingv1"
 	"github.com/IBM/platform-services-go-sdk/iamaccessgroupsv2"
@@ -55,19 +55,19 @@ import (
 const (
 	prodBaseController  = "https://cloud.ibm.com"
 	stageBaseController = "https://test.cloud.ibm.com"
-	//ResourceControllerURL ...
+	// ResourceControllerURL ...
 	ResourceControllerURL = "resource_controller_url"
-	//ResourceName ...
+	// ResourceName ...
 	ResourceName = "resource_name"
-	//ResourceCRN ...
+	// ResourceCRN ...
 	ResourceCRN = "resource_crn"
-	//ResourceStatus ...
+	// ResourceStatus ...
 	ResourceStatus = "resource_status"
-	//ResourceGroupName ...
+	// ResourceGroupName ...
 	ResourceGroupName = "resource_group_name"
-	//DeletionProtection ...
+	// DeletionProtection ...
 	DeletionProtection = "deletion_protection"
-	//RelatedCRN ...
+	// RelatedCRN ...
 	RelatedCRN                                = "related_crn"
 	SystemIBMLabelPrefix                      = "ibm-cloud.kubernetes.io/"
 	KubernetesLabelPrefix                     = "kubernetes.io/"
@@ -146,7 +146,7 @@ func FlattenInt64List(list []int64) []interface{} {
 }
 
 func NewStringSet(f schema.SchemaSetFunc, in []string) *schema.Set {
-	var out = make([]interface{}, len(in), len(in))
+	out := make([]interface{}, len(in), len(in))
 	for i, v := range in {
 		out[i] = v
 	}
@@ -178,7 +178,7 @@ func FlattenServiceBindings(in []mccpv2.ServiceBinding) *schema.Set {
 }
 
 func flattenPort(in []int) *schema.Set {
-	var out = make([]interface{}, len(in))
+	out := make([]interface{}, len(in))
 	for i, v := range in {
 		out[i] = v
 	}
@@ -186,7 +186,7 @@ func flattenPort(in []int) *schema.Set {
 }
 
 func FlattenFileStorageID(in []datatypes.Network_Storage) *schema.Set {
-	var out = []interface{}{}
+	out := []interface{}{}
 	for _, v := range in {
 		if *v.NasType == "NAS" {
 			out = append(out, *v.Id)
@@ -196,7 +196,7 @@ func FlattenFileStorageID(in []datatypes.Network_Storage) *schema.Set {
 }
 
 func FlattenBlockStorageID(in []datatypes.Network_Storage) *schema.Set {
-	var out = []interface{}{}
+	out := []interface{}{}
 	for _, v := range in {
 		if *v.NasType == "ISCSI" {
 			out = append(out, *v.Id)
@@ -206,7 +206,7 @@ func FlattenBlockStorageID(in []datatypes.Network_Storage) *schema.Set {
 }
 
 func FlattenSSHKeyIDs(in []datatypes.Security_Ssh_Key) *schema.Set {
-	var out = []interface{}{}
+	out := []interface{}{}
 	for _, v := range in {
 		out = append(out, *v.Id)
 	}
@@ -214,7 +214,7 @@ func FlattenSSHKeyIDs(in []datatypes.Security_Ssh_Key) *schema.Set {
 }
 
 func FlattenSpaceRoleUsers(in []mccpv2.SpaceRole) *schema.Set {
-	var out = []interface{}{}
+	out := []interface{}{}
 	for _, v := range in {
 		out = append(out, v.UserName)
 	}
@@ -222,7 +222,7 @@ func FlattenSpaceRoleUsers(in []mccpv2.SpaceRole) *schema.Set {
 }
 
 func FlattenOrgRole(in []mccpv2.OrgRole, excludeUsername string) *schema.Set {
-	var out = []interface{}{}
+	out := []interface{}{}
 	for _, v := range in {
 		if excludeUsername == "" {
 			out = append(out, v.UserName)
@@ -252,7 +252,7 @@ func flattenServiceKeyCredentials(creds map[string]interface{}) map[string]strin
 }
 
 func FlattenServiceInstanceCredentials(keys []mccpv2.ServiceKeyFields) []interface{} {
-	var out = make([]interface{}, len(keys), len(keys))
+	out := make([]interface{}, len(keys), len(keys))
 	for i, k := range keys {
 		m := make(map[string]interface{})
 		m["name"] = k.Entity.Name
@@ -312,7 +312,7 @@ func FlattenServerInstances(list []datatypes.Network_LBaaS_Member) []map[string]
 }
 
 func FlattenProtocols(list []datatypes.Network_LBaaS_Listener) []map[string]interface{} {
-	var lbIdToMethod = make(map[string]string)
+	lbIdToMethod := make(map[string]string)
 	result := make([]map[string]interface{}, 0, len(list))
 	for _, i := range list {
 		l := map[string]interface{}{
@@ -350,6 +350,7 @@ func FlattenVpcWorkerPoolSecondaryDisk(secondaryDisk containerv2.DiskConfigResp)
 	storageList[0] = secondary_storage
 	return storageList
 }
+
 func FlattenVpcWorkerPools(list []containerv2.GetWorkerPoolResponse) []map[string]interface{} {
 	workerPools := make([]map[string]interface{}, len(list))
 	for i, workerPool := range list {
@@ -405,6 +406,7 @@ func flattenVpcZones(list []containerv2.ZoneResp) []map[string]interface{} {
 	}
 	return zones
 }
+
 func FlattenConditions(list []iamaccessgroupsv2.RuleConditions) []map[string]interface{} {
 	conditions := make([]map[string]interface{}, len(list))
 	for i, cond := range list {
@@ -417,6 +419,7 @@ func FlattenConditions(list []iamaccessgroupsv2.RuleConditions) []map[string]int
 	}
 	return conditions
 }
+
 func FlattenAccessGroupRules(list *iamaccessgroupsv2.RulesList) []map[string]interface{} {
 	rules := make([]map[string]interface{}, len(list.Rules))
 	for i, item := range list.Rules {
@@ -699,7 +702,6 @@ func ExpandLimits(l []interface{}) *whisk.Limits {
 }
 
 func FlattenActivityTrack(in *resourceconfigurationv1.ActivityTracking) []interface{} {
-
 	att := make(map[string]interface{})
 	if in != nil {
 		if in.ReadDataEvents != nil {
@@ -744,11 +746,9 @@ func ArchiveRuleGet(in []*s3.LifecycleRule) []interface{} {
 			if r.Status != nil {
 				if *r.Status == "Enabled" {
 					rule["enable"] = true
-
 				} else {
 					rule["enable"] = false
 				}
-
 			}
 			if r.ID != nil {
 				rule["rule_id"] = *r.ID
@@ -778,7 +778,6 @@ func ExpireRuleGet(in []*s3.LifecycleRule) []interface{} {
 			if r.Status != nil {
 				if *r.Status == "Enabled" {
 					rule["enable"] = true
-
 				} else {
 					rule["enable"] = false
 				}
@@ -789,23 +788,23 @@ func ExpireRuleGet(in []*s3.LifecycleRule) []interface{} {
 
 			if r.Expiration != nil {
 				if r.Expiration.Days != nil {
-					days := int(*(r.Expiration).Days)
+					days := int(*r.Expiration.Days)
 					if days > 0 {
 						rule["days"] = days
 					}
 				}
 				if r.Expiration.Date != nil {
-					expirationTime := *(r.Expiration).Date
+					expirationTime := *r.Expiration.Date
 					d := strings.Split(expirationTime.Format(time.RFC3339), "T")
 					rule["date"] = d[0]
 				}
 
 				if r.Expiration.ExpiredObjectDeleteMarker != nil {
-					rule["expired_object_delete_marker"] = *(r.Expiration).ExpiredObjectDeleteMarker
+					rule["expired_object_delete_marker"] = *r.Expiration.ExpiredObjectDeleteMarker
 				}
 			}
 			if r.Filter != nil && r.Filter.Prefix != nil {
-				rule["prefix"] = *(r.Filter).Prefix
+				rule["prefix"] = *r.Filter.Prefix
 			}
 
 			rules = append(rules, rule)
@@ -813,7 +812,6 @@ func ExpireRuleGet(in []*s3.LifecycleRule) []interface{} {
 	}
 
 	return rules
-
 }
 
 func Nc_exp_RuleGet(in []*s3.LifecycleRule) []interface{} {
@@ -824,20 +822,18 @@ func Nc_exp_RuleGet(in []*s3.LifecycleRule) []interface{} {
 			if r.Status != nil {
 				if *r.Status == "Enabled" {
 					rule["enable"] = true
-
 				} else {
 					rule["enable"] = false
 				}
-
 			}
 			if r.ID != nil {
 				rule["rule_id"] = *r.ID
 			}
 			if r.NoncurrentVersionExpiration != nil {
-				rule["noncurrent_days"] = int(*(r.NoncurrentVersionExpiration).NoncurrentDays)
+				rule["noncurrent_days"] = int(*r.NoncurrentVersionExpiration.NoncurrentDays)
 			}
 			if r.Filter != nil && r.Filter.Prefix != nil {
-				rule["prefix"] = *(r.Filter).Prefix
+				rule["prefix"] = *r.Filter.Prefix
 			}
 			rules = append(rules, rule)
 		}
@@ -853,20 +849,18 @@ func Abort_mpu_RuleGet(in []*s3.LifecycleRule) []interface{} {
 			if r.Status != nil {
 				if *r.Status == "Enabled" {
 					rule["enable"] = true
-
 				} else {
 					rule["enable"] = false
 				}
-
 			}
 			if r.ID != nil {
 				rule["rule_id"] = *r.ID
 			}
 			if r.AbortIncompleteMultipartUpload != nil {
-				rule["days_after_initiation"] = int(*(r.AbortIncompleteMultipartUpload).DaysAfterInitiation)
+				rule["days_after_initiation"] = int(*r.AbortIncompleteMultipartUpload.DaysAfterInitiation)
 			}
 			if r.Filter != nil && r.Filter.Prefix != nil {
-				rule["prefix"] = *(r.Filter).Prefix
+				rule["prefix"] = *r.Filter.Prefix
 			}
 			rules = append(rules, rule)
 		}
@@ -879,13 +873,13 @@ func RetentionRuleGet(in *s3.ProtectionConfiguration) []interface{} {
 	if in != nil && in.Status != nil && *in.Status == "COMPLIANCE" {
 		protectConfig := make(map[string]interface{})
 		if in.DefaultRetention != nil {
-			protectConfig["default"] = int(*(in.DefaultRetention).Days)
+			protectConfig["default"] = int(*in.DefaultRetention.Days)
 		}
 		if in.MaximumRetention != nil {
-			protectConfig["maximum"] = int(*(in.MaximumRetention).Days)
+			protectConfig["maximum"] = int(*in.MaximumRetention.Days)
 		}
 		if in.MinimumRetention != nil {
-			protectConfig["minimum"] = int(*(in.MinimumRetention).Days)
+			protectConfig["minimum"] = int(*in.MinimumRetention.Days)
 		}
 		if in.EnablePermanentRetention != nil {
 			protectConfig["permanent"] = *in.EnablePermanentRetention
@@ -917,14 +911,14 @@ func ReplicationRuleGet(in *s3.ReplicationConfiguration) []map[string]interface{
 		for _, replicaterule := range in.Rules {
 			replicationConfig := make(map[string]interface{})
 			if replicaterule.DeleteMarkerReplication != nil {
-				if *(replicaterule.DeleteMarkerReplication).Status == "Enabled" {
+				if *replicaterule.DeleteMarkerReplication.Status == "Enabled" {
 					replicationConfig["deletemarker_replication_status"] = true
 				} else {
 					replicationConfig["deletemarker_replication_status"] = false
 				}
 			}
 			if replicaterule.Destination != nil {
-				replicationConfig["destination_bucket_crn"] = *(replicaterule.Destination).Bucket
+				replicationConfig["destination_bucket_crn"] = *replicaterule.Destination.Bucket
 			}
 			if replicaterule.ID != nil {
 				replicationConfig["rule_id"] = *replicaterule.ID
@@ -940,7 +934,7 @@ func ReplicationRuleGet(in *s3.ReplicationConfiguration) []map[string]interface{
 				}
 			}
 			if replicaterule.Filter != nil && replicaterule.Filter.Prefix != nil {
-				replicationConfig["prefix"] = *(replicaterule.Filter).Prefix
+				replicationConfig["prefix"] = *replicaterule.Filter.Prefix
 			}
 			rules = append(rules, replicationConfig)
 		}
@@ -975,6 +969,7 @@ func flattenNoncurrentVersionExpiration(expiration *s3.NoncurrentVersionExpirati
 	}
 	return []interface{}{m}
 }
+
 func flattenTransitions(transitions []*s3.Transition) []interface{} {
 	if len(transitions) == 0 {
 		return []interface{}{}
@@ -1003,27 +998,22 @@ func flattenLifecycleRuleFilter(filter *s3.LifecycleRuleFilter) []interface{} {
 	m := make(map[string]interface{})
 	if filter.And != nil {
 		m["and"] = flattenLifecycleRuleFilterMemberAnd(filter.And)
-
 	}
 	if filter.ObjectSizeGreaterThan != nil && int(aws.Int64Value(filter.ObjectSizeGreaterThan)) > 0 {
-
 		m["object_size_greater_than"] = int(aws.Int64Value(filter.ObjectSizeGreaterThan))
-
 	}
 	if filter.ObjectSizeLessThan != nil && int(aws.Int64Value(filter.ObjectSizeLessThan)) > 0 {
-
 		m["object_size_less_than"] = int(aws.Int64Value(filter.ObjectSizeLessThan))
-
 	}
 	if filter.Tag != nil {
 		m["tag"] = flattenLifecycleRuleFilterMemberTag(filter.Tag)
-
 	}
 	if filter.Prefix != nil {
 		m["prefix"] = aws.String(*filter.Prefix)
 	}
 	return []interface{}{m}
 }
+
 func flattenLifecycleRuleFilterMemberAnd(andOp *s3.LifecycleRuleAndOperator) []interface{} {
 	if andOp == nil {
 		return []interface{}{}
@@ -1045,7 +1035,6 @@ func flattenLifecycleRuleFilterMemberAnd(andOp *s3.LifecycleRuleAndOperator) []i
 }
 
 func flattenMultipleTags(in []*s3.Tag) []map[string]interface{} {
-
 	tagSet := make([]map[string]interface{}, 0, len(in))
 	if in != nil {
 		for _, tagSetValue := range in {
@@ -1060,7 +1049,6 @@ func flattenMultipleTags(in []*s3.Tag) []map[string]interface{} {
 			tagSet = append(tagSet, tag)
 
 		}
-
 	}
 
 	return tagSet
@@ -1108,7 +1096,6 @@ func LifecylceRuleGet(lifecycleRuleInput []*s3.LifecycleRule) []map[string]inter
 					lifecycleRuleConfig["status"] = "enable"
 				} else if *lifecyclerule.Status == "Disabled" {
 					lifecycleRuleConfig["status"] = "disable"
-
 				}
 			}
 			if lifecyclerule.ID != nil {
@@ -1134,6 +1121,7 @@ func LifecylceRuleGet(lifecycleRuleInput []*s3.LifecycleRule) []map[string]inter
 	}
 	return rules
 }
+
 func ObjectLockConfigurationGet(in *s3.ObjectLockConfiguration) []map[string]interface{} {
 	configuration := make([]map[string]interface{}, 0, 1)
 	if in != nil {
@@ -1150,6 +1138,7 @@ func ObjectLockConfigurationGet(in *s3.ObjectLockConfiguration) []map[string]int
 	}
 	return configuration
 }
+
 func ObjectLockRuleGet(in *s3.ObjectLockRule) []map[string]interface{} {
 	objectLockRule := make([]map[string]interface{}, 0, 1)
 	if in != nil {
@@ -1520,7 +1509,7 @@ func FilterInheritedParameters(inheritedParameters, parameters whisk.KeyValueArr
 }
 
 func IsEmpty(object interface{}) bool {
-	//First check normal definitions of empty
+	// First check normal definitions of empty
 	if object == nil {
 		return true
 	} else if object == "" {
@@ -1529,7 +1518,7 @@ func IsEmpty(object interface{}) bool {
 		return true
 	}
 
-	//Then see if it's a struct
+	// Then see if it's a struct
 	if reflect.ValueOf(object).Kind() == reflect.Struct {
 		// and create an empty copy of the struct object to compare against
 		empty := reflect.New(reflect.TypeOf(object)).Elem().Interface()
@@ -1642,7 +1631,7 @@ func FlattenGatewayMembers(d *schema.ResourceData, list []datatypes.Network_Gate
 }
 
 func FlattenDisks(result datatypes.Virtual_Guest) []int {
-	var out = make([]int, 0)
+	out := make([]int, 0)
 
 	for _, v := range result.BlockDevices {
 		// skip 1,7 which is reserved for the swap disk and metadata
@@ -1671,7 +1660,7 @@ func FlattenDisks(result datatypes.Virtual_Guest) []int {
 }
 
 func FlattenDisksForWindows(result datatypes.Virtual_Guest) []int {
-	var out = make([]int, 0)
+	out := make([]int, 0)
 
 	for _, v := range result.BlockDevices {
 		// skip 1,7 which is reserved for the swap disk and metadata
@@ -1755,7 +1744,6 @@ func getCustomAttributes(r iampolicymanagementv1.PolicyResource) []iampolicymana
 func GetV2PolicyCustomAttributes(r iampolicymanagementv1.V2PolicyResource) []iampolicymanagementv1.V2PolicyResourceAttribute {
 	attributes := []iampolicymanagementv1.V2PolicyResourceAttribute{}
 	for _, a := range r.Attributes {
-
 		switch *a.Key {
 		case "accesGroupId":
 		case "accountId":
@@ -1801,6 +1789,7 @@ func FlattenPolicyResource(list []iampolicymanagementv1.PolicyResource) []map[st
 	}
 	return result
 }
+
 func FlattenPolicyResourceAttributes(list []iampolicymanagementv1.PolicyResource) []map[string]interface{} {
 	result := make([]map[string]interface{}, 0)
 	for _, i := range list {
@@ -2105,6 +2094,7 @@ func contains(s []int, e int) bool {
 	}
 	return false
 }
+
 func StringContains(s []string, str string) bool {
 	for _, a := range s {
 		if a == str {
@@ -2141,7 +2131,6 @@ func FlattenMembersData(list []iamaccessgroupsv2.ListGroupMembersResponseMember,
 				}
 			}
 		}
-
 	}
 	return ibmid, serviceid, profileid
 }
@@ -2165,7 +2154,6 @@ func FlattenAccessGroupMembers(list []iamaccessgroupsv2.ListGroupMembersResponse
 					break
 				}
 			}
-
 		}
 		l := map[string]interface{}{
 			"iam_id": value,
@@ -2376,6 +2364,7 @@ func ConvertTfToCisThreeVar(glbTfId string) (glbId string, zoneId string, cisId 
 	}
 	return
 }
+
 func ConvertCisToTfFourVar(firewallType string, ID string, ID2 string, cisID string) (buildID string) {
 	if ID != "" {
 		buildID = firewallType + ":" + ID + ":" + ID2 + ":" + cisID
@@ -2384,6 +2373,7 @@ func ConvertCisToTfFourVar(firewallType string, ID string, ID2 string, cisID str
 	}
 	return
 }
+
 func ConvertTfToCisFourVar(TfID string) (firewallType string, ID string, zoneID string, cisID string, err error) {
 	g := strings.SplitN(TfID, ":", 4)
 	firewallType = g[0]
@@ -2452,6 +2442,7 @@ func ConvertTftoCisTwoVar(tfId string) (Id string, cisId string, err error) {
 	}
 	return
 }
+
 func stringInSlice(str string, list []string) bool {
 	for _, v := range list {
 		if v == str {
@@ -2519,7 +2510,7 @@ func IndexOf(element string, data []string) int {
 			return k
 		}
 	}
-	return -1 //not found.
+	return -1 // not found.
 }
 
 func rcInstanceExists(resourceId string, resourceType string, meta interface{}) (bool, error) {
@@ -2584,6 +2575,7 @@ func EscapeUrlParm(urlParm string) string {
 	}
 	return urlParm
 }
+
 func GetLocation(instance models.ServiceInstanceV2) string {
 	region := instance.Crn.Region
 	cName := instance.Crn.CName
@@ -2646,6 +2638,7 @@ func Parse(s string) (CRN, error) {
 
 	return crn, nil
 }
+
 func GetLocationV2(instance rc.ResourceInstance) string {
 	crn, err := Parse(*instance.CRN)
 	if err != nil {
@@ -2759,7 +2752,7 @@ func GetGlobalTagsUsingSearchAPI(meta interface{}, resourceID, resourceType, tag
 			s := reflect.ValueOf(t)
 
 			for i := 0; i < s.Len(); i++ {
-				t := fmt.Sprintf("%s", (s.Index(i)))
+				t := fmt.Sprintf("%s", s.Index(i))
 				taglist = append(taglist, t)
 			}
 		}
@@ -2919,6 +2912,7 @@ func ApplyOnlyOnce(k, o, n string, d *schema.ResourceData) bool {
 	}
 	return true
 }
+
 func GetTagsUsingCRN(meta interface{}, resourceCRN string) (*schema.Set, error) {
 	// Move the API to use globalsearch API instead of globalTags API due to rate limit
 	taggingResult, err := GetGlobalTagsUsingSearchAPI(meta, resourceCRN, "", "user")
@@ -3031,7 +3025,6 @@ func FlattenSSLCiphers(ciphers []datatypes.Network_LBaaS_SSLCipher) *schema.Set 
 }
 
 func ResourceTagsCustomizeDiff(diff *schema.ResourceDiff) error {
-
 	if diff.Id() != "" && diff.HasChange("tags") {
 		o, n := diff.GetChange("tags")
 		oldSet := o.(*schema.Set)
@@ -3048,8 +3041,8 @@ func ResourceTagsCustomizeDiff(diff *schema.ResourceDiff) error {
 	}
 	return nil
 }
-func ResourcePowerUserTagsCustomizeDiff(diff *schema.ResourceDiff) error {
 
+func ResourcePowerUserTagsCustomizeDiff(diff *schema.ResourceDiff) error {
 	if diff.Id() != "" && diff.HasChange("pi_user_tags") {
 		// power tags
 		o, n := diff.GetChange("pi_user_tags")
@@ -3067,6 +3060,7 @@ func ResourcePowerUserTagsCustomizeDiff(diff *schema.ResourceDiff) error {
 	}
 	return nil
 }
+
 func OnlyInUpdateDiff(resources []string, diff *schema.ResourceDiff) error {
 	for _, r := range resources {
 		if diff.HasChange(r) && diff.Id() == "" {
@@ -3077,7 +3071,6 @@ func OnlyInUpdateDiff(resources []string, diff *schema.ResourceDiff) error {
 }
 
 func ResourceValidateAccessTags(diff *schema.ResourceDiff, meta interface{}) error {
-
 	if value, ok := diff.GetOkExists("access_tags"); ok {
 		tagSet := value.(*schema.Set)
 		newTagList := tagSet.List()
@@ -3134,14 +3127,13 @@ func ResourceIBMISLBPoolCookieValidate(diff *schema.ResourceDiff) error {
 }
 
 func ResourceVolumeAttachmentValidate(diff *schema.ResourceDiff) error {
-
 	if volsintf, ok := diff.GetOk("volume_attachments"); ok {
 		vols := volsintf.([]interface{})
 		for volAttIdx := range vols {
 			volumeid := "volume_attachments." + strconv.Itoa(volAttIdx) + "." + "volume"
 			volumePrototype := "volume_attachments." + strconv.Itoa(volAttIdx) + "." + "volume_prototype"
-			var volIdnterpolated = false
-			var volumeIdFound = false
+			volIdnterpolated := false
+			volumeIdFound := false
 			if _, volumeIdFound = diff.GetOk(volumeid); !volumeIdFound {
 				if !diff.NewValueKnown(volumeid) {
 					volIdnterpolated = true
@@ -3162,7 +3154,6 @@ func ResourceVolumeAttachmentValidate(diff *schema.ResourceDiff) error {
 }
 
 func ResourceIPSecPolicyValidate(diff *schema.ResourceDiff) error {
-
 	newEncAlgo := diff.Get("encryption_algorithm").(string)
 	newAuthAlgo := diff.Get("authentication_algorithm").(string)
 	if (newEncAlgo == "aes128gcm16" || newEncAlgo == "aes192gcm16" || newEncAlgo == "aes256gcm16") && newAuthAlgo != "disabled" {
@@ -3173,7 +3164,6 @@ func ResourceIPSecPolicyValidate(diff *schema.ResourceDiff) error {
 }
 
 func ResourceVolumeValidate(diff *schema.ResourceDiff) error {
-
 	if diff.Id() != "" && diff.HasChange("capacity") {
 		o, n := diff.GetChange("capacity")
 		old := int64(o.(int))
@@ -3295,7 +3285,6 @@ func ResourceVolumeValidate(diff *schema.ResourceDiff) error {
 }
 
 func ResourceRouteModeValidate(diff *schema.ResourceDiff) error {
-
 	var lbtype, lbprofile string
 	if typeOk, ok := diff.GetOk(isLBType); ok {
 		lbtype = typeOk.(string)
@@ -3404,7 +3393,6 @@ func GetNextIAM(next interface{}) string {
 
 /* Return the default resource group */
 func DefaultResourceGroup(meta interface{}) (string, error) {
-
 	rMgtClient, err := meta.(conns.ClientSession).ResourceManagerV2API()
 	if err != nil {
 		return "", err
@@ -3442,16 +3430,16 @@ func FlattenKeyPolicies(policies []kp.Policy) []map[string]interface{} {
 			"id":               policyCRNData[9],
 			"crn":              policy.CRN,
 			"created_by":       policy.CreatedBy,
-			"creation_date":    (*(policy.CreatedAt)).String(),
+			"creation_date":    (*policy.CreatedAt).String(),
 			"updated_by":       policy.UpdatedBy,
-			"last_update_date": (*(policy.UpdatedAt)).String(),
+			"last_update_date": (*policy.UpdatedAt).String(),
 		}
 		if policy.Rotation != nil {
 			policyInstance["interval_month"] = policy.Rotation.Interval
 			policyInstance["enabled"] = *policy.Rotation.Enabled
 			rotationMap = append(rotationMap, policyInstance)
 		} else if policy.DualAuth != nil {
-			policyInstance["enabled"] = *(policy.DualAuth.Enabled)
+			policyInstance["enabled"] = *policy.DualAuth.Enabled
 			dualAuthMap = append(dualAuthMap, policyInstance)
 		}
 	}
@@ -3472,16 +3460,16 @@ func FlattenKeyIndividualPolicy(policy string, policies []kp.Policy) []map[strin
 			"id":               policyCRNData[9],
 			"crn":              policy.CRN,
 			"created_by":       policy.CreatedBy,
-			"creation_date":    (*(policy.CreatedAt)).String(),
+			"creation_date":    (*policy.CreatedAt).String(),
 			"updated_by":       policy.UpdatedBy,
-			"last_update_date": (*(policy.UpdatedAt)).String(),
+			"last_update_date": (*policy.UpdatedAt).String(),
 		}
 		if policy.Rotation != nil {
 			policyInstance["interval_month"] = policy.Rotation.Interval
 			policyInstance["enabled"] = *policy.Rotation.Enabled
 			rotationMap = append(rotationMap, policyInstance)
 		} else if policy.DualAuth != nil {
-			policyInstance["enabled"] = *(policy.DualAuth.Enabled)
+			policyInstance["enabled"] = *policy.DualAuth.Enabled
 			dualAuthMap = append(dualAuthMap, policyInstance)
 		}
 	}
@@ -3554,6 +3542,7 @@ func FlattenInstancePolicy(policyType string, policies []kp.InstancePolicy) []ma
 	}
 	return nil
 }
+
 func FlattenKeyPoliciesKey(policies []kp.Policy) []map[string]interface{} {
 	policyMap := make([]map[string]interface{}, 0, 1)
 	rotationMap := make([]map[string]interface{}, 0, 1)
@@ -3562,10 +3551,10 @@ func FlattenKeyPoliciesKey(policies []kp.Policy) []map[string]interface{} {
 		policyInstance := map[string]interface{}{}
 		if policy.Rotation != nil {
 			policyInstance["interval_month"] = policy.Rotation.Interval
-			policyInstance["enabled"] = *(policy.Rotation.Enabled)
+			policyInstance["enabled"] = *policy.Rotation.Enabled
 			rotationMap = append(rotationMap, policyInstance)
 		} else if policy.DualAuth != nil {
-			policyInstance["enabled"] = *(policy.DualAuth.Enabled)
+			policyInstance["enabled"] = *policy.DualAuth.Enabled
 			dualAuthMap = append(dualAuthMap, policyInstance)
 		}
 	}
@@ -3621,6 +3610,7 @@ func ExpandCosCredentials(cos []interface{}) *kubernetesserviceapiv1.COSAuthoriz
 	}
 	return obj
 }
+
 func FlattenNlbConfigs(nlbData []containerv2.NlbVPCListConfig) []map[string]interface{} {
 	nlbConfigList := make([]map[string]interface{}, 0)
 	for _, n := range nlbData {
@@ -3806,7 +3796,6 @@ func FindRoleByName(supported []iampolicymanagementv1.PolicyRole, name string) (
 	supportedRoles := getSupportedRolesStr(supported)
 	return iampolicymanagementv1.PolicyRole{}, bmxerror.New("RoleDoesnotExist",
 		fmt.Sprintf("%s was not found. Valid roles are %s", name, supportedRoles))
-
 }
 
 func FindRoleByCRN(supported []iampolicymanagementv1.PolicyRole, crn string) (iampolicymanagementv1.PolicyRole, error) {
@@ -3821,7 +3810,6 @@ func FindRoleByCRN(supported []iampolicymanagementv1.PolicyRole, crn string) (ia
 	supportedRoles := getSupportedRolesStr(supported)
 	return iampolicymanagementv1.PolicyRole{}, bmxerror.New("RoleDoesnotExist",
 		fmt.Sprintf("%s was not found. Valid roles are %s", crn, supportedRoles))
-
 }
 
 func getSupportedRolesStr(supported []iampolicymanagementv1.PolicyRole) string {
@@ -3838,7 +3826,6 @@ func getSupportedRolesStr(supported []iampolicymanagementv1.PolicyRole) string {
 }
 
 func GetRolesFromRoleNames(roleNames []string, roles []iampolicymanagementv1.PolicyRole) ([]iampolicymanagementv1.PolicyRole, error) {
-
 	filteredRoles := []iampolicymanagementv1.PolicyRole{}
 	for _, roleName := range roleNames {
 		role, err := FindRoleByName(roles, roleName)
@@ -3979,7 +3966,6 @@ func GetRoleNamesFromPolicyResponse(policy iampolicymanagementv1.V2PolicyTemplat
 	}
 
 	roleList, _, err := iamPolicyManagementClient.ListRoles(listRoleOptions)
-
 	if err != nil {
 		return []string{}, err
 	}
@@ -3997,7 +3983,6 @@ func GetRoleNamesFromPolicyResponse(policy iampolicymanagementv1.V2PolicyTemplat
 }
 
 func GeneratePolicyOptions(d *schema.ResourceData, meta interface{}) (iampolicymanagementv1.CreatePolicyOptions, error) {
-
 	var serviceName string
 	var resourceType string
 	var serviceGroupID string
@@ -4160,7 +4145,6 @@ func GeneratePolicyOptions(d *schema.ResourceData, meta interface{}) (iampolicym
 	}
 
 	iamPolicyManagementClient, err := meta.(conns.ClientSession).IAMPolicyManagementV1API()
-
 	if err != nil {
 		return iampolicymanagementv1.CreatePolicyOptions{}, err
 	}
@@ -4201,7 +4185,6 @@ func GeneratePolicyOptions(d *schema.ResourceData, meta interface{}) (iampolicym
 }
 
 func GenerateV2PolicyOptions(d *schema.ResourceData, meta interface{}) (iampolicymanagementv1.CreateV2PolicyOptions, error) {
-
 	var serviceName string
 	var resourceType string
 	var serviceGroupID string
@@ -4364,7 +4347,6 @@ func GenerateV2PolicyOptions(d *schema.ResourceData, meta interface{}) (iampolic
 	}
 
 	iamPolicyManagementClient, err := meta.(conns.ClientSession).IAMPolicyManagementV1API()
-
 	if err != nil {
 		return iampolicymanagementv1.CreateV2PolicyOptions{}, err
 	}
@@ -4530,7 +4512,7 @@ func GetIBMUniqueId(accountID, userEmail string, meta interface{}) (string, erro
 		return "", err
 	}
 	for _, userInfo := range res {
-		//handling case-sensitivity in userEmail
+		// handling case-sensitivity in userEmail
 		if strings.ToLower(userInfo.Email) == strings.ToLower(userEmail) {
 			return userInfo.IamID, nil
 		}
@@ -4539,7 +4521,6 @@ func GetIBMUniqueId(accountID, userEmail string, meta interface{}) (string, erro
 }
 
 func ImmutableResourceCustomizeDiff(resourceList []string, diff *schema.ResourceDiff) error {
-
 	sateLocZone := "managed_from"
 	for _, rName := range resourceList {
 		if diff.Id() != "" && diff.HasChange(rName) && rName != sateLocZone {
@@ -4645,7 +4626,6 @@ func updatePrivateURL(kpURL string) (string, error) {
 		kmsEndpURL := strings.SplitAfter(kpURL, "https://")
 		if len(kmsEndpURL) == 2 {
 			kmsEndpointURL = kmsEndpURL[0] + "private." + kmsEndpURL[1] + "/api/v2/"
-
 		} else {
 			return "", fmt.Errorf("[ERROR] Error in Kms EndPoint URL ")
 		}
@@ -4696,7 +4676,6 @@ func FetchResourceInstanceDetails(d *schema.ResourceData, meta interface{}, inst
 }
 
 func GetResourceInstanceURL(d *schema.ResourceData, meta interface{}) (*string, error) {
-
 	var endpoint string
 	extensions := d.Get("extensions").(map[string]interface{})
 
@@ -4714,7 +4693,6 @@ func GetResourceInstanceURL(d *schema.ResourceData, meta interface{}) (*string, 
 // Converts a struct to a map while maintaining the json alias as keys
 func StructToMap(obj interface{}) (newMap map[string]interface{}, err error) {
 	data, err := json.Marshal(obj) // Convert to a json string
-
 	if err != nil {
 		return
 	}

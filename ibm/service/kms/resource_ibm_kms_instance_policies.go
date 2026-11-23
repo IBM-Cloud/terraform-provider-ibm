@@ -11,7 +11,7 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -259,18 +259,16 @@ func resourceIBMKmsInstancePoliciesRead(context context.Context, d *schema.Resou
 	setIfNotEmpty("metrics", instancePolicies)
 	setIfNotEmpty("key_create_import_access", instancePolicies)
 
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.URL.String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
 	}
 
 	return nil
-
 }
 
 func resourceIBMKmsInstancePolicyUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-
 	if d.HasChange("rotation") || d.HasChange("dual_auth_delete") || d.HasChange("metric") || d.HasChange("key_create_import_access") {
 
 		instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
@@ -288,11 +286,10 @@ func resourceIBMKmsInstancePolicyUpdate(context context.Context, d *schema.Resou
 }
 
 func resourceIBMKmsInstancePolicyDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	//Do not support delete Policies
+	// Do not support delete Policies
 	log.Println("[WARN] `terraform destroy` does not remove the policies of the Instance but only clears the state file. Instance Policies get deleted when the associated instance resource is destroyed.")
 	d.SetId("")
 	return nil
-
 }
 
 func policyCreateOrUpdate(context context.Context, d *schema.ResourceData, kpAPI *kp.Client) error {
@@ -310,7 +307,7 @@ func policyCreateOrUpdate(context context.Context, d *schema.ResourceData, kpAPI
 		if len(rotationInstancePolicyList) != 0 {
 			iM := rotationInstancePolicyList[0].(map[string]interface{})["interval_month"].(int)
 			enabled := rotationInstancePolicyList[0].(map[string]interface{})["enabled"].(bool)
-			//For case when enabled = false && no input to interval month.
+			// For case when enabled = false && no input to interval month.
 			if iM == 0 {
 				mulPolicy.Rotation = &kp.RotationPolicyData{
 					Enabled:       enabled,
@@ -369,5 +366,4 @@ func policyCreateOrUpdate(context context.Context, d *schema.ResourceData, kpAPI
 		return flex.FmtErrorf("[ERROR] Error while setting instance policies: %s", err)
 	}
 	return nil
-
 }
