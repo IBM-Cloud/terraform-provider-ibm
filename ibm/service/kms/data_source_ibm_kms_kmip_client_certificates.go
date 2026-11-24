@@ -6,16 +6,16 @@ package kms
 import (
 	"context"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func DataSourceIBMKmsKMIPClientCertificates() *schema.Resource {
 	return &schema.Resource{
-		Read:     dataSourceIBMKmsKMIPClientCertList,
-		Importer: &schema.ResourceImporter{},
+		ReadContext: dataSourceIBMKmsKMIPClientCertList,
+		Importer:    &schema.ResourceImporter{},
 		Schema: map[string]*schema.Schema{
 			"endpoint_type": {
 				Type:         schema.TypeString,
@@ -79,12 +79,12 @@ func DataSourceIBMKmsKMIPClientCertificates() *schema.Resource {
 	}
 }
 
-func dataSourceIBMKmsKMIPClientCertList(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMKmsKMIPClientCertList(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	api, _, err := populateKPClient(d, meta, instanceID)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	// get adapterID
 	nameOrID, hasID := d.GetOk("adapter_id")
@@ -93,39 +93,39 @@ func dataSourceIBMKmsKMIPClientCertList(d *schema.ResourceData, meta interface{}
 	}
 	adapterNameOrID := nameOrID.(string)
 
-	opts := &kp.ListOptions{}
+	aOpts := api.NewGetKmipAdapterOptions(adapterNameOrID, instanceID)
+	aResp, _, err := api.GetKmipAdapterWithContext(ctx, aOpts)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter to list certificates: %s", err)
+	}
+	adapter := aResp.Resources[0]
+	if err = d.Set("adapter_id", adapter.ID); err != nil {
+		return diag.Errorf("[ERROR] Error setting adapter_id: %s", err)
+	}
+	if err = d.Set("adapter_name", adapter.Name); err != nil {
+		return diag.Errorf("[ERROR] Error setting adapter_name: %s", err)
+	}
+	cOpts := api.NewGetKmipClientCertificatesOptions(adapterNameOrID, instanceID)
 	if limit, ok := d.GetOk("limit"); ok {
 		limitVal := uint32(limit.(int))
-		opts.Limit = &limitVal
+		cOpts.SetLimit(int64(limitVal))
 	}
 	if offset, ok := d.GetOk("offset"); ok {
 		offsetVal := uint32(offset.(int))
-		opts.Offset = &offsetVal
+		cOpts.SetOffset(int64(offsetVal))
 	}
 	showTotalCountEnabled := false
 	if showTotalCount, ok := d.GetOk("show_total_count"); ok {
 		showTotalCountEnabled = showTotalCount.(bool)
-		opts.TotalCount = &showTotalCountEnabled
+		cOpts.SetTotalCount(showTotalCountEnabled)
 	}
 
-	ctx := context.Background()
-	adapter, err := api.GetKMIPAdapter(ctx, adapterNameOrID)
+	certs, _, err := api.GetKmipClientCertificatesWithContext(ctx, cOpts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while retrieving KMIP adapter to list certificates: %s", err)
-	}
-	if err = d.Set("adapter_id", adapter.ID); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_id: %s", err)
-	}
-	if err = d.Set("adapter_name", adapter.Name); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_name: %s", err)
+		return diag.Errorf("[ERROR] Error while listing KMIP certs for adapter %s: %s", adapter.ID, err)
 	}
 
-	certs, err := api.GetKMIPClientCertificates(ctx, adapter.ID, opts)
-	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while listing KMIP certs for adapter %s: %s", adapter.ID, err)
-	}
-
-	certsList := certs.Certificates
+	certsList := certs.Resources
 
 	// set computed values
 	mySlice := make([]map[string]interface{}, 0, len(certsList))
@@ -134,14 +134,14 @@ func dataSourceIBMKmsKMIPClientCertList(d *schema.ResourceData, meta interface{}
 		mySlice = append(mySlice, certMap)
 	}
 	d.Set("certificates", mySlice)
-	d.SetId(adapter.ID)
+	d.SetId(*adapter.ID)
 	if showTotalCountEnabled {
 		d.Set("total_count", certs.Metadata.TotalCount)
 	}
 	return nil
 }
 
-func dataSourceIBMKMSKmipClientCertToMap(model kp.KMIPClientCertificate) map[string]interface{} {
+func dataSourceIBMKMSKmipClientCertToMap(model kp.KMIPClientPartialCertificate) map[string]interface{} {
 	modelMap := make(map[string]interface{})
 	modelMap["cert_id"] = model.ID
 	modelMap["name"] = model.Name

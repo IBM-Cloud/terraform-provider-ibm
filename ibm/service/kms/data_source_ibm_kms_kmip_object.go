@@ -9,6 +9,7 @@ import (
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -114,18 +115,18 @@ func DataSourceIBMKMSKMIPObject() *schema.Resource {
 	}
 
 	return &schema.Resource{
-		Read:     dataSourceIBMKmsKMIPObjectRead,
-		Importer: &schema.ResourceImporter{},
-		Schema:   baseMap,
+		ReadContext: dataSourceIBMKmsKMIPObjectRead,
+		Importer:    &schema.ResourceImporter{},
+		Schema:      baseMap,
 	}
 }
 
-func dataSourceIBMKmsKMIPObjectRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMKmsKMIPObjectRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	// get adapterID and certID
 	nameOrID, hasID := d.GetOk("adapter_id")
@@ -135,26 +136,30 @@ func dataSourceIBMKmsKMIPObjectRead(d *schema.ResourceData, meta interface{}) er
 	adapterNameOrID := nameOrID.(string)
 
 	objectID := d.Get("object_id").(string)
+	aOpts := kpAPI.NewGetKmipAdapterOptions(adapterNameOrID, instanceID)
 
-	ctx := context.Background()
-	adapter, err := kpAPI.GetKMIPAdapter(ctx, adapterNameOrID)
+	aResp, _, err := kpAPI.GetKmipAdapterWithContext(ctx, aOpts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while retrieving KMIP adapter to get KMIP object: %s", err)
+		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter to get KMIP object: %s", err)
 	}
+	adapter := aResp.Resources[0]
 	if err = d.Set("adapter_id", adapter.ID); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_id: %s", err)
+		return diag.Errorf("[ERROR] Error setting adapter_id: %s", err)
 	}
 	if err = d.Set("adapter_name", adapter.Name); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_name: %s", err)
+		return diag.Errorf("[ERROR] Error setting adapter_name: %s", err)
 	}
 
-	object, err := kpAPI.GetKMIPObject(ctx, adapterNameOrID, objectID)
+	oOpts := kpAPI.NewGetKmipObjectOptions(adapterNameOrID, instanceID, objectID)
+	oResp, _, err := kpAPI.GetKmipObjectWithContext(ctx, oOpts)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	err = populateKMIPObjectSchemaDataFromStruct(d, *object)
+	object := oResp.Resources[0]
+
+	err = populateKMIPObjectSchemaDataFromStruct(d, object)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	return nil
 }
@@ -163,10 +168,10 @@ func populateKMIPObjectSchemaDataFromStruct(d *schema.ResourceData, object kp.KM
 	if err = d.Set("object_id", object.ID); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting object_id: %s", err)
 	}
-	if err = d.Set("object_type", object.KMIPObjectType); err != nil {
+	if err = d.Set("object_type", object.KmipObjectType); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting object_type: %s", err)
 	}
-	if err = d.Set("object_state", object.ObjectState); err != nil {
+	if err = d.Set("object_state", object.KmipObjectType); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting object_state: %s", err)
 	}
 	if object.CreatedAt != nil {
@@ -176,7 +181,7 @@ func populateKMIPObjectSchemaDataFromStruct(d *schema.ResourceData, object kp.KM
 		if err = d.Set("created_by", object.CreatedBy); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting created_by: %s", err)
 		}
-		if err = d.Set("created_by_cert_id", object.CreatedByCertID); err != nil {
+		if err = d.Set("created_by_cert_id", object.CreatedByKmipClientCertID); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting created_by_cert_id: %s", err)
 		}
 	}
@@ -187,7 +192,7 @@ func populateKMIPObjectSchemaDataFromStruct(d *schema.ResourceData, object kp.KM
 		if err = d.Set("updated_by", object.UpdatedBy); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting created_by: %s", err)
 		}
-		if err = d.Set("updated_by_cert_id", object.UpdatedByCertID); err != nil {
+		if err = d.Set("updated_by_cert_id", object.UpdatedByKmipClientCertID); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting updated_by_cert_id: %s", err)
 		}
 	}
@@ -198,10 +203,10 @@ func populateKMIPObjectSchemaDataFromStruct(d *schema.ResourceData, object kp.KM
 		if err = d.Set("destroyed_by", object.DestroyedBy); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting destroyed_by: %s", err)
 		}
-		if err = d.Set("destroyed_by_cert_id", object.DestroyedByCertID); err != nil {
+		if err = d.Set("destroyed_by_cert_id", object.DestroyedByKmipClientCertID); err != nil {
 			return flex.FmtErrorf("[ERROR] Error setting destroyed_by_cert_id: %s", err)
 		}
 	}
-	d.SetId(object.ID)
+	d.SetId(*object.ID)
 	return nil
 }

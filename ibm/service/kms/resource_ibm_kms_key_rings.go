@@ -58,7 +58,6 @@ func ResourceIBMKmskeyRings() *schema.Resource {
 }
 
 func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
-
 	validateSchema := make([]validate.ValidateSchema, 0)
 
 	validateSchema = append(validateSchema,
@@ -69,7 +68,8 @@ func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
 			Required:                   true,
 			Regexp:                     `^[a-zA-Z0-9-]*$`,
 			MinValueLength:             2,
-			MaxValueLength:             100})
+			MaxValueLength:             100,
+		})
 
 	ibmKeyRingResourceValidator := validate.ResourceValidator{ResourceName: "ibm_kms_key_rings", Schema: validateSchema}
 	return &ibmKeyRingResourceValidator
@@ -78,7 +78,7 @@ func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
 func resourceIBMKmsKeyRingCreate(d *schema.ResourceData, meta interface{}) error {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 	keyRingID := d.Get("key_ring_id").(string)
-	kpAPI, instanceCRN, err := populateKPClient(d, meta, instanceID)
+	kpAPI, instanceCRN, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -105,12 +105,10 @@ func resourceIBMKmsKeyRingCreate(d *schema.ResourceData, meta interface{}) error
 }
 
 func resourceIBMKmsKeyRingUpdate(d *schema.ResourceData, meta interface{}) error {
-
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
 	return resourceIBMKmsKeyRingRead(d, meta)
-
 }
 
 func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
@@ -119,7 +117,7 @@ func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
 		return flex.FmtErrorf("[ERROR] Incorrect ID %s: Id should be a combination of keyRingID:keyRing:InstanceCRN", d.Id())
 	}
 	instanceID := getInstanceIDFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -135,7 +133,7 @@ func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
 	}
 
 	d.Set("instance_id", instanceID)
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.URL.String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -147,7 +145,7 @@ func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
 func resourceIBMKmsKeyRingDelete(d *schema.ResourceData, meta interface{}) error {
 	id := strings.Split(d.Id(), ":keyRing:")
 	instanceID := getInstanceIDFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -161,5 +159,4 @@ func resourceIBMKmsKeyRingDelete(d *schema.ResourceData, meta interface{}) error
 		}
 	}
 	return nil
-
 }

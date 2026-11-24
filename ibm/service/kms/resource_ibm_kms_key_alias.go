@@ -60,7 +60,7 @@ func ResourceIBMKmskeyAlias() *schema.Resource {
 
 func resourceIBMKmsKeyAliasCreate(d *schema.ResourceData, meta interface{}) error {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 		return flex.FmtErrorf("[ERROR] Incorrect ID %s: Id should be a combination of keyAlias:alias:keyCRN", d.Id())
 	}
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -106,14 +106,14 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 			}
 		}
 		return flex.FmtErrorf("[ERROR] Get Key failed with error while reading policies: %s", err)
-	} else if key.State == 5 { //Refers to Deleted state of the Key
+	} else if key.State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
 		return nil
 	}
 	d.Set("alias", id[0])
 	d.Set("key_id", key.ID)
 	d.Set("instance_id", instanceID)
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.URL.String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -125,7 +125,7 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 func resourceIBMKmsKeyAliasDelete(d *schema.ResourceData, meta interface{}) error {
 	id := strings.Split(d.Id(), ":alias:")
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}

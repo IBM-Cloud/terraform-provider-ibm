@@ -178,6 +178,7 @@ func ResourceIBMKmskeyPolicies() *schema.Resource {
 		},
 	}
 }
+
 func resourceIBMKmsKeyPolicyCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 	var id string
@@ -188,7 +189,7 @@ func resourceIBMKmsKeyPolicyCreate(context context.Context, d *schema.ResourceDa
 	if v, ok := d.GetOk("alias"); ok {
 		id = v.(string)
 	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -206,7 +207,7 @@ func resourceIBMKmsKeyPolicyCreate(context context.Context, d *schema.ResourceDa
 
 func resourceIBMKmsKeyPolicyRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -219,14 +220,14 @@ func resourceIBMKmsKeyPolicyRead(context context.Context, d *schema.ResourceData
 			}
 		}
 		return diag.Errorf("Get Key failed with error while reading policies: %s", err)
-	} else if key.State == 5 { //Refers to Deleted state of the Key
+	} else if key.State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
 		return nil
 	}
 
 	d.Set("instance_id", instanceID)
 	d.Set("key_id", keyid)
-	if strings.Contains((kpAPI.URL).String(), "private") {
+	if strings.Contains(kpAPI.URL.String(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -245,7 +246,6 @@ func resourceIBMKmsKeyPolicyRead(context context.Context, d *schema.ResourceData
 	d.Set(flex.ResourceControllerURL, rcontroller+"/services/kms/"+url.QueryEscape(crn1)+"%3A%3A")
 
 	policies, err := kpAPI.GetPolicies(context, keyid)
-
 	if err != nil {
 		return diag.Errorf("Failed to read policies: %s", err)
 	}
@@ -257,15 +257,13 @@ func resourceIBMKmsKeyPolicyRead(context context.Context, d *schema.ResourceData
 	}
 
 	return nil
-
 }
 
 func resourceIBMKmsKeyPolicyUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-
 	if d.HasChange("rotation") || d.HasChange("dual_auth_delete") {
 
 		instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-		kpAPI, _, err := populateKPClient(d, meta, instanceID)
+		kpAPI, _, err := initKPClient(d, meta, instanceID)
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -277,15 +275,13 @@ func resourceIBMKmsKeyPolicyUpdate(context context.Context, d *schema.ResourceDa
 		}
 	}
 	return resourceIBMKmsKeyPolicyRead(context, d, meta)
-
 }
 
 func resourceIBMKmsKeyPolicyDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	//Do not support delete Policies
+	// Do not support delete Policies
 	log.Println("Warning:  `terraform destroy` does not remove the policies of the Key but only clears the state file. Key Policies get deleted when the associated key resource is destroyed.")
 	d.SetId("")
 	return nil
-
 }
 
 func resourceUpdatePolicies(context context.Context, d *schema.ResourceData, kpAPI *kp.Client, meta interface{}, key_id string) error {

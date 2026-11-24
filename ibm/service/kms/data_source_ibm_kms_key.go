@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -121,7 +120,7 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 		return diag.Errorf("instance_id not defined")
 	}
 	var idIsSet bool
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}

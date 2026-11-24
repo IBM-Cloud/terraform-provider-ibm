@@ -5,21 +5,26 @@ package kms
 
 import (
 	"context"
+	"errors"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	kp "github.com/IBM/keyprotect-go-client"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func DataSourceIBMkey() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceIBMKeyRead,
+		ReadContext: dataSourceIBMKeyRead,
 
 		Schema: map[string]*schema.Schema{
 			"key_protect_id": {
-				Type:     schema.TypeString,
-				Required: true,
+				Type:          schema.TypeString,
+				Optional:      true,
+				ConflictsWith: []string{"instance_id"},
+			},
+			"instance_id": {
+				Type:          schema.TypeString,
+				Optional:      true,
+				ConflictsWith: []string{"key_protect_id"},
 			},
 			"key_name": {
 				Type:     schema.TypeString,
@@ -51,53 +56,47 @@ func DataSourceIBMkey() *schema.Resource {
 			},
 		},
 	}
-
 }
 
-func dataSourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return err
+func dataSourceIBMKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	var instanceID string
+	var keyID string
+	if nameOrID, ok := d.GetOk("adapter_id"); ok {
+		instanceID = nameOrID.(string)
 	}
-
-	instanceID := d.Get("key_protect_id").(string)
-	api.Config.InstanceID = instanceID
-	keys, err := api.GetKeys(context.Background(), 100, 0)
-	if err != nil {
-		return flex.FmtErrorf(
-			"Get Keys failed with error: %s", err)
+	if kpID, ok := d.GetOk("key_protect_id"); ok {
+		instanceID = kpID.(string)
 	}
-	retreivedKeys := keys.Keys
-	if len(retreivedKeys) == 0 {
-		return flex.FmtErrorf("No keys in instance  %s", instanceID)
-	}
-	var keyName string
-	var matchKeys []kp.Key
-	if v, ok := d.GetOk("key_name"); ok {
-		keyName = v.(string)
-		for _, keyData := range retreivedKeys {
-			if keyData.Name == keyName {
-				matchKeys = append(matchKeys, keyData)
-			}
-		}
+	if id, ok := d.GetOk("key_name"); ok {
+		keyID = id.(string)
 	} else {
-		matchKeys = retreivedKeys
+		return diag.FromErr(errors.New("key_name was not defined"))
+	}
+	api, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	opts := api.NewGetKeyOptions(keyID, instanceID)
+	keyResp, _, err := api.GetKeyWithContext(ctx, opts)
+	if err != nil {
+		return diag.Errorf(
+			"Get Keys failed with error: %s", err,
+		)
+	}
+	retreivedKeys := keyResp.Resources
+	if len(retreivedKeys) != 1 {
+		return diag.Errorf("No keys in instance  %s", instanceID)
 	}
 
-	if len(matchKeys) == 0 {
-		return flex.FmtErrorf("No keys with name %s in instance  %s", keyName, instanceID)
-	}
+	keyMap := make([]map[string]interface{}, 0, len(retreivedKeys))
 
-	keyMap := make([]map[string]interface{}, 0, len(matchKeys))
-
-	for _, key := range matchKeys {
+	for _, key := range retreivedKeys {
 		keyInstance := make(map[string]interface{})
 		keyInstance["id"] = key.ID
 		keyInstance["name"] = key.Name
-		keyInstance["crn"] = key.CRN
+		keyInstance["crn"] = key.Crn
 		keyInstance["standard_key"] = key.Extractable
 		keyMap = append(keyMap, keyInstance)
-
 	}
 
 	d.SetId(instanceID)
@@ -105,5 +104,4 @@ func dataSourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
 	d.Set("key_protect_id", instanceID)
 
 	return nil
-
 }

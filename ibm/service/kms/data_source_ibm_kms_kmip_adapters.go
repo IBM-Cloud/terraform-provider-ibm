@@ -4,8 +4,6 @@
 package kms
 
 import (
-	"context"
-
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
@@ -64,37 +62,36 @@ func DataSourceIBMKMSKmipAdapters() *schema.Resource {
 func dataSourceIBMKMSKmipAdaptersList(d *schema.ResourceData, meta interface{}) error {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	api, _, err := populateKPClient(d, meta, instanceID)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
 
 	// call GetKMIPAdapters api
-	opts := &kp.ListKmipAdaptersOptions{}
+	opts := api.NewGetKmipAdaptersOptions(instanceID)
+
 	if limit, ok := d.GetOk("limit"); ok {
 		limitVal := uint32(limit.(int))
-		opts.Limit = &limitVal
+		opts.SetLimit(int64(limitVal))
 	}
 	if offset, ok := d.GetOk("offset"); ok {
 		offsetVal := uint32(offset.(int))
-		opts.Offset = &offsetVal
+		opts.SetOffset(int64(offsetVal))
 	}
 	showTotalCountEnabled := false
 	if showTotalCount, ok := d.GetOk("show_total_count"); ok {
 		showTotalCountEnabled = showTotalCount.(bool)
-		opts.TotalCount = &showTotalCountEnabled
+		opts.SetTotalCount(showTotalCountEnabled)
 	}
-
-	adapters, err := api.GetKMIPAdapters(context.Background(), opts)
+	aResp, _, err := api.GetKmipAdapters(opts)
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error listing KMIP adapters: %s", err)
 	}
-
-	adaptersList := adapters.Adapters
+	adapters := aResp.Resources
 
 	// set computed values
-	mySlice := make([]map[string]interface{}, 0, len(adaptersList))
-	for _, adapter := range adaptersList {
+	mySlice := make([]map[string]interface{}, 0, len(adapters))
+	for _, adapter := range adapters {
 		adapterMap := dataSourceIBMKMSKmipAdapterToMap(adapter)
 		mySlice = append(mySlice, adapterMap)
 	}
@@ -102,7 +99,7 @@ func dataSourceIBMKMSKmipAdaptersList(d *schema.ResourceData, meta interface{}) 
 	d.Set("instance_id", instanceID)
 	d.SetId(instanceID)
 	if showTotalCountEnabled {
-		d.Set("total_count", adapters.Metadata.TotalCount)
+		d.Set("total_count", aResp.Metadata.TotalCount)
 	}
 	return nil
 }

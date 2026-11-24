@@ -4,18 +4,20 @@
 package kms
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
-	rc "github.com/IBM/platform-services-go-sdk/resourcecontrollerv2"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -39,12 +41,12 @@ func getInstanceIDFromCRN(crn string) string {
 
 func ResourceIBMKmskey() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKmsKeyCreate,
-		Read:     resourceIBMKmsKeyRead,
-		Update:   resourceIBMKmsKeyUpdate,
-		Delete:   resourceIBMKmsKeyDelete,
-		Exists:   resourceIBMKmsKeyExists,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIBMKmsKeyCreate,
+		ReadContext:   resourceIBMKmsKeyRead,
+		UpdateContext: resourceIBMKmsKeyUpdate,
+		DeleteContext: resourceIBMKmsKeyDelete,
+		Exists:        resourceIBMKmsKeyExists,
+		Importer:      &schema.ResourceImporter{},
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(10 * time.Minute),
 			Update: schema.DefaultTimeout(10 * time.Minute),
@@ -200,59 +202,54 @@ func ResourceIBMKmskey() *schema.Resource {
 	}
 }
 
-func resourceIBMKmsKeyCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	keyData, instanceID, err := ExtractAndValidateKeyDataFromSchema(d, meta)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-
-	kpAPI.Config.KeyRing = d.Get("key_ring_id").(string)
-
-	key, err := kpAPI.CreateKeyWithOptions(context.Background(), keyData.Name, keyData.Extractable,
-		kp.WithExpiration(keyData.Expiration),
-		kp.WithPayload(keyData.Payload, &keyData.EncryptedNonce, &keyData.IV, false),
-		kp.WithDescription(keyData.Description))
+	keyData["KeyRingID"] = d.Get("key_ring_id").(string)
+	keyCreateBody, err := mapToReadCloser(keyData)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while creating key: %s", err)
+		return diag.FromErr(err)
+	}
+	opts := kpAPI.NewCreateKeyOptions(instanceID, keyCreateBody)
+	key, _, err := kpAPI.CreateKeyWithContext(ctx, opts)
+	if err != nil {
+		return diag.FromErr(flex.FmtErrorf("[ERROR] Error while creating key: %s", err))
 	}
 
-	d.SetId(key.CRN)
-	return resourceIBMKmsKeyUpdate(d, meta)
+	d.SetId(*key.Resources[0].Crn)
+	return resourceIBMKmsKeyUpdate(ctx, d, meta)
 }
 
-func resourceIBMKmsKeyRead(d *schema.ResourceData, meta interface{}) error {
-
-	_, err := populateSchemaData(d, meta)
+func resourceIBMKmsKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	err := populateSchemaData(ctx, d, meta)
 	return err
-
 }
 
-func resourceIBMKmsKeyUpdate(d *schema.ResourceData, meta interface{}) error {
-
+func resourceIBMKmsKeyUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
-	return resourceIBMKmsKeyRead(d, meta)
-
+	return resourceIBMKmsKeyRead(ctx, d, meta)
 }
 
-func resourceIBMKmsKeyDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKeyDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
+	opts := kpAPI.NewDeleteKeyOptions(keyid, instanceID)
 	force := d.Get("force_delete").(bool)
-	f := kp.ForceOpt{
-		Force: force,
-	}
+	opts.Force = &force
 
-	_, err1 := kpAPI.DeleteKey(context.Background(), keyid, kp.ReturnRepresentation, f)
+	_, _, err1 := kpAPI.DeleteKeyWithContext(ctx, opts)
 	if err1 != nil {
 		registrations := d.Get("registrations").([]interface{})
 		var registrationLog error
@@ -264,81 +261,44 @@ func resourceIBMKmsKeyDelete(d *schema.ResourceData, meta interface{}) error {
 			}
 			registrationLog = flex.FmtErrorf(". The key has the following active registrations which may interfere with deletion: %v", resourceCrns)
 		}
-		return flex.FmtErrorf("[ERROR] Error while deleting: %s%s", err1, registrationLog)
+		return diag.FromErr(flex.FmtErrorf("[ERROR] Error while deleting: %s%s", err1, registrationLog))
 	}
 	d.SetId("")
 	return nil
-
 }
 
 func resourceIBMKmsKeyExists(d *schema.ResourceData, meta interface{}) (bool, error) {
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
 
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return false, err
 	}
 
-	_, err = kpAPI.GetKey(context.Background(), keyid)
+	opts := kpAPI.NewGetKeyOptions(keyid, instanceID)
+	_, details, err := kpAPI.GetKey(opts)
 	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 {
-				return false, nil
-			}
+		if details.StatusCode == 404 {
+			return false, nil
 		}
 		return false, err
 	}
 	return true, nil
-
-}
-
-// Populate KP Client using info from schema
-func populateKPClient(d *schema.ResourceData, meta interface{}, instanceID string) (kpAPI *kp.Client, instanceCRN *string, err error) {
-	kpAPI, err = meta.(conns.ClientSession).KeyManagementAPI()
-	if err != nil {
-		return nil, nil, err
-	}
-	var endpointType string
-
-	if v, ok := d.GetOk("endpoint_type"); ok {
-		endpointType = v.(string)
-	}
-
-	rsConClient, err := meta.(conns.ClientSession).ResourceControllerV2API()
-	if err != nil {
-		return nil, nil, err
-	}
-	resourceInstanceGet := rc.GetResourceInstanceOptions{
-		ID: &instanceID,
-	}
-
-	instanceData, resp, err := rsConClient.GetResourceInstance(&resourceInstanceGet)
-	if err != nil || instanceData == nil {
-		return nil, nil, flex.FmtErrorf("[ERROR] Error retrieving resource instance: %s with resp code: %s", err, resp)
-	}
-	extensions := instanceData.Extensions
-	kpAPI.URL, err = KmsEndpointURL(kpAPI, endpointType, extensions)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	kpAPI.Config.InstanceID = instanceID
-	return kpAPI, instanceData.CRN, nil
 }
 
 // Set Key Details in the schema
-func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, instanceCRN string, key *kp.Key, kpAPI *kp.Client) error {
+func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, instanceCRN string, key *kp.KeyWithPayload, kpAPI *kp.IbmKeyProtectApiV2) error {
 	d.Set("instance_id", instanceID)
 	d.Set("instance_crn", instanceCRN)
 	d.Set("key_id", key.ID)
 	d.Set("standard_key", key.Extractable)
 	d.Set("payload", d.Get("payload"))
 	d.Set("description", key.Description)
-	d.Set("encrypted_nonce", key.EncryptedNonce)
-	d.Set("iv_value", key.IV)
+	// d.Set("encrypted_nonce", key.EncryptedNonce)
+	// d.Set("iv_value", key.IV)
 	d.Set("key_name", key.Name)
-	d.Set("crn", key.CRN)
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	d.Set("crn", key.Crn)
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -348,33 +308,35 @@ func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, 
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
 	d.Set("key_ring_id", key.KeyRingID)
-	if key.Expiration != nil {
-		expiration := key.Expiration
-		d.Set("expiration_date", expiration.Format(time.RFC3339))
+	if key.ExpirationDate != nil {
+		expiration := key.ExpirationDate
+		d.Set("expiration_date", time.Time(*expiration).Format(time.RFC3339))
 	} else {
 		d.Set("expiration_date", "")
 	}
 	d.Set(flex.ResourceName, key.Name)
-	d.Set(flex.ResourceCRN, key.CRN)
+	d.Set(flex.ResourceCRN, key.Crn)
 	state := key.State
-	d.Set(flex.ResourceStatus, strconv.Itoa(state))
+	d.Set(flex.ResourceStatus, state)
 	rcontroller, err := flex.GetBaseController(meta)
 	if err != nil {
 		return err
 	}
-	id := key.ID
-	crn1 := strings.TrimSuffix(key.CRN, ":key:"+id)
+	id := *key.ID
+	crn1 := strings.TrimSuffix(*key.Crn, ":key:"+id)
 
 	d.Set(flex.ResourceControllerURL, rcontroller+"/services/kms/"+url.QueryEscape(crn1)+"%3A%3A")
 
 	// Get the Registration of the key
-	registrations, err := kpAPI.ListRegistrations(context.Background(), key.ID, "")
+	opts := kpAPI.NewGetRegistrationsOptions(id, instanceID)
+	regResp, _, err := kpAPI.GetRegistrations(opts)
 	if err != nil {
 		return err
 	}
+	registrations := regResp.Resources
 	// making a map[string]interface{} for terraform key.registration Attribute
 	rSlice := make([]map[string]interface{}, 0)
-	for _, r := range registrations.Registrations {
+	for _, r := range registrations {
 		registration := map[string]interface{}{
 			"key_id":               r.KeyID,
 			"resource_crn":         r.ResourceCrn,
@@ -397,10 +359,9 @@ func getInstanceAndKeyDataFromCRN(crn string) (instanceCRN string, instanceID st
 }
 
 // Construct KMS URL
-func KmsEndpointURL(kpAPI *kp.Client, endpointType string, extensions map[string]interface{}) (*url.URL, error) {
-
+func KmsEndpointURL(kpAPI *kp.IbmKeyProtectApiV2, endpointType string, extensions map[string]interface{}) (*url.URL, error) {
 	exturl := extensions["endpoints"].(map[string]interface{})["public"]
-	if endpointType == "private" || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if endpointType == "private" || strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		exturl = extensions["endpoints"].(map[string]interface{})["private"]
 	}
 	endpointURL := fmt.Sprintf("%s/api/v2/keys", exturl.(string))
@@ -417,7 +378,7 @@ func KmsEndpointURL(kpAPI *kp.Client, endpointType string, extensions map[string
 }
 
 // Extract and Validate data from schema related to a key
-func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{}) (key kp.Key, instanceID string, err error) {
+func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{}) (key map[string]interface{}, instanceID string, err error) {
 	instanceID = getInstanceIDFromCRN(d.Get("instance_id").(string))
 	var expiration *time.Time
 	if es, ok := d.GetOk("expiration_date"); ok {
@@ -425,53 +386,63 @@ func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{
 		// parse string to required time format
 		expiration_time, err := time.Parse(time.RFC3339, expiration_string)
 		if err != nil {
-			return kp.Key{}, "", flex.FmtErrorf("[ERROR] Invalid time format (the date format follows RFC 3339): %s", err)
+			return key, "", flex.FmtErrorf("[ERROR] Invalid time format (the date format follows RFC 3339): %s", err)
 		}
 		expiration = &expiration_time
 	} else {
 		expiration = nil
 	}
 
-	key = kp.Key{
-		Name:           d.Get("key_name").(string),
-		Extractable:    d.Get("standard_key").(bool),
-		Expiration:     expiration,
-		Payload:        d.Get("payload").(string),
-		Description:    d.Get("description").(string),
-		EncryptedNonce: d.Get("encrypted_nonce").(string),
-		IV:             d.Get("iv_value").(string),
+	key = map[string]interface{}{
+		"name":           d.Get("key_name").(string),
+		"extractable":    d.Get("standard_key").(bool),
+		"expiration":     expiration,
+		"payload":        d.Get("payload").(string),
+		"description":    d.Get("description").(string),
+		"encryptedNonce": d.Get("encrypted_nonce").(string),
+		"iv":             d.Get("iv_value").(string),
 	}
 	return key, instanceID, nil
 }
 
 // KMS Key Read helper
-func populateSchemaData(d *schema.ResourceData, meta interface{}) (*kp.Client, error) {
+func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceCRN, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
 
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return nil, err
+		return diag.FromErr(err)
 	}
 	// keyid := d.Id()
-	ctx := context.Background()
-	key, err := kpAPI.GetKey(ctx, keyid)
+	opts := kpAPI.NewGetKeyOptions(keyid, instanceID)
+	keyResp, resp, err := kpAPI.GetKeyWithContext(ctx, opts)
 	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 || kpError.StatusCode == 409 {
-				d.SetId("")
-				return nil, nil
-			}
+		if resp.StatusCode == 404 || resp.StatusCode == 409 {
+			d.SetId("")
+			return diag.Errorf("key %s not responsive", keyid)
 		}
-		return nil, flex.FmtErrorf("[ERROR] Get Key failed with error while reading Key: %s", err)
-	} else if key.State == 5 { //Refers to Deleted state of the Key
+		return diag.Errorf("[ERROR] Get Key failed with error while reading Key: %s", err)
+	} else if *keyResp.Resources[0].State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
-		return nil, nil
+		return diag.Errorf("[ERROR] Get Key failed with error while reading Key %s: %s", keyid, "key is deleted")
+	}
+	key := keyResp.Resources[0]
+
+	err = setKeyDetails(d, meta, instanceID, instanceCRN, &key, kpAPI)
+	if err != nil {
+		return diag.FromErr(err)
 	}
 
-	err = setKeyDetails(d, meta, instanceID, instanceCRN, key, kpAPI)
+	return nil
+}
+
+// used for Creating a Key
+func mapToReadCloser(data map[string]interface{}) (io.ReadCloser, error) {
+	jsonBytes, err := json.Marshal(data)
 	if err != nil {
 		return nil, err
 	}
-
-	return kpAPI, nil
+	reader := bytes.NewReader(jsonBytes)
+	readCloser := io.NopCloser(reader)
+	return readCloser, nil
 }

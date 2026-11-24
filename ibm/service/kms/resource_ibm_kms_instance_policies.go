@@ -225,7 +225,7 @@ func ResourceIBMKmsInstancePolicy() *schema.Resource {
 
 func resourceIBMKmsInstancePolicyCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	kpAPI, instanceCRN, err := populateKPClient(d, meta, instanceID)
+	kpAPI, instanceCRN, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -236,7 +236,7 @@ func resourceIBMKmsInstancePolicyCreate(context context.Context, d *schema.Resou
 
 func resourceIBMKmsInstancePoliciesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	_, instanceID, _ := getInstanceAndKeyDataFromCRN(d.Id())
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -272,7 +272,7 @@ func resourceIBMKmsInstancePolicyUpdate(context context.Context, d *schema.Resou
 	if d.HasChange("rotation") || d.HasChange("dual_auth_delete") || d.HasChange("metric") || d.HasChange("key_create_import_access") {
 
 		instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-		kpAPI, _, err := populateKPClient(d, meta, instanceID)
+		kpAPI, _, err := initKPClient(d, meta, instanceID)
 		if err != nil {
 			return diag.FromErr(err)
 		}

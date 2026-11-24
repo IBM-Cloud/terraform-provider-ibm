@@ -219,7 +219,7 @@ func resourceIBMKmsKeyWithPolicyOverridesCreate(context context.Context, d *sche
 		return diag.FromErr(err)
 	}
 	policy := getPolicyFromSchema(d)
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -254,7 +254,6 @@ func resourceIBMKmsKeyWithPolicyOverridesRead(context context.Context, d *schema
 }
 
 func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
@@ -266,7 +265,7 @@ func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *sche
 			return resourceIBMKmsKeyWithPolicyOverridesRead(context, d, meta)
 		}
 		_, instanceID, key_id := getInstanceAndKeyDataFromCRN(d.Id())
-		kpAPI, _, err := populateKPClient(d, meta, instanceID)
+		kpAPI, _, err := initKPClient(d, meta, instanceID)
 		if err != nil {
 			return diag.FromErr(err)
 		}

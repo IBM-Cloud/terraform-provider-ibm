@@ -6,16 +6,16 @@ package kms
 import (
 	"context"
 
-	//kp "github.com/IBM/keyprotect-go-client"
+	// kp "github.com/IBM/keyprotect-go-client"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func DataSourceIBMKMSkeyRings() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceIBMKMSKeyRingsRead,
+		ReadContext: dataSourceIBMKMSKeyRingsRead,
 
 		Schema: map[string]*schema.Schema{
 			"instance_id": {
@@ -56,24 +56,26 @@ func DataSourceIBMKMSkeyRings() *schema.Resource {
 	}
 }
 
-func dataSourceIBMKMSKeyRingsRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMKMSKeyRingsRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	api, _, err := populateKPClient(d, meta, instanceID)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	endpointType := d.Get("endpoint_type").(string)
-	keys, err := api.GetKeyRings(context.Background())
-	if err != nil || keys == nil {
-		return flex.FmtErrorf("[ERROR] Get Key Rings failed with error: %s", err)
+	opts := api.NewListKeyRingsOptions(instanceID)
+	rResp, _, err := api.ListKeyRingsWithContext(ctx, opts)
+	if err != nil {
+		return diag.Errorf("[ERROR] Get Key Rings failed with error: %s", err)
 	}
-	if len(keys.KeyRings) == 0 {
-		return flex.FmtErrorf("[ERROR] No key Rings in instance  %s", instanceID)
+	rings := rResp.Resources
+	if len(rings) == 0 {
+		return diag.Errorf("[ERROR] No key Rings in instance  %s", instanceID)
 	}
 
-	keyRingMap := make([]map[string]interface{}, 0, len(keys.KeyRings))
+	keyRingMap := make([]map[string]interface{}, 0, len(rings))
 
-	for _, keyRing := range keys.KeyRings {
+	for _, keyRing := range rings {
 		keyInstance := make(map[string]interface{})
 
 		keyInstance["id"] = keyRing.ID
@@ -91,5 +93,4 @@ func dataSourceIBMKMSKeyRingsRead(d *schema.ResourceData, meta interface{}) erro
 	d.Set("endpoint_type", endpointType)
 
 	return nil
-
 }
