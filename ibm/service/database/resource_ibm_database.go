@@ -430,6 +430,58 @@ func ResourceIBMDatabaseInstance() *schema.Resource {
 							Computed:    true,
 							Description: "The number of days backups are retained before they can be deleted in the format <number>d (e.g., 30d).",
 						},
+						"preserve": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Computed:    true,
+							Description: "Whether independent backups, except for on-demand backup copies, persist after the database instance is hard deleted. Defaults to false. Once enabled it cannot be disabled. Cannot be enabled for databases-for-mysql.",
+						},
+						"automatic_backups": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							MaxItems:    1,
+							Description: "Settings for automatic backups.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"copy": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										MaxItems:    1,
+										Description: "Settings for cross-regional copies of automatic backups.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"enabled": {
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Computed:    true,
+													Description: "Whether cross-regional copies of automatic backups are created. Defaults to true. When false, cross-regional copies are no longer created. Cannot be false when target blocks are configured.",
+												},
+												"target": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													ConfigMode:  schema.SchemaConfigModeAttr,
+													Description: "The regions that automatic backup copies are created in.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"region": {
+																Type:             schema.TypeString,
+																Required:         true,
+																ValidateFunc:     validation.StringIsNotEmpty,
+																DiffSuppressFunc: suppressBackupsTargetReorder,
+																Description:      "The region to create the automatic backup copy in.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
 					},
 				},
 			},
