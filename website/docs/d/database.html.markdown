@@ -76,6 +76,7 @@ In addition to all argument references list, you can access the following attrib
 - `backups` - (List) The backup configuration of the instance. Only populated for Gen2 plans; empty for Classic instances.
 
   Nested scheme for `backups`:
+  - `retention` - (String) The number of days backups are retained before they can be deleted, in the format `<number>d` (e.g., `30d`).
   - `preserve` - (Boolean) Whether independent backups, except for on-demand backup copies, persist after the database instance is hard deleted.
   - `automatic_backups` - (List) Settings for automatic backups.
 

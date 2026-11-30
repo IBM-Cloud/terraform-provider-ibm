@@ -134,6 +134,19 @@ resource "ibm_database" "postgres_gen2" {
   tags = ["env:production", "app:myapp"]
 }
 
+# Configure retention for independent backups (Gen2 only)
+resource "ibm_database" "postgres_gen2_backups" {
+  name              = "my-postgres-gen2-backups"
+  plan              = "standard-gen2"
+  location          = "in-che"
+  service           = "databases-for-postgresql"
+  resource_group_id = data.ibm_resource_group.group.id
+
+  backups {
+    retention = "45d"  # number of days backups are retained
+  }
+}
+
 # Credentials via resource key
 resource "ibm_resource_key" "db_credentials" {
   name                 = "db-credentials"
@@ -939,6 +952,8 @@ Review the argument reference that you can specify for your resource.
 - `backups` - (Optional, List, Max: 1) Configures backups for the database. **Gen2 only:** `terraform plan` fails if this block is set on a Classic plan. All attributes in this block are optional; attributes you do not set keep the value the service assigned. Removing the block or an attribute from the configuration stops Terraform managing it but does not reset it on the instance. The `backups` settings are sent when the instance is created. On later updates, only the attributes whose values you changed are sent, in a separate request from scaling and configuration changes, so settings you did not change, such as `target` regions managed outside Terraform, are not overwritten.
 
   Nested scheme for `backups`:
+  - `retention` - (Optional, String) The number of days backups are retained before they can be deleted, in the format `<number>d` (e.g., `30d`). Automatic backups are deleted automatically after the retention duration expires. On-demand backups can be deleted manually after the retention duration expires. For valid values refer to the [API docs](https://cloud.ibm.com/docs/cloud-databases-gen2?topic=cloud-databases-gen2-independent-backups&interface=terraform#configuring-instance).
+
   - `preserve` - (Optional, Boolean) Set to `true` to keep independent backups, except for on-demand backup copies, after the database instance is hard deleted. The default is `false`. This option can be enabled but it cannot be disabled after it is enabled; `terraform plan` fails if you change it from `true` to `false`. It cannot be enabled for `databases-for-mysql`.
 
   - `automatic_backups` - (Optional, List, Max: 1) Settings for automatic backups.
@@ -1157,7 +1172,7 @@ The following table summarizes feature availability for Classic and Gen2 plans:
 | Encryption (key_protect_key) | ✅ Supported | ✅ Supported |
 | Backup encryption (backup_encryption_key_crn) | ✅ Supported | ❌ Plan fails if set |
 | Independent Backups (automatic backups) | ❌ Not available | ✅ Supported (requires S2S authorization) |
-| Backup configuration (`backups` block: preserve, automatic backup copy) | ❌ Plan fails if set | ✅ Supported |
+| Backup configuration (`backups` block: retention, preserve, automatic backup copy) | ❌ Plan fails if set | ✅ Supported |
 | Restore from backup (backup_id) | ✅ Supported (Classic backups) | ✅ Supported (Classic and Gen2 backups) |
 | Point-in-time recovery (point_in_time_recovery_deployment_id, point_in_time_recovery_time) | ✅ Supported | ❌ Plan fails if set |
 | Offline restore (MongoDB) | ✅ Supported | ❌ Accepted but ignored |
