@@ -1433,6 +1433,22 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 							Optional:    true,
 							Description: "Specifies if indexing of files and folders is allowed or not while backing up namespace. If allowed files and folder can be recovered.",
 						},
+						"exclude_label_names": &schema.Schema{
+							Type:          schema.TypeList,
+							Optional:      true,
+							ConflictsWith: []string{"kubernetes_params.0.exclude_label_ids"},
+							Description:   "Labels to exclude, specified by name instead of id. Each block is an inner array (labels are intersected) and the blocks are unioned. Requires source_id. The names are resolved to label IDs on every create and update.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"names": &schema.Schema{
+										Type:        schema.TypeList,
+										Required:    true,
+										Description: "Label names as shown in the source tree, in the form key:value, for example brs-test:exclude.",
+										Elem:        &schema.Schema{Type: schema.TypeString},
+									},
+								},
+							},
+						},
 						"exclude_label_ids": &schema.Schema{
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -1631,6 +1647,22 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 												},
 											},
 										},
+									},
+								},
+							},
+						},
+						"label_names": &schema.Schema{
+							Type:          schema.TypeList,
+							Optional:      true,
+							ConflictsWith: []string{"kubernetes_params.0.label_ids"},
+							Description:   "Labels to protect, specified by name instead of id. Each block is an inner array (labels are intersected) and the blocks are unioned. Requires source_id. The names are resolved to label IDs on every create and update.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"names": &schema.Schema{
+										Type:        schema.TypeList,
+										Required:    true,
+										Description: "Label names as shown in the source tree, in the form key:value, for example brs-test:include.",
+										Elem:        &schema.Schema{Type: schema.TypeString},
 									},
 								},
 							},
@@ -2028,8 +2060,9 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 						},
 						"source_id": &schema.Schema{
 							Type:        schema.TypeInt,
+							Optional:    true,
 							Computed:    true,
-							Description: "Specifies the id of the parent of the objects.",
+							Description: "Specifies the id of the parent of the objects. Required when label_names or exclude_label_names is set.",
 						},
 						"source_name": &schema.Schema{
 							Type:        schema.TypeString,
@@ -6079,6 +6112,16 @@ func resourceIbmBackupRecoveryProtectionGroupRead(context context.Context, d *sc
 		if err != nil {
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_protection_group", "read", "kubernetes_params-to-map").GetDiag()
 		}
+		// The API returns only label ids. Keep the configured label names in state and do not
+		// populate the id fields they are resolved into, otherwise every plan shows a diff.
+		if labelNames, ok := d.GetOk("kubernetes_params.0.label_names"); ok {
+			kubernetesParamsMap["label_names"] = labelNames
+			delete(kubernetesParamsMap, "label_ids")
+		}
+		if excludeLabelNames, ok := d.GetOk("kubernetes_params.0.exclude_label_names"); ok {
+			kubernetesParamsMap["exclude_label_names"] = excludeLabelNames
+			delete(kubernetesParamsMap, "exclude_label_ids")
+		}
 		if err = d.Set("kubernetes_params", []map[string]interface{}{kubernetesParamsMap}); err != nil {
 			err = fmt.Errorf("Error setting kubernetes_params: %s", err)
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_protection_group", "read", "set-kubernetes_params").GetDiag()
@@ -7126,6 +7169,22 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToMSSQLVolumeProtectionGroupObje
 	return model, nil
 }
 
+// ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList converts the label_names / exclude_label_names
+// blocks ([{names = [...]}, ...]) into the [][]string expected by the SDK.
+func ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList(list []interface{}) [][]string {
+	result := [][]string{}
+	for _, item := range list {
+		group := []string{}
+		if itemMap, ok := item.(map[string]interface{}); ok {
+			for _, name := range itemMap["names"].([]interface{}) {
+				group = append(group, name.(string))
+			}
+		}
+		result = append(result, group)
+	}
+	return result
+}
+
 func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParams(modelMap map[string]interface{}) (*backuprecoveryv1.KubernetesProtectionGroupParams, error) {
 	model := &backuprecoveryv1.KubernetesProtectionGroupParams{}
 	if modelMap["enable_indexing"] != nil {
@@ -7141,6 +7200,9 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParam
 			excludeLabelIds = append(excludeLabelIds, excludeLabelIdsItemArrayInt64)
 		}
 		model.ExcludeLabelIds = excludeLabelIds
+	}
+	if modelMap["exclude_label_names"] != nil {
+		model.ExcludeLabelNames = ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList(modelMap["exclude_label_names"].([]interface{}))
 	}
 	if modelMap["exclude_object_ids"] != nil {
 		excludeObjectIds := []int64{}
@@ -7175,6 +7237,9 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParam
 		}
 		model.LabelIds = labelIds
 	}
+	if modelMap["label_names"] != nil {
+		model.LabelNames = ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList(modelMap["label_names"].([]interface{}))
+	}
 	if modelMap["leverage_csi_snapshot"] != nil {
 		model.LeverageCSISnapshot = core.BoolPtr(modelMap["leverage_csi_snapshot"].(bool))
 	}
@@ -7192,7 +7257,7 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParam
 		}
 		model.Objects = objects
 	}
-	if modelMap["source_id"] != nil {
+	if modelMap["source_id"] != nil && modelMap["source_id"].(int) != 0 {
 		model.SourceID = core.Int64Ptr(int64(modelMap["source_id"].(int)))
 	}
 	if modelMap["source_name"] != nil && modelMap["source_name"].(string) != "" {

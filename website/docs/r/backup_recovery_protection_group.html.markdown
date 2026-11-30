@@ -412,6 +412,31 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
 }
 ```
 
+### Kubernetes label names
+
+Labels can be set by name instead of id. The names are resolved to label IDs on every create and update, so `source_id` is required. Use `label_names` instead of `label_ids`, and `exclude_label_names` instead of `exclude_label_ids`.
+
+```hcl
+resource "ibm_backup_recovery_protection_group" "k8s_label_names" {
+  x_ibm_tenant_id = "x_ibm_tenant_id"
+  name            = "k8s-label-names"
+  policy_id       = "policy_id"
+  environment     = "kKubernetes"
+  kubernetes_params {
+    source_id = 1
+    label_names {
+      names = ["brs-test:include", "tier:backend"]
+    }
+    label_names {
+      names = ["brs-test:other"]
+    }
+    exclude_label_names {
+      names = ["brs-test:exclude"]
+    }
+  }
+}
+```
+
 ## Argument Reference
 
 You can specify the following arguments for this resource.
@@ -444,6 +469,9 @@ Nested schema for **alert_policy**:
 * `kubernetes_params` - (Optional, List) Specifies the parameters which are related to Kubernetes Protection Groups.
 Nested schema for **kubernetes_params**:
 	* `enable_indexing` - (Optional, Boolean) Specifies if indexing of files and folders is allowed or not while backing up namespace. If allowed files and folder can be recovered.
+	* `exclude_label_names` - (Optional, List) Labels to exclude, specified by name instead of id. Each block is an inner array (labels are intersected) and the blocks are unioned. Requires `source_id`. The names are resolved to label IDs on every create and update. Conflicts with `exclude_label_ids`.
+	Nested schema for **exclude_label_names**:
+		* `names` - (Required, List) Label names as shown in the source tree, in the form `key:value`, for example `brs-test:exclude`.
 	* `exclude_label_ids` - (Optional, List) Array of arrays of label IDs that specify labels to exclude. Optionally specify a list of labels to exclude from protecting by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the Cluster generates a list of namespaces to exclude from protecting, which are derived from intersections of the inner arrays and union of the outer array.
 	* `exclude_object_ids` - (Optional, List) Specifies the objects to be excluded in the Protection Group.
 	* `exclude_params` - (Optional, List) Specifies the parameters to in/exclude objects (e.g.: volumes). An object satisfying any of these criteria will be included by this filter.
@@ -486,6 +514,9 @@ Nested schema for **kubernetes_params**:
 				* `entity_id` - (Optional, Integer) The id of the specific entity to be backed up or restored.
 				* `name` - (Optional, String) The name of the specific entity/resource to be backed up or restored.
 			* `version` - (Optional, String) The version under the API group for the resource. This field is ignored for resource selection during recovery.
+	* `label_names` - (Optional, List) Labels to protect, specified by name instead of id. Each block is an inner array (labels are intersected) and the blocks are unioned. Requires `source_id`. The names are resolved to label IDs on every create and update. Conflicts with `label_ids`.
+	Nested schema for **label_names**:
+		* `names` - (Required, List) Label names as shown in the source tree, in the form `key:value`, for example `brs-test:include`.
 	* `label_ids` - (Optional, List) Array of array of label IDs that specify labels to protect. Optionally specify a list of labels to protect by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the cluster generates a list of namespaces to protect, which are derived from intersections of the inner arrays and union of the outer array.
 	* `leverage_csi_snapshot` - (Optional, Boolean) Specifies if CSI snapshots should be used for backup of namespaces.
 	* `non_snapshot_backup` - (Optional, Boolean) Specifies if snapshot backup fails, non-snapshot backup will be proceeded.
@@ -567,7 +598,7 @@ Nested schema for **kubernetes_params**:
 					* `container` - (Optional, String) Specifies the name of the container.
 					* `fail_on_error` - (Optional, Boolean) Specifies whether to fail on error or not.
 					* `timeout` - (Optional, Integer) Specifies timeout for the operation.
-	* `source_id` - (Computed, Integer) Specifies the id of the parent of the objects.
+	* `source_id` - (Optional, Integer) Specifies the id of the parent of the objects. Required when `label_names` or `exclude_label_names` is set.
 	* `source_name` - (Computed, String) Specifies the name of the parent of the objects.
 	* `vlan_params` - (Optional, List) Specifies VLAN params associated with the backup/restore operation.
 	Nested schema for **vlan_params**:

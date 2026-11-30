@@ -194,3 +194,41 @@ func testAccCheckIbmBackupRecoveryProtectionGroupDestroy(s *terraform.State) err
 
 	return nil
 }
+
+func testAccCheckIbmBackupRecoveryProtectionKubernetesGroupConfigLabelNames() string {
+	return `
+	resource "ibm_backup_recovery_protection_group" "baas_protection_group_instance" {
+		x_ibm_tenant_id = "1917vejdir/"
+		policy_id = "8305184241232842:1757331781254:3308972"
+		name = "terra-test-group-label-names"
+		environment = "kKubernetes"
+		priority = "kMedium"
+		qos_policy = "kBackupHDD"
+		kubernetes_params {
+			source_id = 110480
+			label_names {
+				names = ["brs-test:include"]
+			}
+			exclude_label_names {
+				names = ["brs-test:exclude"]
+			}
+		}
+	}
+	`
+}
+
+func TestAccIbmBackupRecoveryProtectionGroupKubernetesLabelNames(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { acc.TestAccPreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
+			resource.TestStep{
+				Config: testAccCheckIbmBackupRecoveryProtectionKubernetesGroupConfigLabelNames(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_instance", "kubernetes_params.0.label_names.0.names.0", "brs-test:include"),
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_instance", "kubernetes_params.0.exclude_label_names.0.names.0", "brs-test:exclude"),
+				),
+			},
+		},
+	})
+}
