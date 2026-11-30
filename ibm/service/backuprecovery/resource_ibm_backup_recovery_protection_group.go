@@ -13,6 +13,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
@@ -30,6 +31,7 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 		UpdateContext: resourceIbmBackupRecoveryProtectionGroupUpdate,
 		DeleteContext: resourceIbmBackupRecoveryProtectionGroupDelete,
 		Importer:      &schema.ResourceImporter{},
+		CustomizeDiff: resourceIbmBackupRecoveryProtectionGroupCustomizeDiff,
 
 		Schema: map[string]*schema.Schema{
 			"x_ibm_tenant_id": &schema.Schema{
@@ -1453,7 +1455,10 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 							Type:        schema.TypeList,
 							Optional:    true,
 							Description: "Array of arrays of label IDs that specify labels to exclude. Optionally specify a list of labels to exclude from protecting by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the Cluster generates a list of namespaces to exclude from protecting, which are derived from intersections of the inner arrays and union of the outer array.",
-							Elem:        &schema.Schema{Type: schema.TypeInt},
+							Elem: &schema.Schema{
+								Type: schema.TypeList,
+								Elem: &schema.Schema{Type: schema.TypeInt},
+							},
 						},
 						"exclude_object_ids": &schema.Schema{
 							Type:        schema.TypeList,
@@ -1681,7 +1686,10 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 							Type:        schema.TypeList,
 							Optional:    true,
 							Description: "Array of array of label IDs that specify labels to protect. Optionally specify a list of labels to protect by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the cluster generates a list of namespaces to protect, which are derived from intersections of the inner arrays and union of the outer array.",
-							Elem:        &schema.Schema{Type: schema.TypeInt},
+							Elem: &schema.Schema{
+								Type: schema.TypeList,
+								Elem: &schema.Schema{Type: schema.TypeInt},
+							},
 						},
 						"leverage_csi_snapshot": &schema.Schema{
 							Type:        schema.TypeBool,
@@ -7210,6 +7218,37 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToMSSQLVolumeProtectionGroupObje
 	return model, nil
 }
 
+func resourceIbmBackupRecoveryProtectionGroupCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	return ResourceIbmBackupRecoveryProtectionGroupValidateLabelNamesSourceID(diff.GetRawConfig())
+}
+
+// ResourceIbmBackupRecoveryProtectionGroupValidateLabelNamesSourceID returns an error when
+// kubernetes_params sets label_names or exclude_label_names without source_id. It inspects the raw
+// configuration because source_id is Optional+Computed and so is never null in the planned values.
+func ResourceIbmBackupRecoveryProtectionGroupValidateLabelNamesSourceID(config cty.Value) error {
+	if config.IsNull() || !config.IsKnown() || !config.Type().IsObjectType() || !config.Type().HasAttribute("kubernetes_params") {
+		return nil
+	}
+	kp := config.GetAttr("kubernetes_params")
+	if kp.IsNull() || !kp.IsKnown() || kp.LengthInt() == 0 {
+		return nil
+	}
+	params := kp.AsValueSlice()[0]
+	if params.IsNull() || !params.IsKnown() {
+		return nil
+	}
+	for _, attr := range []string{"label_names", "exclude_label_names"} {
+		names := params.GetAttr(attr)
+		if names.IsNull() || !names.IsKnown() || names.LengthInt() == 0 {
+			continue
+		}
+		if params.GetAttr("source_id").IsNull() {
+			return fmt.Errorf("kubernetes_params.source_id is required when kubernetes_params.%s is set", attr)
+		}
+	}
+	return nil
+}
+
 // ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList converts the label_names / exclude_label_names
 // blocks ([{names = [...]}, ...]) into the [][]string expected by the SDK.
 func ResourceIbmBackupRecoveryProtectionGroupLabelNamesFromList(list []interface{}) [][]string {
@@ -7231,14 +7270,15 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParam
 	if modelMap["enable_indexing"] != nil {
 		model.EnableIndexing = core.BoolPtr(modelMap["enable_indexing"].(bool))
 	}
-	if modelMap["exclude_label_ids"] != nil && len(modelMap["exclude_label_ids"].([]interface{})) > 0 && len(modelMap["exclude_label_ids"].([][]interface{})) > 0 {
-		excludeLabelIds := [][]int64{}
-		for _, excludeLabelIdsItemArray := range modelMap["exclude_label_ids"].([][]interface{}) {
-			excludeLabelIdsItemArrayInt64 := make([]int64, len(excludeLabelIdsItemArray))
-			for _, excludeLabelIdsItem := range excludeLabelIdsItemArray {
-				excludeLabelIdsItemArrayInt64 = append(excludeLabelIdsItemArrayInt64, int64(excludeLabelIdsItem.(int)))
+	if v, ok := modelMap["exclude_label_ids"].([]interface{}); ok && len(v) > 0 {
+		excludeLabelIds := make([][]int64, 0, len(v))
+		for _, outer := range v {
+			inner, _ := outer.([]interface{})
+			ids := make([]int64, 0, len(inner))
+			for _, id := range inner {
+				ids = append(ids, int64(id.(int)))
 			}
-			excludeLabelIds = append(excludeLabelIds, excludeLabelIdsItemArrayInt64)
+			excludeLabelIds = append(excludeLabelIds, ids)
 		}
 		model.ExcludeLabelIds = excludeLabelIds
 	}
@@ -7266,15 +7306,15 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupParam
 		}
 		model.IncludeParams = IncludeParamsModel
 	}
-	if modelMap["label_ids"] != nil && len(modelMap["label_ids"].([]interface{})) > 0 && len(modelMap["label_ids"].([][]interface{})) > 0 {
-		labelIds := [][]int64{}
-		for _, labelIdsItem := range modelMap["label_ids"].([][]interface{}) {
-
-			labelIdsItemInt64 := make([]int64, len(labelIdsItem))
-			for _, labelIdsItem := range labelIdsItem {
-				labelIdsItemInt64 = append(labelIdsItemInt64, int64(labelIdsItem.(int)))
+	if v, ok := modelMap["label_ids"].([]interface{}); ok && len(v) > 0 {
+		labelIds := make([][]int64, 0, len(v))
+		for _, outer := range v {
+			inner, _ := outer.([]interface{})
+			ids := make([]int64, 0, len(inner))
+			for _, id := range inner {
+				ids = append(ids, int64(id.(int)))
 			}
-			labelIds = append(labelIds, labelIdsItemInt64)
+			labelIds = append(labelIds, ids)
 		}
 		model.LabelIds = labelIds
 	}
