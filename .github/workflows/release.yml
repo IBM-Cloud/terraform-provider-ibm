@@ -20,15 +20,15 @@ jobs:
     steps:
       -
         name: Checkout
-        uses: actions/checkout@v5.0.1
+        uses: actions/checkout@v7.0.1
       -
         name: Unshallow
         run: git fetch --prune --unshallow
       -
         name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: 1.24
+          go-version-file: go.mod
       -
         name: Import GPG key
         id: import_gpg
