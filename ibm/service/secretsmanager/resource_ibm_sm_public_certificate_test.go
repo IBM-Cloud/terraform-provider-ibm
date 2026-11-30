@@ -117,6 +117,71 @@ func TestAccIbmSmPublicCertificateAllArgs(t *testing.T) {
 	})
 }
 
+func TestAccIBMSmPublicCertificate_withProfile(t *testing.T) {
+	resourceName := "ibm_sm_public_certificate.sm_public_certificate_profile"
+	commonName := generatePublicCertCommonName()
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIbmSmPublicCertificateDestroy,
+		Steps: []resource.TestStep{
+			resource.TestStep{
+				Config: publicCertificateConfigWithProfile(commonName, "shortlived"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "profile", "shortlived"),
+					testAccCheckIbmSmPublicCertificateProfile(resourceName, "shortlived"),
+				),
+			},
+			resource.TestStep{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"updated_at", "retrieved_at", "common_name"},
+			},
+			// Changing the profile must force a new resource
+			resource.TestStep{
+				Config: publicCertificateConfigWithProfile(commonName, "classic"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "profile", "classic"),
+					testAccCheckIbmSmPublicCertificateProfile(resourceName, "classic"),
+				),
+			},
+		},
+	})
+}
+
+func publicCertificateConfigWithProfile(commonName, profile string) string {
+	return letsEncryptCaConfig() + dnsCisConfig() +
+		fmt.Sprintf(publicCertProfileConfigFormat, acc.SecretsManagerInstanceID, acc.SecretsManagerInstanceRegion,
+			publicCertName, commonName, profile)
+}
+
+func testAccCheckIbmSmPublicCertificateProfile(n string, expected string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		publicCertIntf, err := getSecret(s, n)
+		if err != nil {
+			return err
+		}
+		secret := publicCertIntf.(*secretsmanagerv2.PublicCertificate)
+		if secret.Profile == nil {
+			return fmt.Errorf("profile is not set on the secret")
+		}
+		return verifyAttr(*secret.Profile, expected, "profile")
+	}
+}
+
+var publicCertProfileConfigFormat = `
+		resource "ibm_sm_public_certificate" "sm_public_certificate_profile" {
+			instance_id   = "%s"
+  			region        = "%s"
+			name = "%s"
+  			common_name = "%s"
+  			ca = ibm_sm_public_certificate_configuration_ca_lets_encrypt.sm_public_certificate_configuration_ca_lets_encrypt_instance.name
+  			dns = ibm_sm_public_certificate_configuration_dns_cis.sm_public_certificate_configuration_dns_cis_instance.name
+  			profile = "%s"
+		}`
+
 var publicCertBasicConfigFormat = `
 		resource "ibm_sm_public_certificate" "sm_public_certificate_basic" {
 			instance_id   = "%s"

@@ -23,6 +23,7 @@ resource "ibm_sm_public_certificate" "sm_public_certificate" {
   ca = "ca"
   dns = "dns"
   common_name = "example.com"
+  profile = "shortlived"
   rotation {
 		auto_rotate = true
 		rotate_keys = false
@@ -61,6 +62,8 @@ Nested scheme for **rotation**:
 * `alt_names` - (Optional, Forces new resource, List) With the Subject Alternative Name field, you can specify additional host names to be protected by a single SSL certificate.
   * Constraints: The list items must match regular expression `/^(.*?)$/`. The maximum length is `99` items. The minimum length is `0` items.
 * `bundle_certs` - (Optional, Boolean) Indicates whether the issued certificate is bundled with intermediate certificates.
+* `profile` - (Optional, Forces new resource, String) The certificate profile to request from Let's Encrypt. If not specified, the `classic` profile is used. The profile cannot be changed after the certificate is created; changing it forces a new resource.
+  * Constraints: Allowable values are: `classic`, `tlsserver`, `shortlived`.
 * `akamai` - (Optional, List) The data required in order to use Akamai as the manual DNS provider. You can choose between two authentication methods: using .edgerc file or directly providing your Akamai's credentials. For more information see [here](https://techdocs.akamai.com/developer/docs/set-up-authentication-credentials)
 Nested scheme for **akamai**:
     * `edgerc` - (Optional, Forces new resource, List) Using .edgerc file as the authentication method.

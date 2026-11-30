@@ -126,6 +126,9 @@ Nested scheme for **issuance_info**:
 * `private_key` - (String) (Optional) The PEM-encoded private key to associate with the certificate.
   * Constraints: The maximum length is `100000` characters. The minimum length is `50` characters. The value must match regular expression `/^(-{5}BEGIN.+?-{5}[\\s\\S]+-{5}END.+?-{5})$/`.
 
+* `profile` - (String) The certificate profile that was used to issue the certificate. Certificates created without a profile, or before profile support was introduced, return `classic`.
+  * Constraints: Allowable values are: `classic`, `tlsserver`, `shortlived`.
+
 * `retrieved_at` - (String) The date when the data of the secret was last retrieved. The date format follows RFC 3339. Epoch date if there is no record of secret data retrieval.
 
 * `rotation` - (List) Determines whether Secrets Manager rotates your secrets automatically.

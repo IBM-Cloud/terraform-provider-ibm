@@ -102,6 +102,13 @@ func ResourceIbmSmPublicCertificate() *schema.Resource {
 				Required:    true,
 				Description: "The name of the DNS provider configuration.",
 			},
+			"profile": &schema.Schema{
+				Type:        schema.TypeString,
+				ForceNew:    true,
+				Optional:    true,
+				Computed:    true,
+				Description: "The certificate profile to request from Let's Encrypt. Supported values are `classic`, `tlsserver`, and `shortlived`. If not specified, the `classic` profile is used. The profile cannot be changed after the certificate is created.",
+			},
 			"bundle_certs": &schema.Schema{
 				Type:        schema.TypeBool,
 				ForceNew:    true,
@@ -588,9 +595,12 @@ func resourceIbmSmPublicCertificateRead(context context.Context, d *schema.Resou
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting versions_total"), PublicCertSecretResourceName, "read")
 		return tfErr.GetDiag()
 	}
-	if err = d.Set("common_name", secret.CommonName); err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting common_name"), PublicCertSecretResourceName, "read")
-		return tfErr.GetDiag()
+	// Certificates issued with some profiles (e.g. shortlived) have no CN, so keep the configured value if the API returns none
+	if secret.CommonName != nil && *secret.CommonName != "" {
+		if err = d.Set("common_name", secret.CommonName); err != nil {
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting common_name"), PublicCertSecretResourceName, "read")
+			return tfErr.GetDiag()
+		}
 	}
 	if secret.IssuanceInfo != nil {
 		issuanceInfoMap, err := resourceIbmSmPublicCertificateCertificateIssuanceInfoToMap(secret.IssuanceInfo, d)
@@ -617,6 +627,10 @@ func resourceIbmSmPublicCertificateRead(context context.Context, d *schema.Resou
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting dns"), PublicCertSecretResourceName, "read")
 			return tfErr.GetDiag()
 		}
+	}
+	if err = d.Set("profile", secret.Profile); err != nil {
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting profile"), PublicCertSecretResourceName, "read")
+		return tfErr.GetDiag()
 	}
 	if err = d.Set("bundle_certs", secret.BundleCerts); err != nil {
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting bundle_certs"), PublicCertSecretResourceName, "read")
@@ -881,6 +895,9 @@ func resourceIbmSmPublicCertificateMapToSecretPrototype(d *schema.ResourceData) 
 		} else {
 			model.Dns = core.StringPtr(d.Get("dns").(string))
 		}
+	}
+	if _, ok := d.GetOk("profile"); ok {
+		model.Profile = core.StringPtr(d.Get("profile").(string))
 	}
 	bundleCerts, ok := d.GetOkExists("bundle_certs")
 	if ok {

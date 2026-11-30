@@ -274,6 +274,11 @@ func DataSourceIbmSmPublicCertificate() *schema.Resource {
 					},
 				},
 			},
+			"profile": &schema.Schema{
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "The certificate profile that was used to issue the certificate. Supported values are `classic`, `tlsserver`, and `shortlived`. Certificates created without a profile return `classic`.",
+			},
 			"bundle_certs": &schema.Schema{
 				Type:        schema.TypeBool,
 				Computed:    true,
@@ -504,6 +509,11 @@ func dataSourceIbmSmPublicCertificateSecretRead(context context.Context, d *sche
 	}
 	if err = d.Set("rotation", rotation); err != nil {
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting rotation"), fmt.Sprintf("(Data) %s", PublicCertSecretResourceName), "read")
+		return tfErr.GetDiag()
+	}
+
+	if err = d.Set("profile", publicCertificate.Profile); err != nil {
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting profile"), fmt.Sprintf("(Data) %s", PublicCertSecretResourceName), "read")
 		return tfErr.GetDiag()
 	}
 
