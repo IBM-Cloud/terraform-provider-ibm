@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -1028,6 +1029,29 @@ const (
 	backupsCopyPath     = "backups.0.automatic_backups.0.copy.0"
 )
 
+// suppressBackupsTargetReorder hides diffs on backups copy targets when the configured regions are
+// the same as the stored ones in a different order. target is a list (a set cannot be planned with
+// attribute syntax and Computed), so order must not cause a diff on every plan.
+func suppressBackupsTargetReorder(_, _, _ string, d *schema.ResourceData) bool {
+	oldRaw, newRaw := d.GetChange(backupsCopyPath + ".target")
+	oldList, _ := oldRaw.([]interface{})
+	newList, _ := newRaw.([]interface{})
+	if len(oldList) == 0 || len(oldList) != len(newList) {
+		return false
+	}
+	regions := func(list []interface{}) []string {
+		out := make([]string, 0, len(list))
+		for _, raw := range list {
+			m, _ := raw.(map[string]interface{})
+			region, _ := m["region"].(string)
+			out = append(out, region)
+		}
+		sort.Strings(out)
+		return out
+	}
+	return reflect.DeepEqual(regions(oldList), regions(newList))
+}
+
 // isBackupsConfigured reports whether a backups block is present in the resource data.
 func isBackupsConfigured(d interface{ Get(string) interface{} }) bool {
 	list, ok := d.Get("backups").([]interface{})
@@ -1062,14 +1086,14 @@ func buildBackupsConfig(d *schema.ResourceData, onlyChanged bool) map[string]int
 	// must not be sent when copies are disabled.
 	if v, ok := d.GetOk(backupsCopyPath + ".target"); ok && copyEnabled && include(backupsCopyPath+".target") {
 		var targets []interface{}
-		for _, raw := range v.(*schema.Set).List() {
+		for _, raw := range v.([]interface{}) {
 			if target, ok := raw.(map[string]interface{}); ok {
 				if region, _ := target["region"].(string); region != "" {
 					targets = append(targets, map[string]interface{}{"region": region})
 				}
 			}
 		}
-		// A set has no stable order, so sort to keep the payload deterministic.
+		// Sort so the payload is deterministic regardless of config order.
 		sort.Slice(targets, func(i, j int) bool {
 			return targets[i].(map[string]interface{})["region"].(string) < targets[j].(map[string]interface{})["region"].(string)
 		})

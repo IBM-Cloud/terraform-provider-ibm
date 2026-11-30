@@ -453,7 +453,7 @@ func ResourceIBMDatabaseInstance() *schema.Resource {
 													Description: "Whether cross-regional copies of automatic backups are created. Defaults to true. When false, cross-regional copies are no longer created. Cannot be false when target blocks are configured.",
 												},
 												"target": {
-													Type:        schema.TypeSet,
+													Type:        schema.TypeList,
 													Optional:    true,
 													Computed:    true,
 													ConfigMode:  schema.SchemaConfigModeAttr,
@@ -461,10 +461,11 @@ func ResourceIBMDatabaseInstance() *schema.Resource {
 													Elem: &schema.Resource{
 														Schema: map[string]*schema.Schema{
 															"region": {
-																Type:         schema.TypeString,
-																Required:     true,
-																ValidateFunc: validation.StringIsNotEmpty,
-																Description:  "The region to create the automatic backup copy in.",
+																Type:             schema.TypeString,
+																Required:         true,
+																ValidateFunc:     validation.StringIsNotEmpty,
+																DiffSuppressFunc: suppressBackupsTargetReorder,
+																Description:      "The region to create the automatic backup copy in.",
 															},
 														},
 													},

@@ -121,7 +121,7 @@ func TestValidateBackupsRules(t *testing.T) {
 func TestBackupsIntentFromRawConfig(t *testing.T) {
 	copyType := cty.Object(map[string]cty.Type{
 		"enabled": cty.Bool,
-		"target":  cty.Set(cty.Object(map[string]cty.Type{"region": cty.String})),
+		"target":  cty.List(cty.Object(map[string]cty.Type{"region": cty.String})),
 	})
 	autoType := cty.Object(map[string]cty.Type{"copy": cty.List(copyType)})
 	backupsType := cty.Object(map[string]cty.Type{
@@ -161,7 +161,7 @@ func TestBackupsIntentFromRawConfig(t *testing.T) {
 		target2 := cty.ObjectVal(map[string]cty.Value{"region": cty.StringVal("eu-de")})
 		cp := cty.ObjectVal(map[string]cty.Value{
 			"enabled": cty.False,
-			"target":  cty.SetVal([]cty.Value{target, target2}),
+			"target":  cty.ListVal([]cty.Value{target, target2}),
 		})
 		auto := cty.ObjectVal(map[string]cty.Value{"copy": cty.ListVal([]cty.Value{cp})})
 		block := cty.ObjectVal(map[string]cty.Value{
@@ -190,14 +190,14 @@ func TestBackupsIntentFromRawConfig(t *testing.T) {
 		}
 		targetType := cty.Object(map[string]cty.Type{"region": cty.String})
 
-		empty := build(cty.SetValEmpty(targetType))
+		empty := build(cty.ListValEmpty(targetType))
 		require.True(t, empty.targetEmpty)
 		require.Equal(t, 0, empty.targetCount)
 
-		omitted := build(cty.NullVal(cty.Set(targetType)))
+		omitted := build(cty.NullVal(cty.List(targetType)))
 		require.False(t, omitted.targetEmpty)
 
-		one := build(cty.SetVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"region": cty.StringVal("ca-mon")})}))
+		one := build(cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"region": cty.StringVal("ca-mon")})}))
 		require.False(t, one.targetEmpty)
 	})
 
