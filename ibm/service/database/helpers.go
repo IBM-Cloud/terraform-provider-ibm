@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -1022,7 +1024,11 @@ func isTruthy(v interface{}) bool {
 	return false
 }
 
-const backupsRetentionKey = "backups.0.retention"
+const (
+	backupsPreservePath = "backups.0.preserve"
+	backupsCopyPath     = "backups.0.automatic_backups.0.copy.0"
+	backupsRetentionKey = "backups.0.retention"
+)
 
 // parseBackupsRetention converts an API retention value to a string format (e.g. "30d").
 // It accepts a duration string such as "45d" or a plain number (JSON numbers decode as float64).
@@ -1040,9 +1046,94 @@ func parseBackupsRetention(v interface{}) (string, bool) {
 	return "", false
 }
 
-// flattenBackupsRetentionFromExtensions maps the retention field from instance extensions
-// into the backups schema block.
-func flattenBackupsRetentionFromExtensions(extensions map[string]interface{}) []interface{} {
+// suppressBackupsTargetReorder hides diffs on backups copy targets when the configured regions are
+// the same as the stored ones in a different order. target is a list (a set cannot be planned with
+// attribute syntax and Computed), so order must not cause a diff on every plan.
+func suppressBackupsTargetReorder(_, _, _ string, d *schema.ResourceData) bool {
+	oldRaw, newRaw := d.GetChange(backupsCopyPath + ".target")
+	oldList, _ := oldRaw.([]interface{})
+	newList, _ := newRaw.([]interface{})
+	if len(oldList) == 0 || len(oldList) != len(newList) {
+		return false
+	}
+	regions := func(list []interface{}) []string {
+		out := make([]string, 0, len(list))
+		for _, raw := range list {
+			m, _ := raw.(map[string]interface{})
+			region, _ := m["region"].(string)
+			out = append(out, region)
+		}
+		sort.Strings(out)
+		return out
+	}
+	return reflect.DeepEqual(regions(oldList), regions(newList))
+}
+
+// isBackupsConfigured reports whether a backups block is present in the resource data.
+func isBackupsConfigured(d interface{ Get(string) interface{} }) bool {
+	list, ok := d.Get("backups").([]interface{})
+	return ok && len(list) > 0
+}
+
+// buildBackupsConfig builds the backups payload. When onlyChanged is true (update),
+// only changed fields are included to avoid overwriting settings managed outside Terraform.
+func buildBackupsConfig(d *schema.ResourceData, onlyChanged bool) map[string]interface{} {
+	if !isBackupsConfigured(d) {
+		return nil
+	}
+	include := func(path string) bool {
+		return !onlyChanged || d.HasChange(path)
+	}
+
+	backups := map[string]interface{}{}
+
+	if v, ok := d.GetOk(backupsRetentionKey); ok && include(backupsRetentionKey) {
+		backups["retention"] = v.(string)
+	}
+
+	if v, ok := d.GetOkExists(backupsPreservePath); ok && include(backupsPreservePath) {
+		backups["preserve"] = v.(bool)
+	}
+
+	copyCfg := map[string]interface{}{}
+	copyEnabled := true
+	if v, ok := d.GetOkExists(backupsCopyPath + ".enabled"); ok {
+		copyEnabled = v.(bool)
+		if include(backupsCopyPath + ".enabled") {
+			copyCfg["enabled"] = copyEnabled
+		}
+	}
+	// Targets are retained from state (Computed) when removed from HCL, so they
+	// must not be sent when copies are disabled.
+	if v, ok := d.GetOk(backupsCopyPath + ".target"); ok && copyEnabled && include(backupsCopyPath+".target") {
+		var targets []interface{}
+		for _, raw := range v.([]interface{}) {
+			if target, ok := raw.(map[string]interface{}); ok {
+				if region, _ := target["region"].(string); region != "" {
+					targets = append(targets, map[string]interface{}{"region": region})
+				}
+			}
+		}
+		// Sort so the payload is deterministic regardless of config order.
+		sort.Slice(targets, func(i, j int) bool {
+			return targets[i].(map[string]interface{})["region"].(string) < targets[j].(map[string]interface{})["region"].(string)
+		})
+		if len(targets) > 0 {
+			copyCfg["target"] = targets
+		}
+	}
+	if len(copyCfg) > 0 {
+		backups["automatic_backups"] = map[string]interface{}{"copy": copyCfg}
+	}
+
+	if len(backups) == 0 {
+		return nil
+	}
+	return backups
+}
+
+// flattenBackupsFromExtensions maps the backups object from instance extensions into the backups schema block.
+func flattenBackupsFromExtensions(extensions map[string]interface{}) []interface{} {
 	if extensions == nil {
 		return nil
 	}
@@ -1056,30 +1147,37 @@ func flattenBackupsRetentionFromExtensions(extensions map[string]interface{}) []
 	}
 
 	result := map[string]interface{}{}
+
 	if ret, ok := parseBackupsRetention(backups["retention"]); ok {
 		result["retention"] = ret
 	}
 
-	if len(result) == 0 {
-		return nil
+	if v, exists := backups["preserve"]; exists && v != nil {
+		result["preserve"] = isTruthy(v)
 	}
-	return []interface{}{result}
-}
 
-// buildBackupsRetentionConfig builds the backups retention payload for create/update.
-func buildBackupsRetentionConfig(d *schema.ResourceData, onlyChanged bool) map[string]interface{} {
-	list, ok := d.Get("backups").([]interface{})
-	if !ok || len(list) == 0 {
-		return nil
+	if auto, ok := backups["automatic_backups"].(map[string]interface{}); ok {
+		if cp, ok := auto["copy"].(map[string]interface{}); ok {
+			copyBlock := map[string]interface{}{"target": []interface{}{}}
+			if v, exists := cp["enabled"]; exists && v != nil {
+				copyBlock["enabled"] = isTruthy(v)
+			}
+			if rawTargets, ok := cp["target"].([]interface{}); ok {
+				for _, rt := range rawTargets {
+					if t, ok := rt.(map[string]interface{}); ok {
+						if region, _ := t["region"].(string); region != "" {
+							copyBlock["target"] = append(copyBlock["target"].([]interface{}), map[string]interface{}{"region": region})
+						}
+					}
+				}
+			}
+			result["automatic_backups"] = []interface{}{
+				map[string]interface{}{"copy": []interface{}{copyBlock}},
+			}
+		}
 	}
-	if onlyChanged && !d.HasChange(backupsRetentionKey) {
-		return nil
-	}
-	v, ok := d.GetOk(backupsRetentionKey)
-	if !ok {
-		return nil
-	}
-	return map[string]interface{}{"retention": v.(string)}
+
+	return []interface{}{result}
 }
 
 // getInstancesNext extracts the "next_url" query parameter from the URL returned

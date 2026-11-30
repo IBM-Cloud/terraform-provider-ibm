@@ -1415,16 +1415,16 @@ func TestFlattenBackupsRetentionFromExtensions(t *testing.T) {
 			want: []interface{}{map[string]interface{}{"retention": "45d"}},
 		},
 		{
-			name: "unparseable retention yields nil",
+			name: "unparseable retention is omitted",
 			extensions: map[string]interface{}{
 				"dataservices": map[string]interface{}{
 					"backups": map[string]interface{}{"retention": true},
 				},
 			},
-			want: nil,
+			want: []interface{}{map[string]interface{}{}},
 		},
 		{
-			name: "other backups fields are ignored",
+			name: "retention is returned together with preserve",
 			extensions: map[string]interface{}{
 				"dataservices": map[string]interface{}{
 					"backups": map[string]interface{}{
@@ -1433,12 +1433,12 @@ func TestFlattenBackupsRetentionFromExtensions(t *testing.T) {
 					},
 				},
 			},
-			want: []interface{}{map[string]interface{}{"retention": "30d"}},
+			want: []interface{}{map[string]interface{}{"retention": "30d", "preserve": true}},
 		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.want, flattenBackupsRetentionFromExtensions(c.extensions))
+			require.Equal(t, c.want, flattenBackupsFromExtensions(c.extensions))
 		})
 	}
 }
@@ -1446,16 +1446,16 @@ func TestFlattenBackupsRetentionFromExtensions(t *testing.T) {
 func TestBuildBackupsRetentionConfig(t *testing.T) {
 	t.Run("no backups block returns nil", func(t *testing.T) {
 		d := retentionTestResourceData(t, nil)
-		require.Nil(t, buildBackupsRetentionConfig(d, false))
+		require.Nil(t, buildBackupsConfig(d, false))
 	})
 
 	t.Run("empty backups block returns nil", func(t *testing.T) {
 		d := retentionTestResourceData(t, []interface{}{map[string]interface{}{}})
-		require.Nil(t, buildBackupsRetentionConfig(d, false))
+		require.Nil(t, buildBackupsConfig(d, false))
 	})
 
 	t.Run("retention set returns payload", func(t *testing.T) {
 		d := retentionTestResourceData(t, []interface{}{map[string]interface{}{"retention": "45d"}})
-		require.Equal(t, map[string]interface{}{"retention": "45d"}, buildBackupsRetentionConfig(d, false))
+		require.Equal(t, map[string]interface{}{"retention": "45d"}, buildBackupsConfig(d, false))
 	})
 }
