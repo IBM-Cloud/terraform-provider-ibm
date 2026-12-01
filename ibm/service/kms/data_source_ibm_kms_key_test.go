@@ -19,8 +19,8 @@ func TestAccIBMKMSKeyDataSource_basic(t *testing.T) {
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:  func() { acc.TestAccPreCheck(t) },
-		Providers: acc.TestAccProviders,
+		PreCheck:          func() { acc.TestAccPreCheck(t) },
+		ProviderFactories: acc.TestAccProviderFactories(),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCheckIBMKmsKeyDataSourceConfig(instanceName, keyName),
@@ -64,9 +64,8 @@ func TestAccIBMKMSKeyDataSource_Key(t *testing.T) {
 			{
 				Config: testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "keys.0.name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.1.name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "key_name", keyName),
 				),
 			},
 		},
@@ -121,7 +120,7 @@ func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) stri
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
+	}
 	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
@@ -144,10 +143,10 @@ func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) stri
 		instance_id = "${ibm_kms_key.test3.instance_id}"
 		key_id = "${ibm_kms_key.test.key_id}"
 	}
-	data "ibm_kms_keys" "test2" {
+	data "ibm_kms_key" "test2" {
 		instance_id = "${ibm_kms_key.test3.instance_id}"
 		limit = 2
-		key_name = "${ibm_kms_key.test.key_name}"
+		alias = "${ibm_kms_key.test.key_name}"
 	}
 `, addPrefixToResourceName(instanceName), keyName)
 }

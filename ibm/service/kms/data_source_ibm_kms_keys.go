@@ -6,13 +6,38 @@ package kms
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
+
+var validateSortField = validate.ValidateAllowedStringValues([]string{
+	kp.GetKeysOptions_Sort_ID,
+	kp.GetKeysOptions_Sort_Creationdate,
+	kp.GetKeysOptions_Sort_Deletiondate,
+	kp.GetKeysOptions_Sort_Expirationdate,
+	kp.GetKeysOptions_Sort_Extractable,
+	kp.GetKeysOptions_Sort_Imported,
+	kp.GetKeysOptions_Sort_Lastrotatedate,
+	kp.GetKeysOptions_Sort_Lastupdatedate,
+	kp.GetKeysOptions_Sort_State,
+})
+
+// validateKeysSort accepts a comma-separated list of sort fields, each with an
+// optional "-" prefix (descending), e.g. "state,-lastUpdateDate".
+func validateKeysSort(v interface{}, k string) (ws []string, errs []error) {
+	for _, field := range strings.Split(v.(string), ",") {
+		w, e := validateSortField(strings.TrimPrefix(field, "-"), k)
+		ws = append(ws, w...)
+		errs = append(errs, e...)
+	}
+	return ws, errs
+}
 
 func DataSourceIBMKMSkeys() *schema.Resource {
 	return &schema.Resource{
@@ -33,27 +58,42 @@ func DataSourceIBMKMSkeys() *schema.Resource {
 				DiffSuppressFunc: suppressKMSInstanceIDDiff,
 			},
 			"key_name": {
-				Type:         schema.TypeString,
-				Optional:     true,
-				Description:  "The name of the key to be fetched",
-				ExactlyOneOf: []string{"alias", "key_id", "key_name"},
+				Type:          schema.TypeString,
+				Optional:      true,
+				Description:   "The name of the key to be fetched",
+				AtLeastOneOf:  []string{"alias", "key_id", "key_name"},
+				ConflictsWith: []string{"key_id"},
 			},
 			"limit": {
 				Type:        schema.TypeInt,
 				Optional:    true,
 				Description: "Limit till the keys to be fetched",
 			},
-			"alias": {
+			"offset": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				ValidateFunc: validation.IntAtLeast(0),
+				Description:  "Number of keys to skip before returning results",
+			},
+			"sort": {
 				Type:         schema.TypeString,
 				Optional:     true,
-				Description:  "The name of the key to be fetched",
-				ExactlyOneOf: []string{"key_name", "key_id", "alias"},
+				ValidateFunc: validateKeysSort,
+				Description:  "Comma-separated properties to sort the returned keys by. Prefix a property with \"-\" for descending order",
+			},
+			"alias": {
+				Type:          schema.TypeString,
+				Optional:      true,
+				Description:   "The name of the key to be fetched",
+				AtLeastOneOf:  []string{"key_name", "key_id", "alias"},
+				ConflictsWith: []string{"key_id"},
 			},
 			"key_id": {
-				Type:         schema.TypeString,
-				Optional:     true,
-				Description:  "The ID of the key to look for",
-				ExactlyOneOf: []string{"alias", "key_id", "key_name"},
+				Type:          schema.TypeString,
+				Optional:      true,
+				Description:   "The ID of the key to look for",
+				AtLeastOneOf:  []string{"alias", "key_id", "key_name"},
+				ConflictsWith: []string{"key_name", "alias"},
 			},
 			"endpoint_type": {
 				Type:         schema.TypeString,
@@ -206,21 +246,35 @@ func dataSourceIBMKMSKeysRead(context context.Context, d *schema.ResourceData, m
 		BluemixInstance: &instanceID,
 	}
 	if l, ok := d.GetOk("limit"); ok {
-		if limit, ok := l.(int64); ok {
-			ko.Limit = &limit
-		}
+		limit := int64(l.(int))
+		ko.Limit = &limit
 	}
-	if key_name, ok := d.GetOk("key_name"); ok {
-		searchTerm := fmt.Sprintf("key_name=%s", key_name)
+	if o, ok := d.GetOk("offset"); ok {
+		offset := int64(o.(int))
+		ko.Offset = &offset
+	}
+	if s, ok := d.GetOk("sort"); ok {
+		sort := s.(string)
+		ko.Sort = &sort
+	}
+	keyName, hasName := d.GetOk("key_name")
+	alias, hasAlias := d.GetOk("alias")
+	switch {
+	case hasName && hasAlias:
+		if keyName != alias {
+			return diag.Errorf("[ERROR] key_name and alias must have the same value when both are set")
+		}
+		searchTerm := fmt.Sprintf("name:alias:%s", keyName)
+		ko.Search = &searchTerm
+	case hasName:
+		searchTerm := fmt.Sprintf("name:%s", keyName)
+		ko.Search = &searchTerm
+	case hasAlias:
+		searchTerm := fmt.Sprintf("alias:%s", alias)
 		ko.Search = &searchTerm
 	}
 	if keyID, ok := d.GetOk("key_id"); ok {
-		searchTerm := fmt.Sprintf("key_id=%s", keyID)
-		ko.Search = &searchTerm
-	}
-
-	if alias, ok := d.GetOk("alias"); ok {
-		searchTerm := fmt.Sprintf("alias=%s", alias)
+		searchTerm := fmt.Sprintf("%s", keyID)
 		ko.Search = &searchTerm
 	}
 	keys, _, err := kpAPI.GetKeysWithContext(context, ko)

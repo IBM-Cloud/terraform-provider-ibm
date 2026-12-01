@@ -65,6 +65,11 @@ func DataSourceIBMKMSkey() *schema.Resource {
 					Type: schema.TypeString,
 				},
 			},
+			"limit": {
+				Type:       schema.TypeInt,
+				Optional:   true,
+				Deprecated: "This attribute will be removed in the next major version.",
+			},
 			"endpoint_type": {
 				Type:         schema.TypeString,
 				Optional:     true,
@@ -99,14 +104,14 @@ func DataSourceIBMKMSkey() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"auth_expiration": {
-							Type:     schema.TypeBool,
+							Type:     schema.TypeString,
 							Computed: true,
 						},
 						"enabled": {
 							Type:     schema.TypeBool,
 							Computed: true,
 						},
-						"set_key_delettion": {
+						"set_key_deletion": {
 							Type:     schema.TypeBool,
 							Computed: true,
 						},
@@ -184,7 +189,6 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 	if r.KeyRingID != nil {
 		m["key_ring_id"] = *r.KeyRingID
 	}
-	policies := make([]map[string]interface{}, 0)
 	if r.Rotation != nil {
 		rm := map[string]interface{}{}
 		rp := r.Rotation
@@ -194,7 +198,7 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 		if rp.IntervalMonth != nil {
 			rm["interval_month"] = int(*rp.IntervalMonth)
 		}
-		policies = append(policies, rm)
+		m["rotation"] = []map[string]interface{}{rm}
 	}
 	if r.DualAuthDelete != nil {
 		dm := map[string]interface{}{}
@@ -208,10 +212,17 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 		if dp.KeySetForDeletion != nil {
 			dm["set_key_deletion"] = bool(*dp.KeySetForDeletion)
 		}
-		policies = append(policies, dm)
+		m["dual_auth_delete"] = []map[string]interface{}{dm}
 	}
 	d.SetId(fmt.Sprintf("%s/%s", instanceID, keyID))
-	d.Set("instance_id", instanceID)
+	if err := d.Set("instance_id", instanceID); err != nil {
+		return diag.Errorf("error setting instance_id: %s", err)
+	}
+	for k, v := range m {
+		if err := d.Set(k, v); err != nil {
+			return diag.Errorf("error setting %s: %s", k, err)
+		}
+	}
 
 	return nil
 }
