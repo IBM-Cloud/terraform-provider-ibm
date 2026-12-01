@@ -281,7 +281,7 @@ func ExtractAndValidateKMIPAdapterDataFromSchema(d *schema.ResourceData, meta in
 }
 
 func populateKMIPAdapterSchemaDataFromStruct(d *schema.ResourceData, adapter *kp.KMIPAdapter, instanceID string) (err error) {
-	d.SetId(fmt.Sprintf("%s/%s", instanceID, adapter.ID))
+	d.SetId(fmt.Sprintf("%s/%s", instanceID, *adapter.ID))
 
 	if err = d.Set("name", adapter.Name); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting name: %s", err)

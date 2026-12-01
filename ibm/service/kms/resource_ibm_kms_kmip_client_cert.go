@@ -97,7 +97,7 @@ func resourceIBMKmsKMIPClientCertCreate(ctx context.Context, d *schema.ResourceD
 	}
 	cert := certResp.Resources[0]
 
-	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, adapterID, cert.ID))
+	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, adapterID, *cert.ID))
 	return resourceIBMKmsKMIPClientCertRead(ctx, d, meta)
 }
 

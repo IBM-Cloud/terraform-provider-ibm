@@ -7,7 +7,6 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -74,15 +73,22 @@ func resourceIBMKmsKeyAliasCreate(d *schema.ResourceData, meta interface{}) erro
 	if v, ok := d.GetOk("existing_alias"); ok {
 		id = v.(string)
 	}
-	stkey, err := kpAPI.CreateKeyAlias(context.Background(), aliasName, id)
+	aliasResp, _, err := kpAPI.CreateKeyAliasWithContext(context.Background(), kpAPI.NewCreateKeyAliasOptions(id, aliasName, instanceID))
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error while creating alias name for the key: %s", err)
 	}
-	key, err := kpAPI.GetKey(context.Background(), stkey.KeyID)
+	if len(aliasResp.Resources) != 1 {
+		return flex.FmtErrorf("[ERROR] Create alias returned %d resources, expected 1", len(aliasResp.Resources))
+	}
+	stkey := aliasResp.Resources[0]
+	keyResp, _, err := kpAPI.GetKeyWithContext(context.Background(), kpAPI.NewGetKeyOptions(*stkey.KeyID, instanceID))
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Get Key failed with error: %s", err)
 	}
-	d.SetId(fmt.Sprintf("%s:alias:%s", stkey.Alias, key.CRN))
+	if len(keyResp.Resources) != 1 {
+		return flex.FmtErrorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
+	}
+	d.SetId(fmt.Sprintf("%s:alias:%s", *stkey.Alias, *keyResp.Resources[0].Crn))
 
 	return resourceIBMKmsKeyAliasRead(d, meta)
 }
@@ -97,23 +103,26 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 	if err != nil {
 		return err
 	}
-	key, err := kpAPI.GetKey(context.Background(), keyid)
+	keyResp, resp, err := kpAPI.GetKeyWithContext(context.Background(), kpAPI.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 || kpError.StatusCode == 409 {
-				d.SetId("")
-				return nil
-			}
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 409) {
+			d.SetId("")
+			return nil
 		}
 		return flex.FmtErrorf("[ERROR] Get Key failed with error while reading policies: %s", err)
-	} else if key.State == 5 { // Refers to Deleted state of the Key
+	}
+	if len(keyResp.Resources) != 1 {
+		return flex.FmtErrorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
+	}
+	key := keyResp.Resources[0]
+	if key.State != nil && *key.State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
 		return nil
 	}
 	d.Set("alias", id[0])
 	d.Set("key_id", key.ID)
 	d.Set("instance_id", instanceID)
-	if strings.Contains(kpAPI.URL.String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -129,12 +138,10 @@ func resourceIBMKmsKeyAliasDelete(d *schema.ResourceData, meta interface{}) erro
 	if err != nil {
 		return err
 	}
-	err1 := kpAPI.DeleteKeyAlias(context.Background(), id[0], keyid)
+	resp, err1 := kpAPI.DeleteKeyAliasWithContext(context.Background(), kpAPI.NewDeleteKeyAliasOptions(keyid, id[0], instanceID))
 	if err1 != nil {
-		if kpError, ok := err1.(*kp.Error); ok {
-			if kpError.StatusCode == 404 {
-				return nil
-			}
+		if resp != nil && resp.StatusCode == 404 {
+			return nil
 		}
 		return flex.FmtErrorf(" failed to Destroy alias with error: %s", err1)
 	}

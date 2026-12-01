@@ -141,7 +141,7 @@ func dataSourceIBMKmsKMIPObjectList(ctx context.Context, d *schema.ResourceData,
 	}
 	oResp, _, err := kpAPI.GetKmipObjectsWithContext(ctx, opts)
 	if err != nil {
-		return diag.Errorf("[ERROR] Error while retrieving KMIP objects associated with adapter ID '%s': %v", adapter.ID, err)
+		return diag.Errorf("[ERROR] Error while retrieving KMIP objects associated with adapter ID '%s': %v", *adapter.ID, err)
 	}
 	objsList := oResp.Resources
 	// set computed values

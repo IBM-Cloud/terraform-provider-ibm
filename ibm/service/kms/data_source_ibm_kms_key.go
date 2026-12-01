@@ -61,6 +61,9 @@ func DataSourceIBMKMSkey() *schema.Resource {
 				Type:        schema.TypeList,
 				Computed:    true,
 				Description: "The aliases associated with the key",
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
 			},
 			"endpoint_type": {
 				Type:         schema.TypeString,

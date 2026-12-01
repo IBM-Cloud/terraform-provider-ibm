@@ -2,6 +2,7 @@ package kms_test
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
@@ -12,7 +13,7 @@ import (
 func TestAccIBMKmsDataSourceInstancePolicy_basicNew(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	interval_month := 3
-	dadenabled := true
+	dadenabled := false
 	metricEnable := true
 	kciaEnable := true
 	resource.Test(t, resource.TestCase{
@@ -23,7 +24,7 @@ func TestAccIBMKmsDataSourceInstancePolicy_basicNew(t *testing.T) {
 				Config: testAccCheckIBMKmsDataSourceInstancePolicyConfigNew(instanceName, interval_month, dadenabled, metricEnable, kciaEnable),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("data.ibm_kms_instance_policies.test", "rotation.0.interval_month", "3"),
-					resource.TestCheckResourceAttr("data.ibm_kms_instance_policies.test", "dual_auth_delete.0.enabled", "true"),
+					resource.TestCheckResourceAttr("data.ibm_kms_instance_policies.test", "dual_auth_delete.0.enabled", strconv.FormatBool(dadenabled)),
 					resource.TestCheckResourceAttr("data.ibm_kms_instance_policies.test", "metrics.0.enabled", "true"),
 					resource.TestCheckResourceAttr("data.ibm_kms_instance_policies.test", "key_create_import_access.0.enabled", "true"),
 				),
@@ -68,7 +69,7 @@ func TestAccIBMKmsDataSourceInstancePolicy_withPolicyType(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	interval_month := 3
 	enablePolicy := true
-	dadenabled := true
+	dadenabled := false
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -110,10 +111,10 @@ func testAccCheckIBMKmsDataSourceInstancePolicyWithPolicyType(instanceName strin
 				enabled = %t
 			}
 	}
+
 	data "ibm_kms_instance_policies" "test" {
 		instance_id = "${ibm_kms_instance_policies.test2.instance_id}"
 		policy_type = var.policy_type
-		
 	}
 `, addPrefixToResourceName(instanceName), enablePolicy, interval_month, dadenabled)
 }

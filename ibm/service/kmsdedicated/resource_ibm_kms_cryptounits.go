@@ -1,7 +1,7 @@
 // Copyright IBM Corp. 2017, 2021 All Rights Reserved.
 // Licensed under the Mozilla Public License v2.0
 
-package kms
+package kmsdedicated
 
 import (
 	"context"
@@ -38,19 +38,17 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 				Description: "The URL to use when targeting the resource",
 			},
 			"instance_id": {
-				Type:             schema.TypeString,
-				Required:         true,
-				ForceNew:         true,
-				Description:      "Key protect or hpcs instance GUID or CRN",
-				DiffSuppressFunc: suppressKMSInstanceIDDiff,
+				Type:        schema.TypeString,
+				Required:    true,
+				ForceNew:    true,
+				Description: "Key protect or hpcs instance GUID or CRN",
 			},
 			"region": {
-				Type:             schema.TypeString,
-				Computed:         true,
-				Optional:         true,
-				ForceNew:         true,
-				Description:      "area where the key protect dedicated instance resides",
-				DiffSuppressFunc: suppressKMSInstanceIDDiff,
+				Type:        schema.TypeString,
+				Computed:    true,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "area where the key protect dedicated instance resides",
 			},
 			"use_private_endpoint": {
 				Type:        schema.TypeBool,

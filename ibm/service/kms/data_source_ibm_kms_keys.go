@@ -18,11 +18,12 @@ func DataSourceIBMKMSkeys() *schema.Resource {
 	return &schema.Resource{
 		ReadContext:   dataSourceIBMKMSKeysRead,
 		SchemaVersion: 1,
-		StateUpgraders: []schema.StateUpgrader{{
-			Type:    dataSourceIBMKeysv0().CoreConfigSchema().ImpliedType(),
-			Upgrade: dataSourceIBMKeysStateUpgradeV0,
-			Version: 0,
-		},
+		StateUpgraders: []schema.StateUpgrader{
+			{
+				Type:    dataSourceIBMKeysv0().CoreConfigSchema().ImpliedType(),
+				Upgrade: dataSourceIBMKeysStateUpgradeV0,
+				Version: 0,
+			},
 		},
 		Schema: map[string]*schema.Schema{
 			"instance_id": {

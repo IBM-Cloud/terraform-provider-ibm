@@ -122,7 +122,7 @@ func dataSourceIBMKmsKMIPClientCertList(ctx context.Context, d *schema.ResourceD
 
 	certs, _, err := api.GetKmipClientCertificatesWithContext(ctx, cOpts)
 	if err != nil {
-		return diag.Errorf("[ERROR] Error while listing KMIP certs for adapter %s: %s", adapter.ID, err)
+		return diag.Errorf("[ERROR] Error while listing KMIP certs for adapter %s: %s", *adapter.ID, err)
 	}
 
 	certsList := certs.Resources

@@ -25,6 +25,10 @@ func wrapError(err error, msg string) error {
 //
 // returns the KP Client, instanceCRN, and err
 func initKPClient(d *schema.ResourceData, meta interface{}, instanceID string) (kpAPI *kp.IbmKeyProtectApiV2, instanceCRN *string, err error) {
+	kpAPI, err = meta.(conns.ClientSession).KeyManagementAPI()
+	if err != nil {
+		return nil, nil, err
+	}
 	// var endpointType string
 
 	// if v, ok := d.GetOk("endpoint_type"); ok {
@@ -42,11 +46,6 @@ func initKPClient(d *schema.ResourceData, meta interface{}, instanceID string) (
 	instanceData, resp, err := rsConClient.GetResourceInstance(&resourceInstanceGet)
 	if err != nil || instanceData == nil {
 		return nil, nil, flex.FmtErrorf("[ERROR] Error retrieving resource instance: %s with resp code: %s", err, resp)
-	}
-
-	kpAPI, err = meta.(conns.ClientSession).KeyManagementAPI()
-	if err != nil {
-		return nil, nil, err
 	}
 	// extensions := instanceData.Extensions
 
@@ -140,7 +139,7 @@ func FlattenKeyPolicies(policies kp.GetKeyPoliciesOneOfIntf) []map[string]interf
 		for _, r := range p.Resources {
 			m := policyBase(r.ID, r.Crn, r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdateDate)
 			if r.Rotation != nil {
-				m["enabled"] = (*r.Rotation.Enabled)
+				m["enabled"] = *r.Rotation.Enabled
 				if r.Rotation.IntervalMonth != nil {
 					m["interval_month"] = int(*r.Rotation.IntervalMonth)
 				}
@@ -174,4 +173,204 @@ func FlattenKeyPolicies(policies kp.GetKeyPoliciesOneOfIntf) []map[string]interf
 		"rotation":         rotationMap,
 		"dual_auth_delete": dualAuthMap,
 	}}
+}
+
+// FlattenKeyIndividualPolicy flattens a single key policy resource into a map.
+// It returns nil if the policy is of an unsupported type or has no rotation/dual auth data.
+func FlattenKeyIndividualPolicy(policy interface{}) map[string]interface{} {
+	switch r := policy.(type) {
+	case *kp.GetKeyPolicyRotationResourcesItem:
+		m := policyBase(r.ID, r.Crn, r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdateDate)
+		if r.Rotation != nil {
+			return withRotation(m, r.Rotation.Enabled, r.Rotation.IntervalMonth)
+		}
+	case *kp.GetKeyPoliciesOneOfGetKeyPolicyDualAuthDeleteResourcesItem:
+		m := policyBase(r.ID, r.Crn, r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdateDate)
+		if r.DualAuthDelete != nil {
+			return withEnabled(m, r.DualAuthDelete.Enabled)
+		}
+	case *kp.GetMultipleKeyPoliciesResource:
+		m := policyBase(r.ID, r.Crn, r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdateDate)
+		if r.Rotation != nil {
+			return withRotation(m, r.Rotation.Enabled, r.Rotation.IntervalMonth)
+		}
+		if r.DualAuthDelete != nil {
+			return withEnabled(m, r.DualAuthDelete.Enabled)
+		}
+	}
+	return nil
+}
+
+func withEnabled(m map[string]interface{}, enabled *bool) map[string]interface{} {
+	if enabled != nil {
+		m["enabled"] = *enabled
+	}
+	return m
+}
+
+func withRotation(m map[string]interface{}, enabled *bool, intervalMonth *int64) map[string]interface{} {
+	if intervalMonth != nil {
+		m["interval_month"] = int(*intervalMonth)
+	}
+	return withEnabled(m, enabled)
+}
+
+// FlattenInstancePolicy flattens a single instance policy resource into a map.
+// It returns nil if the policy is of an unsupported type or has no policy data.
+func FlattenInstancePolicy(policy interface{}) map[string]interface{} {
+	switch r := policy.(type) {
+	case *kp.GetInstancePolicyRotationResourcesItem:
+		if r.PolicyData == nil {
+			return nil
+		}
+		m := instancePolicyBase(r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdated)
+		var interval *int64
+		if r.PolicyData.Attributes != nil {
+			interval = r.PolicyData.Attributes.IntervalMonth
+		}
+		return withRotation(m, r.PolicyData.Enabled, interval)
+	case *kp.GetInstancePolicyDualAuthDeleteResourcesItem:
+		if r.PolicyData == nil {
+			return nil
+		}
+		m := instancePolicyBase(r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdated)
+		return withEnabled(m, r.PolicyData.Enabled)
+	case *kp.GetInstancePolicyMetricsResourcesItem:
+		if r.PolicyData == nil {
+			return nil
+		}
+		m := instancePolicyBase(r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdated)
+		return withEnabled(m, r.PolicyData.Enabled)
+	case *kp.GetInstancePoliciesOneOfGetInstancePolicyKeyCreateImportAccessResourcesItem:
+		if r.PolicyData == nil {
+			return nil
+		}
+		m := instancePolicyBase(r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdated)
+		withEnabled(m, r.PolicyData.Enabled)
+		if a := r.PolicyData.Attributes; a != nil {
+			withKeyCreateImportAccess(m, a.CreateRootKey, a.CreateStandardKey, a.ImportRootKey, a.ImportStandardKey, a.EnforceToken)
+		}
+		return m
+	case *kp.InstancePolicyResource:
+		return flattenMultipleInstancePolicy(r)
+	}
+	return nil
+}
+
+func flattenMultipleInstancePolicy(r *kp.InstancePolicyResource) map[string]interface{} {
+	if r.PolicyData == nil || r.PolicyType == nil {
+		return nil
+	}
+	m := instancePolicyBase(r.CreatedBy, r.UpdatedBy, r.CreationDate, r.LastUpdated)
+	a := r.PolicyData.Attributes
+	switch *r.PolicyType {
+	case kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Rotation:
+		var interval *int64
+		if a != nil {
+			interval = a.IntervalMonth
+		}
+		return withRotation(m, r.PolicyData.Enabled, interval)
+	case kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Dualauthdelete,
+		kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Metrics:
+		return withEnabled(m, r.PolicyData.Enabled)
+	case kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Keycreateimportaccess:
+		withEnabled(m, r.PolicyData.Enabled)
+		if a != nil {
+			withKeyCreateImportAccess(m, a.CreateRootKey, a.CreateStandardKey, a.ImportRootKey, a.ImportStandardKey, a.EnforceToken)
+		}
+		return m
+	}
+	return nil
+}
+
+func instancePolicyBase(createdBy, updatedBy *string, created, updated *strfmt.DateTime) map[string]interface{} {
+	m := map[string]interface{}{
+		"created_by": core.StringNilMapper(createdBy),
+		"updated_by": core.StringNilMapper(updatedBy),
+	}
+	if created != nil {
+		m["creation_date"] = created.String()
+	}
+	if updated != nil {
+		m["last_updated"] = updated.String()
+	}
+	return m
+}
+
+func withKeyCreateImportAccess(m map[string]interface{}, createRoot, createStandard, importRoot, importStandard, enforceToken *bool) {
+	attrs := map[string]*bool{
+		"create_root_key":     createRoot,
+		"create_standard_key": createStandard,
+		"import_root_key":     importRoot,
+		"import_standard_key": importStandard,
+		"enforce_token":       enforceToken,
+	}
+	for k, v := range attrs {
+		if v != nil {
+			m[k] = *v
+		}
+	}
+}
+
+// getInstancePolicyRaw performs GET /instance/policies and returns the undecoded body.
+// kp.GetInstancePolicyWithContext always decodes into the base GetInstancePoliciesOneOf,
+// which drops every policy attribute except allowed_network.
+func getInstancePolicyRaw(ctx context.Context, api *kp.IbmKeyProtectApiV2, opts *kp.GetInstancePolicyOptions) (map[string]json.RawMessage, error) {
+	builder := core.NewRequestBuilder(core.GET).WithContext(ctx)
+	_, err := builder.ResolveRequestURL(api.Service.Options.URL, `/api/v2/instance/policies`, nil)
+	if err != nil {
+		return nil, err
+	}
+	builder.AddHeader("Accept", "application/json")
+	builder.AddHeader("Bluemix-Instance", *opts.BluemixInstance)
+	if opts.Policy != nil {
+		builder.AddQuery("policy", *opts.Policy)
+	}
+	request, err := builder.Build()
+	if err != nil {
+		return nil, err
+	}
+	var raw map[string]json.RawMessage
+	if _, err := api.Service.Request(request, &raw); err != nil {
+		return nil, err
+	}
+	return raw, nil
+}
+
+func decodeInstancePolicies(raw map[string]json.RawMessage) (*kp.GetInstancePoliciesOneOfGetMultipleInstancePolicies, error) {
+	var out *kp.GetInstancePoliciesOneOfGetMultipleInstancePolicies
+	err := kp.UnmarshalGetInstancePoliciesOneOfGetMultipleInstancePolicies(raw, &out)
+	return out, err
+}
+
+// FlattenInstancePolicies groups the instance policies by schema attribute.
+// Attributes for policy types not present in the response are omitted.
+func FlattenInstancePolicies(policies *kp.GetInstancePoliciesOneOfGetMultipleInstancePolicies) map[string]interface{} {
+	attrByType := map[string]string{
+		kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Rotation:              "rotation",
+		kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Dualauthdelete:        "dual_auth_delete",
+		kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Metrics:               "metrics",
+		kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Keycreateimportaccess: "key_create_import_access",
+	}
+	out := map[string]interface{}{}
+	if policies == nil {
+		return out
+	}
+	for i := range policies.Resources {
+		r := &policies.Resources[i]
+		if r.PolicyType == nil {
+			continue
+		}
+		attr, ok := attrByType[*r.PolicyType]
+		if !ok {
+			continue
+		}
+		m := FlattenInstancePolicy(r)
+		if m == nil {
+			continue
+		}
+		list, _ := out[attr].([]map[string]interface{})
+		out[attr] = append(list, m)
+	}
+	return out
 }

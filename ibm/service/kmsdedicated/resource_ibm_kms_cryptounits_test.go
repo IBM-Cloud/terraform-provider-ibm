@@ -1,4 +1,4 @@
-package kms_test
+package kmsdedicated_test
 
 // TF_LOG=1 TF_ACC=1 go test -v -run "TestAccIBMKMSCryptoUnits" ./ibm/service/kms/
 

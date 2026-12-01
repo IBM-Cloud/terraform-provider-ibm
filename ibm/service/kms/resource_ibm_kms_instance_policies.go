@@ -223,43 +223,46 @@ func ResourceIBMKmsInstancePolicy() *schema.Resource {
 	}
 }
 
-func resourceIBMKmsInstancePolicyCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceIBMKmsInstancePolicyCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 	kpAPI, instanceCRN, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	policyCreateOrUpdate(context, d, kpAPI)
+
+	err = policyCreateOrUpdate(ctx, d, kpAPI)
+	if err != nil {
+		return diag.Errorf("Could not create the policies: %s", err)
+	}
 	d.SetId(*instanceCRN)
-	return resourceIBMKmsInstancePoliciesRead(context, d, meta)
+	return resourceIBMKmsInstancePoliciesRead(ctx, d, meta)
 }
 
-func resourceIBMKmsInstancePoliciesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceIBMKmsInstancePoliciesRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	_, instanceID, _ := getInstanceAndKeyDataFromCRN(d.Id())
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	instancePolicies, err := kpAPI.GetInstancePolicies(context)
+	policyOpts := kpAPI.NewGetInstancePolicyOptions(instanceID)
+	raw, err := getInstancePolicyRaw(ctx, kpAPI, policyOpts)
 	if err != nil {
 		return diag.Errorf("[ERROR] Get Policies failed with error : %s", err)
 	}
+	polResp, err := decodeInstancePolicies(raw)
+	if err != nil {
+		return diag.Errorf("[ERROR] Failed to decode instance policies: %s", err)
+	}
 	d.Set("instance_id", instanceID)
 
-	setIfNotEmpty := func(policyType string, instancePolicies []kp.InstancePolicy) {
-		// if policy has been set to [] which indicates not to track, then ignore
-		if _, ok := d.GetOk(policyType); !ok {
-			return
+	policies := FlattenInstancePolicies(polResp)
+	for attr, val := range policies {
+		if val != nil {
+			d.Set(attr, val)
 		}
-		policyAttr := flex.FlattenInstancePolicy(policyType, instancePolicies)
-		d.Set(policyType, policyAttr)
 	}
-	setIfNotEmpty("dual_auth_delete", instancePolicies)
-	setIfNotEmpty("rotation", instancePolicies)
-	setIfNotEmpty("metrics", instancePolicies)
-	setIfNotEmpty("key_create_import_access", instancePolicies)
 
-	if strings.Contains(kpAPI.URL.String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -268,8 +271,8 @@ func resourceIBMKmsInstancePoliciesRead(context context.Context, d *schema.Resou
 	return nil
 }
 
-func resourceIBMKmsInstancePolicyUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	if d.HasChange("rotation") || d.HasChange("dual_auth_delete") || d.HasChange("metric") || d.HasChange("key_create_import_access") {
+func resourceIBMKmsInstancePolicyUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	if d.HasChange("rotation") || d.HasChange("dual_auth_delete") || d.HasChange("metrics") || d.HasChange("key_create_import_access") {
 
 		instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 		kpAPI, _, err := initKPClient(d, meta, instanceID)
@@ -277,91 +280,108 @@ func resourceIBMKmsInstancePolicyUpdate(context context.Context, d *schema.Resou
 			return diag.FromErr(err)
 		}
 
-		err = policyCreateOrUpdate(context, d, kpAPI)
+		err = policyCreateOrUpdate(ctx, d, kpAPI)
 		if err != nil {
 			return diag.Errorf("Could not update the policies: %s", err)
 		}
 	}
-	return resourceIBMKmsInstancePoliciesRead(context, d, meta)
+	return resourceIBMKmsInstancePoliciesRead(ctx, d, meta)
 }
 
-func resourceIBMKmsInstancePolicyDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceIBMKmsInstancePolicyDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// Do not support delete Policies
 	log.Println("[WARN] `terraform destroy` does not remove the policies of the Instance but only clears the state file. Instance Policies get deleted when the associated instance resource is destroyed.")
 	d.SetId("")
 	return nil
 }
 
-func policyCreateOrUpdate(context context.Context, d *schema.ResourceData, kpAPI *kp.Client) error {
-	var mulPolicy kp.MultiplePolicies
-	if dualAuthDeleteInstancePolicy, ok := d.GetOk("dual_auth_delete"); ok {
-		dualAuthDeleteInstancePolicyList := dualAuthDeleteInstancePolicy.([]interface{})
-		if len(dualAuthDeleteInstancePolicyList) != 0 {
-			mulPolicy.DualAuthDelete = &kp.BasicPolicyData{
-				Enabled: dualAuthDeleteInstancePolicyList[0].(map[string]interface{})["enabled"].(bool),
-			}
+func policyCreateOrUpdate(ctx context.Context, d *schema.ResourceData, kpAPI *kp.IbmKeyProtectApiV2) error {
+	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
+	policyList := make([]kp.SetMultipleInstancePoliciesResourcesItem, 0, 4)
+	add := func(policyType string, enabled bool, attrs *kp.SetMultipleInstancePoliciesResourcesItemPolicyDataAttributes) error {
+		data, err := kpAPI.NewSetMultipleInstancePoliciesResourcesItemPolicyData(enabled)
+		if err != nil {
+			return err
 		}
+		data.Attributes = attrs
+		item, err := kpAPI.NewSetMultipleInstancePoliciesResourcesItem(policyType, data)
+		if err != nil {
+			return err
+		}
+		policyList = append(policyList, *item)
+		return nil
 	}
-	if rotationInstancePolicy, ok := d.GetOk("rotation"); ok {
-		rotationInstancePolicyList := rotationInstancePolicy.([]interface{})
-		if len(rotationInstancePolicyList) != 0 {
-			iM := rotationInstancePolicyList[0].(map[string]interface{})["interval_month"].(int)
-			enabled := rotationInstancePolicyList[0].(map[string]interface{})["enabled"].(bool)
-			// For case when enabled = false && no input to interval month.
-			if iM == 0 {
-				mulPolicy.Rotation = &kp.RotationPolicyData{
-					Enabled:       enabled,
-					IntervalMonth: nil,
-				}
-			} else {
-				mulPolicy.Rotation = &kp.RotationPolicyData{
-					Enabled:       enabled,
-					IntervalMonth: &iM,
-				}
-			}
+	first := func(attr string) map[string]interface{} {
+		list, ok := d.Get(attr).([]interface{})
+		if !ok || len(list) == 0 {
+			return nil
+		}
+		m, _ := list[0].(map[string]interface{})
+		return m
+	}
 
-		}
-	}
-	if metricsInstancePolicy, ok := d.GetOk("metrics"); ok {
-		metricsInstancePolicyList := metricsInstancePolicy.([]interface{})
-		if len(metricsInstancePolicyList) != 0 {
-			mulPolicy.Metrics = &kp.BasicPolicyData{
-				Enabled: metricsInstancePolicyList[0].(map[string]interface{})["enabled"].(bool),
-			}
+	if da := first("dual_auth_delete"); da != nil {
+		err := add(kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Dualauthdelete, da["enabled"].(bool), nil)
+		if err != nil {
+			return err
 		}
 	}
 
-	if kciaip, ok := d.GetOk("key_create_import_access"); ok {
-		kciaipList := kciaip.([]interface{})
-		if len(kciaipList) != 0 {
-			enabled := kciaipList[0].(map[string]interface{})["enabled"].(bool)
-			create_root_key := kciaipList[0].(map[string]interface{})["create_root_key"].(bool)
-			create_standard_key := kciaipList[0].(map[string]interface{})["create_standard_key"].(bool)
-			import_root_key := kciaipList[0].(map[string]interface{})["import_root_key"].(bool)
-			import_standard_key := kciaipList[0].(map[string]interface{})["import_standard_key"].(bool)
-			enforce_token := kciaipList[0].(map[string]interface{})["enforce_token"].(bool)
-
-			// we must make sure not to attempt any updates on attributes when enabled is false or face input validation errors
-			if enabled {
-				mulPolicy.KeyCreateImportAccess = &kp.KeyCreateImportAccessInstancePolicy{
-					Enabled: enabled,
-					Attributes: &kp.KeyCreateImportAccessInstancePolicyAttributes{
-						CreateRootKey:     &create_root_key,
-						CreateStandardKey: &create_standard_key,
-						ImportRootKey:     &import_root_key,
-						ImportStandardKey: &import_standard_key,
-						EnforceToken:      &enforce_token,
-					},
-				}
-			} else {
-				mulPolicy.KeyCreateImportAccess = &kp.KeyCreateImportAccessInstancePolicy{
-					Enabled:    enabled,
-					Attributes: nil,
-				}
-			}
+	if rot := first("rotation"); rot != nil {
+		var attrs *kp.SetMultipleInstancePoliciesResourcesItemPolicyDataAttributes
+		// For case when enabled = false && no input to interval month.
+		if iM := int64(rot["interval_month"].(int)); iM != 0 {
+			attrs = &kp.SetMultipleInstancePoliciesResourcesItemPolicyDataAttributes{IntervalMonth: &iM}
+		}
+		err := add(kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Rotation, rot["enabled"].(bool), attrs)
+		if err != nil {
+			return err
 		}
 	}
-	err := kpAPI.SetInstancePolicies(context, mulPolicy)
+
+	if met := first("metrics"); met != nil {
+		err := add(kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Metrics, met["enabled"].(bool), nil)
+		if err != nil {
+			return err
+		}
+	}
+
+	if kcia := first("key_create_import_access"); kcia != nil {
+		enabled := kcia["enabled"].(bool)
+		var attrs *kp.SetMultipleInstancePoliciesResourcesItemPolicyDataAttributes
+		// we must make sure not to attempt any updates on attributes when enabled is false or face input validation errors
+		if enabled {
+			createRootKey := kcia["create_root_key"].(bool)
+			createStandardKey := kcia["create_standard_key"].(bool)
+			importRootKey := kcia["import_root_key"].(bool)
+			importStandardKey := kcia["import_standard_key"].(bool)
+			enforceToken := kcia["enforce_token"].(bool)
+			attrs = &kp.SetMultipleInstancePoliciesResourcesItemPolicyDataAttributes{
+				CreateRootKey:     &createRootKey,
+				CreateStandardKey: &createStandardKey,
+				ImportRootKey:     &importRootKey,
+				ImportStandardKey: &importStandardKey,
+				EnforceToken:      &enforceToken,
+			}
+		}
+		err := add(kp.SetMultipleInstancePoliciesResourcesItem_PolicyType_Keycreateimportaccess, enabled, attrs)
+		if err != nil {
+			return err
+		}
+	}
+
+	if len(policyList) == 0 {
+		return nil
+	}
+	metadata, err := kpAPI.NewCollectionMetadata(kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsPolicyJSON, int64(len(policyList)))
+	if err != nil {
+		return err
+	}
+	body, err := kpAPI.NewSetInstancePoliciesOneOfSetMultipleInstancePolicies(metadata, policyList)
+	if err != nil {
+		return err
+	}
+	_, err = kpAPI.PutInstancePolicyWithContext(ctx, kpAPI.NewPutInstancePolicyOptions(instanceID, body))
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error while setting instance policies: %s", err)
 	}

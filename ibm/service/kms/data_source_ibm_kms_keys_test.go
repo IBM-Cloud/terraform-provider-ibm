@@ -4,13 +4,17 @@
 package kms_test
 
 import (
+	"context"
 	"fmt"
+	"reflect"
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/kms"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func TestAccIBMKMSDataSource_basic(t *testing.T) {
@@ -91,6 +95,90 @@ func TestAccIBMKmsDataSourceKeysPolicy_basic(t *testing.T) {
 				),
 			},
 		},
+	})
+}
+
+func TestDataSourceIBMKMSKeysStateUpgradeV0(t *testing.T) {
+	upgraders := kms.DataSourceIBMKMSkeys().StateUpgraders
+	var v0Upgrader *schema.StateUpgrader
+	for _, u := range upgraders {
+		if u.Version == 0 {
+			v0Upgrader = &u
+			break
+		}
+	}
+	if v0Upgrader == nil {
+		t.Fatal("expected state upgrader for version 0 not found")
+	}
+
+	t.Run("with policies in keys", func(t *testing.T) {
+		policies := []interface{}{
+			map[string]interface{}{
+				"rotation": []interface{}{
+					map[string]interface{}{
+						"interval_month": 3,
+						"enabled":        true,
+					},
+				},
+				"dual_auth_delete": []interface{}{
+					map[string]interface{}{
+						"enabled": false,
+					},
+				},
+			},
+		}
+
+		rawState := map[string]interface{}{
+			"instance_id": "test-instance-id",
+			"keys": []interface{}{
+				map[string]interface{}{
+					"id":          "test-key-id",
+					"name":        "test-key-name",
+					"crn":         "crn:v1:bluemix:public:kms:us-south:a/test:test-instance-id:key:test-key-id",
+					"key_ring_id": "default",
+					"policies":    policies,
+				},
+			},
+		}
+
+		expectedState := map[string]interface{}{
+			"instance_id": "test-instance-id",
+			"policies":    policies,
+		}
+
+		actualState, err := v0Upgrader.Upgrade(context.Background(), rawState, nil)
+		if err != nil {
+			t.Fatalf("unexpected error during state upgrade: %s", err)
+		}
+
+		if !reflect.DeepEqual(actualState, expectedState) {
+			t.Fatalf("expected state:\n%#v\ngot:\n%#v", expectedState, actualState)
+		}
+	})
+
+	t.Run("without policies in keys", func(t *testing.T) {
+		rawState := map[string]interface{}{
+			"instance_id": "test-instance-id",
+			"keys": []interface{}{
+				map[string]interface{}{
+					"id":   "test-key-id",
+					"name": "test-key-name",
+				},
+			},
+		}
+
+		expectedState := map[string]interface{}{
+			"instance_id": "test-instance-id",
+		}
+
+		actualState, err := v0Upgrader.Upgrade(context.Background(), rawState, nil)
+		if err != nil {
+			t.Fatalf("unexpected error during state upgrade: %s", err)
+		}
+
+		if !reflect.DeepEqual(actualState, expectedState) {
+			t.Fatalf("expected state:\n%#v\ngot:\n%#v", expectedState, actualState)
+		}
 	})
 }
 

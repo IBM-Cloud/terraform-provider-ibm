@@ -144,7 +144,7 @@ func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) stri
 		instance_id = "${ibm_kms_key.test3.instance_id}"
 		key_id = "${ibm_kms_key.test.key_id}"
 	}
-	data "ibm_kms_key" "test2" {
+	data "ibm_kms_keys" "test2" {
 		instance_id = "${ibm_kms_key.test3.instance_id}"
 		limit = 2
 		key_name = "${ibm_kms_key.test.key_name}"
@@ -159,16 +159,18 @@ func testAccCheckIBMKmsKeyDataSourceConfig(instanceName, keyName string) string 
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+	}
+
+	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
 		force_delete = true
 	}
+
 	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_kms_key.test.instance_id}"
-		key_name = "${ibm_kms_key.test.key_name}"
+		key_id = "${ibm_kms_key.test.key_id}"
 	}
 `, addPrefixToResourceName(instanceName), keyName)
 }
@@ -180,8 +182,8 @@ func testAccCheckIBMKmsKeyDataSourceConfigAndDescription(instanceName, keyName s
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+	}
+	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
@@ -190,22 +192,23 @@ func testAccCheckIBMKmsKeyDataSourceConfigAndDescription(instanceName, keyName s
 	}
 	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_kms_key.test.instance_id}"
-		key_name = "${ibm_kms_key.test.key_name}"
+		key_id = "${ibm_kms_key.test.key_id}"
 	}
 `, addPrefixToResourceName(instanceName), keyName, description)
 }
 
 func testAccCheckIBMKmsKeyDataSourceHpcsConfig(hpcsInstanceID string, KeyName string) string {
 	return fmt.Sprintf(`
-	  resource "ibm_kms_key" "test" {
+	resource "ibm_kms_key" "test" {
 		instance_id = "%s"
 		key_name = "%s"
 		standard_key =  true
 		force_delete = true
 	}
+
 	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_kms_key.test.instance_id}"
-		key_name = "${ibm_kms_key.test.key_name}"
+		key_id = "${ibm_kms_key.test.key_id}"
 	}
 
 `, acc.HpcsInstanceID, KeyName)

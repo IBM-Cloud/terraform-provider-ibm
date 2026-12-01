@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,6 +67,14 @@ func ResourceIBMKmskey() *schema.Resource {
 				ForceNew:    true,
 				Default:     "default",
 				Description: "Key Ring for the Key",
+			},
+			"key_alias": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "The identifier to the key that is unique",
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
 			},
 			"key_id": {
 				Type:        schema.TypeString,
@@ -211,12 +220,14 @@ func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	keyData["KeyRingID"] = d.Get("key_ring_id").(string)
-	keyCreateBody, err := mapToReadCloser(keyData)
+	body, err := keyCreateBody(keyCreateResource(keyData))
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	opts := kpAPI.NewCreateKeyOptions(instanceID, keyCreateBody)
+	opts := kpAPI.NewCreateKeyOptions(instanceID, body)
+	if keyRingID := d.Get("key_ring_id").(string); keyRingID != "" {
+		opts.XKmsKeyRing = &keyRingID
+	}
 	key, _, err := kpAPI.CreateKeyWithContext(ctx, opts)
 	if err != nil {
 		return diag.FromErr(flex.FmtErrorf("[ERROR] Error while creating key: %s", err))
@@ -293,6 +304,7 @@ func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, 
 	d.Set("key_id", key.ID)
 	d.Set("standard_key", key.Extractable)
 	d.Set("payload", d.Get("payload"))
+	d.Set("key_alias", key.Aliases)
 	d.Set("description", key.Description)
 	// d.Set("encrypted_nonce", key.EncryptedNonce)
 	// d.Set("iv_value", key.IV)
@@ -317,7 +329,7 @@ func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, 
 	d.Set(flex.ResourceName, key.Name)
 	d.Set(flex.ResourceCRN, key.Crn)
 	state := key.State
-	d.Set(flex.ResourceStatus, state)
+	d.Set(flex.ResourceStatus, strconv.FormatInt(*state, 10))
 	rcontroller, err := flex.GetBaseController(meta)
 	if err != nil {
 		return err
@@ -402,6 +414,10 @@ func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{
 		"encryptedNonce": d.Get("encrypted_nonce").(string),
 		"iv":             d.Get("iv_value").(string),
 	}
+	if aList, ok := d.GetOk("key_alias"); ok {
+		alias := strings.Join(aList.([]string), ",")
+		key["alias"] = fmt.Sprintf("[%s]", alias)
+	}
 	return key, instanceID, nil
 }
 
@@ -434,6 +450,35 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 	}
 
 	return nil
+}
+
+// keyCreateResource converts the schema key data into the key resource of a create request.
+// Empty values are omitted, as the API treats them as not provided.
+func keyCreateResource(keyData map[string]interface{}) map[string]interface{} {
+	resource := map[string]interface{}{
+		"type":        kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsKeyJSON,
+		"extractable": keyData["extractable"],
+	}
+	for _, k := range []string{"name", "payload", "description", "encryptedNonce", "iv"} {
+		if v := keyData[k].(string); v != "" {
+			resource[k] = v
+		}
+	}
+	if exp, ok := keyData["expiration"].(*time.Time); ok && exp != nil {
+		resource["expirationDate"] = exp
+	}
+	return resource
+}
+
+// keyCreateBody wraps a key resource in the metadata/resources envelope the API expects.
+func keyCreateBody(resource map[string]interface{}) (io.ReadCloser, error) {
+	return mapToReadCloser(map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"collectionType":  kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsKeyJSON,
+			"collectionTotal": 1,
+		},
+		"resources": []interface{}{resource},
+	})
 }
 
 // used for Creating a Key
