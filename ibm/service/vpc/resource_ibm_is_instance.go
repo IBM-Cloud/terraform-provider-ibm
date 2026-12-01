@@ -7940,6 +7940,15 @@ func instanceUpdate(context context.Context, d *schema.ResourceData, meta interf
 	// Removing the argument (new value is empty) does not trigger a refresh.
 	profileRefreshRequested := d.HasChange(isInstanceProfileRefreshTrigger) &&
 		d.Get(isInstanceProfileRefreshTrigger).(string) != ""
+	// If the refresh fails before the profile is patched, the previous trigger
+	// value is written back to state so the next plan still shows the change
+	// and the refresh is retried.
+	oldRefreshTrigger, _ := d.GetChange(isInstanceProfileRefreshTrigger)
+	revertRefreshTrigger := func() {
+		if profileRefreshRequested {
+			d.Set(isInstanceProfileRefreshTrigger, oldRefreshTrigger)
+		}
+	}
 	bandwidthChanged := d.HasChange(isInstanceTotalVolumeBandwidth)
 	threadsPerCoreChanged := d.HasChange(isInstanceThreadsPerCore)
 
@@ -7959,6 +7968,7 @@ func instanceUpdate(context context.Context, d *schema.ResourceData, meta interf
 					d.SetId("")
 					return nil
 				}
+				revertRefreshTrigger()
 				tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetInstanceWithContext failed: %s", err.Error()), "ibm_is_instance", "update")
 				log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 				return tfErr.GetDiag()
@@ -7975,12 +7985,14 @@ func instanceUpdate(context context.Context, d *schema.ResourceData, meta interf
 					if response != nil && response.StatusCode == 404 {
 						return nil
 					}
+					revertRefreshTrigger()
 					tfErr := flex.TerraformErrorf(err, fmt.Sprintf("CreateInstanceActionWithContext failed: %s", err.Error()), "ibm_is_instance", "update")
 					log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 					return tfErr.GetDiag()
 				}
 				_, err = isWaitForInstanceActionStop(instanceC, d.Timeout(schema.TimeoutUpdate), id, d)
 				if err != nil {
+					revertRefreshTrigger()
 					tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForInstanceActionStop failed: %s", err.Error()), "ibm_is_instance", "update")
 					log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 					return tfErr.GetDiag()
@@ -8022,6 +8034,7 @@ func instanceUpdate(context context.Context, d *schema.ResourceData, meta interf
 		// Convert to patch and apply
 		instancePatch, err := instancePatchModel.AsPatch()
 		if err != nil {
+			revertRefreshTrigger()
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("instancePatchModel.AsPatch() failed: %s", err.Error()), "ibm_is_instance", "update")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
@@ -8030,6 +8043,7 @@ func instanceUpdate(context context.Context, d *schema.ResourceData, meta interf
 
 		_, response, err := instanceC.UpdateInstanceWithContext(context, updnetoptions)
 		if err != nil {
+			revertRefreshTrigger()
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("UpdateInstanceWithContext failed: %s", err.Error()), "ibm_is_instance", "update")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
