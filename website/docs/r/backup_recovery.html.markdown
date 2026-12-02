@@ -366,6 +366,31 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
 						}
 					}
 					recover_pvcs_only = true
+					restore_hooks {
+						label_selector {
+							key = "key"
+							value = "value"
+						}
+						name = "name"
+						post_hook_error_policy = "kFail"
+						post_recovery_hooks {
+							command = "command"
+							command_timeout_secs = 1
+							container_name = "container_name"
+							wait_for_ready = true
+							wait_timeout_secs = 1
+						}
+						pre_recovery_hook_timeout_secs = 1
+						pre_recovery_hooks {
+							command = "command"
+							container_image = "container_image"
+							container_name = "container_name"
+							volume_mounts {
+								mount_path = "mount_path"
+								name = "name"
+							}
+						}
+					}
 					storage_class {
 						storage_class_mapping {
 							key = "key"
@@ -1215,6 +1240,33 @@ Nested schema for **kubernetes_params**:
 				* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
 				* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
 				* `recover_pvcs_only` - (Optional, Boolean) Specifies whether to recover PVCs only during recovery. Default: false.
+				* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+				* `restore_hooks` - (Optional, List) Specifies the restore hooks to run while the namespace is being recovered. Each hook rule is applied to the restored pods whose labels match every key-value pair in the rule's 'labelSelector'. Not supported when 'recoverPvcsOnly' is true, when pods are excluded or not part of the selected resources, or when virtual machines are included or excluded. Hooks are skipped for pods that already exist in the destination namespace or that carry Velero restore hook annotations.
+				Nested schema for **restore_hooks**:
+					* `label_selector` - (Required, List) Specifies a non-empty list of pod label key-value pairs. A pod is selected only if every pair matches. Keys and values must be non-empty and use valid Kubernetes label syntax.
+					Nested schema for **label_selector**:
+						* `key` - (Required, String) Specifies the label key.
+						* `value` - (Optional, String) Specifies the label value.
+					* `name` - (Optional, String) Specifies a descriptive name for the hook rule. A name is generated if omitted.
+					* `post_hook_error_policy` - (Required, String) Specifies the failure policy for all post recovery hooks in this rule. 'kFail' marks the recovery as failed and stops executing subsequent restore hooks. 'kContinue' records a warning and continues the recovery and the remaining hooks.
+					  * Constraints: Allowable values are: `kFail`, `kContinue`.
+					* `post_recovery_hooks` - (Optional, List) Specifies the commands to execute in the matching restored pods. Required if no pre recovery hooks are specified.
+					Nested schema for **post_recovery_hooks**:
+						* `command` - (Required, String) Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example "/bin/sh -c '...'", for pipelines, redirection or multiple commands.
+						* `command_timeout_secs` - (Optional, Integer) Specifies the maximum command execution time in seconds. Default: 60. Valid range: 1 through 10800.
+						* `container_name` - (Optional, String) Specifies the existing application container in which to run the command. The first container is used if omitted.
+						* `wait_for_ready` - (Optional, Boolean) Specifies whether to wait for the target container to become Ready before running the command. Default: true.
+						* `wait_timeout_secs` - (Optional, Integer) Specifies the maximum readiness wait in seconds. Default: 600. Valid range: 1 through 10800. Must not be specified when waitForReady is false.
+					* `pre_recovery_hook_timeout_secs` - (Optional, Integer) Specifies the maximum initialization time in seconds for each matching pod, including image pulls and volume setup. Default: 600. Valid range: 31 through 10800.
+					* `pre_recovery_hooks` - (Optional, List) Specifies the init containers to inject into the matching restored pods. Required if no post recovery hooks are specified. A pre recovery hook failure always fails the namespace recovery.
+					Nested schema for **pre_recovery_hooks**:
+						* `command` - (Required, String) Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example "/bin/sh -c '...'", for pipelines, redirection or multiple commands.
+						* `container_image` - (Required, String) Specifies the image of the injected init container. The target cluster must be able to pull this image.
+						* `container_name` - (Optional, String) Specifies the name of the injected init container. It must be unique within the hook rule. A name is generated if omitted.
+						* `volume_mounts` - (Optional, List) Specifies the existing pod volumes to mount in the init container. A volume name or mount path must not be repeated within one init container.
+						Nested schema for **volume_mounts**:
+							* `mount_path` - (Required, String) Specifies the absolute path within the init container at which the volume is mounted.
+							* `name` - (Required, String) Specifies the name of the volume. It must match a volume defined in the restored pod specification.
 				* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
 				* `snapshot_id` - (Required, String) Specifies the snapshot id.
 				* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.

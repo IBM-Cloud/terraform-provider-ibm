@@ -131,6 +131,8 @@ Nested schema for **external_metadata**:
 		Nested schema for **service_annotations**:
 			* `key` - (String) Specifies the service annotation key value.
 			* `value` - (String) Specifies the service annotation value.
+		* `upgrade_mode` - (String) Specifies how Cohesity manages the upgrade of the source side components (Velero, DataMover and Dataprotect plugin) deployed on the Kubernetes source. 'kManual' indicates upgrades are not discovered or installed automatically. 'kAlwaysAsk' indicates upgrades are discovered automatically and installed only after the customer approves them. 'kAlwaysAllow' indicates upgrades are discovered and installed automatically without approval. If not specified, the API defaults to 'kManual'. When set to 'kAlwaysAsk' or 'kAlwaysAllow', custom image location fields must not be specified.
+		  * Constraints: Allowable values are: `kManual`, `kAlwaysAsk`, `kAlwaysAllow`.
 		* `velero_aws_plugin_image_location` - (String) Specifies the velero AWS plugin image location of the Kubernetes source.
 		* `velero_image_location` - (String) Specifies the velero image location of the Kubernetes source.
 		* `velero_kubevirt_plugin_image_location` - (String) Specifies the velero kubevirt plugin image location of the Kubernetes source.
