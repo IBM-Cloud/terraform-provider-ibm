@@ -1,3 +1,30 @@
+# 2.10.1 (November 30, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* Fix failing UT TestDbConfigToMap_membersExcludedAndShardsIncludedForMongodbees ([7122](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7122))
+* `ibm_database_backups` data source: return an empty list ([]) when no database backups are found (Classic and Gen2) ([7123](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7123))
+* [Terraform] Automatic backups configuration ([7057](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7057))
+
+## Enhancements
+
+### General
+* bump actions/setup-python from 5 to 7 ([7097](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7097))
+* bump actions/setup-go from 5 to 7 ([6904](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6904))
+* bump actions/checkout from 5.0.1 to 7.0.1 ([6908](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6908))
+
+## Documentation
+
+### Cloud Databases
+* Update doc links ([7125](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7125))
+
+## Build System
+
+### General
+* use Go version from go.mod in workflows ([7131](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7131))
+
+
 # 2.10.0 (November 19, 2026)
 
 ## Bug Fixes
