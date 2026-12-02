@@ -38,8 +38,9 @@ func testAccCheckIBMEnBounceMetricsDataSourceConfigBasic() string {
 		data "ibm_en_bounce_metrics" "en_bounce_metrics_instance" {
 			instance_id = "instance_id"
 			destination_type = "smtp_custom"
-			gte = "gte"
-			lte = "lte"
+			gte = "2026-01-01T00:00:00Z"
+			lte = "2026-12-31T23:59:59Z"
+			smtp_config_id = "smtp_config_id"
 			destination_id = "destination_id"
 			subscription_id = "subscription_id"
 			source_id = "source_id"

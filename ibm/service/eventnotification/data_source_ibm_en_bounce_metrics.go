@@ -142,16 +142,16 @@ func dataSourceIBMEnBounceMetricsRead(context context.Context, d *schema.Resourc
 		getBounceMetricsOptions.SetDestinationType(d.Get("destination_type").(string))
 	}
 	if _, ok := d.GetOk("smtp_config_id"); ok {
-		getBounceMetricsOptions.SetSMTPConfigID(d.Get("smtp_config_id").(string))
+		getBounceMetricsOptions.SetSMTPConfigID([]string{d.Get("smtp_config_id").(string)})
 	}
 	if _, ok := d.GetOk("destination_id"); ok {
-		getBounceMetricsOptions.SetDestinationID(d.Get("destination_id").(string))
+		getBounceMetricsOptions.SetDestinationID([]string{d.Get("destination_id").(string)})
 	}
 	if _, ok := d.GetOk("subscription_id"); ok {
 		getBounceMetricsOptions.SetSubscriptionID(d.Get("subscription_id").(string))
 	}
 	if _, ok := d.GetOk("source_id"); ok {
-		getBounceMetricsOptions.SetSourceID(d.Get("source_id").(string))
+		getBounceMetricsOptions.SetSourceID([]string{d.Get("source_id").(string)})
 	}
 	if _, ok := d.GetOk("email_to"); ok {
 		getBounceMetricsOptions.SetEmailTo(d.Get("email_to").(string))

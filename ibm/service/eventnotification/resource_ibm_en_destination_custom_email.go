@@ -66,7 +66,6 @@ func ResourceIBMEnCustomEmailDestination() *schema.Resource {
 			},
 			"config": {
 				Type:        schema.TypeList,
-				MaxItems:    1,
 				Optional:    true,
 				Description: "Payload describing a destination configuration.",
 				Elem: &schema.Resource{
@@ -78,8 +77,14 @@ func ResourceIBMEnCustomEmailDestination() *schema.Resource {
 								Schema: map[string]*schema.Schema{
 									"domain": {
 										Type:        schema.TypeString,
-										Required:    true,
-										Description: "Domain for the Custom Domain Email Destination",
+										Optional:    true,
+										Computed:    true,
+										Description: "Domain for the Custom Domain Email Destination. Either domain or domain_id must be provided; do not pass both. When domain_id is provided, the domain resolved by the API is stored here.",
+									},
+									"domain_id": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: "Domain ID from the Domains API. Either domain or domain_id must be provided; do not pass both.",
 									},
 									"dkim": &schema.Schema{
 										Type:        schema.TypeList,
@@ -156,6 +161,11 @@ func ResourceIBMEnCustomEmailDestination() *schema.Resource {
 				Description: "List of subscriptions.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
+			"resolved_domain_source": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Internal attribute tracking whether the destination was configured with domain or domain_id.",
+			},
 		},
 	}
 }
@@ -205,6 +215,7 @@ func resourceIBMEnCustomEmailDestinationCreate(context context.Context, d *schem
 	if _, ok := d.GetOk("description"); ok {
 		options.SetDescription(d.Get("description").(string))
 	}
+
 	if _, ok := d.GetOk("config"); ok {
 		destinationType := options.Type
 		config, err := CustomEmailDestinationMapToDestinationConfig(d.Get("config.0").(map[string]interface{}), *destinationType)
@@ -213,6 +224,7 @@ func resourceIBMEnCustomEmailDestinationCreate(context context.Context, d *schem
 		}
 		options.SetConfig(&config)
 	}
+	d.Set("resolved_domain_source", customEmailResolvedDomainSource(d))
 
 	result, _, err := enClient.CreateDestinationWithContext(context, options)
 	if err != nil {
@@ -290,7 +302,22 @@ func resourceIBMEnCustomEmailDestinationRead(context context.Context, d *schema.
 	}
 
 	if result.Config != nil {
-		err = d.Set("config", enCustomEmailDestinationFlattenConfig(*result.Config))
+		configList := enCustomEmailDestinationFlattenConfig(*result.Config)
+
+		// The API does not return domain_id, so retain it from configuration when the
+		// destination was configured with domain_id. The domain returned by the API is
+		// retained as well. Otherwise only the domain is tracked.
+		if len(configList) > 0 {
+			if params, ok := configList[0]["params"].([]map[string]interface{}); ok && len(params) > 0 {
+				if d.Get("resolved_domain_source").(string) == "domain_id" {
+					params[0]["domain_id"] = d.Get("config.0.params.0.domain_id")
+				} else {
+					delete(params[0], "domain_id")
+				}
+			}
+		}
+
+		err = d.Set("config", configList)
 		if err != nil {
 			return diag.FromErr(fmt.Errorf("[ERROR] Error setting config %s", err))
 		}
@@ -323,6 +350,13 @@ func resourceIBMEnCustomEmailDestinationUpdate(context context.Context, d *schem
 	if err != nil {
 		tfErr := flex.TerraformErrorf(err, err.Error(), "ibm_en_destination_custom_email", "update")
 		return tfErr.GetDiag()
+	}
+
+	// Config cannot be modified for an existing production destination. Fail
+	// explicitly instead of silently ignoring the change. A sandbox -> production
+	// upgrade (is_sandbox changing) is allowed to carry the domain in config.
+	if !d.HasChange("is_sandbox") && !d.Get("is_sandbox").(bool) && d.HasChange("config") {
+		return diag.FromErr(fmt.Errorf("[ERROR] The config of a production custom email destination (is_sandbox=false) cannot be updated after creation"))
 	}
 
 	// Check if is_sandbox is being changed
@@ -378,6 +412,8 @@ func resourceIBMEnCustomEmailDestinationUpdate(context context.Context, d *schem
 
 	hasChange := false
 
+	d.Set("resolved_domain_source", customEmailResolvedDomainSource(d))
+
 	if d.HasChange("name") {
 		newName := d.Get("name").(string)
 		updateDestinationOptions.SetName(newName)
@@ -393,54 +429,35 @@ func resourceIBMEnCustomEmailDestinationUpdate(context context.Context, d *schem
 		updateDestinationOptions.SetCollectFailedEvents(newCollect)
 		hasChange = true
 	}
-	// Always check and send config if it exists, not just on change
-	// This ensures domain updates are properly sent to the API
-	if _, ok := d.GetOk("config"); ok {
-		configChanged := d.HasChange("config")
-		log.Printf("[DEBUG] Config exists, changed: %v", configChanged)
+	// Config can only be patched for sandbox destinations. The EN API rejects any
+	// PATCH that includes config for production (smtp_custom) destinations with
+	// email_destination_config_update_not_allowed. Sandbox destinations
+	// (smtp_custom_sandbox) allow config updates; production destinations do not.
+	isSandbox := d.Get("is_sandbox").(bool)
+	if isSandbox {
+		if _, ok := d.GetOk("config"); ok && d.HasChange("config") {
+			configData := d.Get("config.0")
+			log.Printf("[DEBUG] Config data from state: %+v", configData)
 
-		// Determine current destination type
-		currentType := d.Get("type").(string)
-		isSandbox := d.Get("is_sandbox").(bool)
-		if isSandbox {
-			currentType = "smtp_custom_sandbox"
-		}
-
-		log.Printf("[DEBUG] Current destination type: %s", currentType)
-
-		configData := d.Get("config.0")
-		log.Printf("[DEBUG] Config data from state: %+v", configData)
-
-		if configData != nil {
-			config, err := CustomEmailDestinationMapToDestinationConfig(configData.(map[string]interface{}), currentType)
-			if err != nil {
-				log.Printf("[DEBUG] Error mapping config: %s", err.Error())
-				return diag.FromErr(err)
-			}
-
-			// Log the config details
-			if config.Params != nil {
-				switch params := config.Params.(type) {
-				case *en.DestinationConfigOneOfCustomDomainEmailDestinationConfig:
-					if params.Domain != nil {
-						// Only set config if domain is actually present
-						updateDestinationOptions.SetConfig(&config)
-						hasChange = true
-					} else {
-						log.Printf("[DEBUG] No domain found in custom domain config")
-					}
-				case *en.DestinationConfigOneOfCustomEmailSandboxDestinationConfig:
-					if params.Domain != nil {
-						updateDestinationOptions.SetConfig(&config)
-						hasChange = true
-					} else {
-						log.Printf("[DEBUG] No domain found in sandbox config")
-					}
-				default:
-					log.Printf("[DEBUG] Unknown config params type: %T", params)
+			if configData != nil {
+				config, err := CustomEmailDestinationMapToDestinationConfig(configData.(map[string]interface{}), "smtp_custom_sandbox")
+				if err != nil {
+					log.Printf("[DEBUG] Error mapping config: %s", err.Error())
+					return diag.FromErr(err)
 				}
-			} else {
-				log.Printf("[DEBUG] Config.Params is nil")
+
+				if config.Params != nil {
+					if params, ok := config.Params.(*en.DestinationConfigOneOfCustomEmailSandboxDestinationConfig); ok {
+						if params.Domain != nil {
+							updateDestinationOptions.SetConfig(&config)
+							hasChange = true
+						} else {
+							log.Printf("[DEBUG] No domain found in sandbox config")
+						}
+					}
+				} else {
+					log.Printf("[DEBUG] Config.Params is nil")
+				}
 			}
 		}
 	}
@@ -507,6 +524,15 @@ func resourceIBMEnCustomEmailDestinationDelete(context context.Context, d *schem
 	return nil
 }
 
+// customEmailResolvedDomainSource returns "domain_id" when the destination is configured
+// with domain_id, otherwise "domain".
+func customEmailResolvedDomainSource(d *schema.ResourceData) string {
+	if v, ok := d.Get("config.0.params.0.domain_id").(string); ok && v != "" {
+		return "domain_id"
+	}
+	return "domain"
+}
+
 func CustomEmailDestinationMapToDestinationConfig(configMap map[string]interface{}, destinationType string) (en.DestinationConfig, error) {
 	destinationConfig := en.DestinationConfig{}
 
@@ -515,14 +541,21 @@ func CustomEmailDestinationMapToDestinationConfig(configMap map[string]interface
 
 		// Check destination type to determine which config struct to use
 		if destinationType == "smtp_custom" {
-			params := &en.DestinationConfigOneOfCustomDomainEmailDestinationConfig{}
+			// domain_id takes precedence; domain may be populated from the API response
+			if domainID, ok := paramsMap["domain_id"].(string); ok && domainID != "" {
+				destinationConfig.Params = &en.DestinationConfigOneOfCustomDomainEmailDestinationConfig{
+					DomainID: core.StringPtr(domainID),
+				}
+			} else {
+				params := &en.DestinationConfigOneOfCustomDomainEmailDestinationConfig{}
 
-			// Only send domain - DKIM and SPF are computed fields returned by the API
-			if paramsMap["domain"] != nil && paramsMap["domain"].(string) != "" {
-				params.Domain = core.StringPtr(paramsMap["domain"].(string))
+				// Only send domain - DKIM and SPF are computed fields returned by the API
+				if paramsMap["domain"] != nil && paramsMap["domain"].(string) != "" {
+					params.Domain = core.StringPtr(paramsMap["domain"].(string))
+				}
+
+				destinationConfig.Params = params
 			}
-
-			destinationConfig.Params = params
 		} else if destinationType == "smtp_custom_sandbox" {
 			// Handle sandbox destination
 			params := &en.DestinationConfigOneOfCustomEmailSandboxDestinationConfig{}
