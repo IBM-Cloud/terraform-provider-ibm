@@ -145,7 +145,7 @@ func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
 		keyType = "standard"
 	}
 
-	body, err := keyCreateBody(keyCreateResource(keyData))
+	body, err := keyCreateBody(keyCreateResource(context.Background(), keyData))
 	if err != nil {
 		return err
 	}

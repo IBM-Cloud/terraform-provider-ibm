@@ -17,9 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-var (
-	resourceIBMKmsKMIPAdapterValidProfiles = []string{"native_1.0"}
-)
+var resourceIBMKmsKMIPAdapterValidProfiles = []string{"native_1.0"}
 
 func ResourceIBMKmsKMIPAdapter() *schema.Resource {
 	return &schema.Resource{
@@ -54,7 +52,7 @@ func ResourceIBMKmsKMIPAdapter() *schema.Resource {
 				Type:        schema.TypeMap,
 				Required:    true,
 				ForceNew:    true,
-				Description: "The data specific to the KMIP Adapter profile",
+				Description: "The data specific to the KMIP Adapter profile; using crk_id is most likely needed",
 			},
 			"adapter_id": {
 				Type:        schema.TypeString,
@@ -99,9 +97,8 @@ func ResourceIBMKmsKMIPAdapter() *schema.Resource {
 }
 
 func resourceIBMKmsKMIPAdapterProfileToProfileFunc(client *kp.IbmKeyProtectApiV2, profile string, profileData map[string]string) (*kp.KMIPProfileDataBodyKMIPProfileDataNative, error) {
-
 	if profile == resourceIBMKmsKMIPAdapterValidProfiles[0] {
-		//native_1.0
+		// native_1.0
 		return client.NewKMIPProfileDataBodyKMIPProfileDataNative(profileData["crk_id"])
 	}
 	// Shouldn't reach here, since we check for profile validity before this.
@@ -109,8 +106,7 @@ func resourceIBMKmsKMIPAdapterProfileToProfileFunc(client *kp.IbmKeyProtectApiV2
 }
 
 func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) error {
-	_, instanceID, err := ExtractAndValidateKMIPAdapterDataFromSchema(d, meta)
-
+	data, instanceID, err := ExtractAndValidateKMIPAdapterDataFromSchema(d, meta)
 	if err != nil {
 		return err
 	}
@@ -118,15 +114,14 @@ func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) e
 	if err != nil {
 		return err
 	}
-	// default to the native profile
-	kmipObject, err := kpAPI.NewCreateKMIPAdapterObject("native_1.0")
-
-	resources := make([]kp.CreateKMIPAdapterObject, 0)
+	kmipObject, err := kpAPI.NewCreateKMIPAdapterObject(*data.Profile)
 	if err != nil {
 		return err
-	} else {
-		resources = append(resources, *kmipObject)
 	}
+	kmipObject.Name = data.Name
+	kmipObject.Description = data.Description
+	kmipObject.ProfileData = data.ProfileData
+	resources := []kp.CreateKMIPAdapterObject{*kmipObject}
 
 	md, err := kpAPI.NewCollectionMetadata("application/vnd.ibm.kms.kmip_adapter+json", 1)
 	if err != nil {
@@ -135,11 +130,10 @@ func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) e
 	opts := kpAPI.NewCreateKmipAdapterOptions(instanceID, md, resources)
 
 	collection, _, err := kpAPI.CreateKmipAdapter(opts)
-
-	kmipAdapter := collection.Resources[0]
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error while creating KMIP adapter: %s", err)
 	}
+	kmipAdapter := collection.Resources[0]
 	return populateKMIPAdapterSchemaDataFromStruct(d, &kmipAdapter, instanceID)
 }
 
@@ -196,7 +190,8 @@ func resourceIBMKmsKMIPAdapterDelete(d *schema.ResourceData, meta interface{}) e
 				continue
 			}
 
-			return flex.FmtErrorf("[ERROR] Failed to delete KMIP object associated with adapter (%s): %s",
+			return flex.FmtErrorf(
+				"[ERROR] Failed to delete KMIP object associated with adapter (%s): %s",
 				adapterID,
 				err,
 			)
@@ -234,6 +229,9 @@ func ExtractAndValidateKMIPAdapterDataFromSchema(d *schema.ResourceData, meta in
 	instanceID = getInstanceIDFromResourceData(d, "instance_id")
 	profile, ok := d.Get("profile").(string)
 	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	if err != nil {
+		return
+	}
 	if !ok {
 		err = flex.FmtErrorf("[ERROR] Error converting profile to string")
 		return
@@ -272,12 +270,28 @@ func ExtractAndValidateKMIPAdapterDataFromSchema(d *schema.ResourceData, meta in
 				return
 			}
 		}
-		if profileDataRes, err := resourceIBMKmsKMIPAdapterProfileToProfileFunc(kpAPI, profile, profileData); err != nil {
-			// TODO: check if the pointer or the struct should be returned
-			adapter.ProfileData = profileDataRes
+		adapter.ProfileData, err = resourceIBMKmsKMIPAdapterProfileToProfileFunc(kpAPI, profile, profileData)
+		if err != nil {
+			return
 		}
 	}
 	return
+}
+
+// flattenKMIPProfileData converts the API profile data into the schema's map form.
+func flattenKMIPProfileData(profileData kp.KMIPProfileDataBodyIntf) map[string]interface{} {
+	result := map[string]interface{}{}
+	switch pd := profileData.(type) {
+	case *kp.KMIPProfileDataBody:
+		if pd != nil && pd.CrkID != nil {
+			result["crk_id"] = *pd.CrkID
+		}
+	case *kp.KMIPProfileDataBodyKMIPProfileDataNative:
+		if pd != nil && pd.CrkID != nil {
+			result["crk_id"] = *pd.CrkID
+		}
+	}
+	return result
 }
 
 func populateKMIPAdapterSchemaDataFromStruct(d *schema.ResourceData, adapter *kp.KMIPAdapter, instanceID string) (err error) {
@@ -298,7 +312,7 @@ func populateKMIPAdapterSchemaDataFromStruct(d *schema.ResourceData, adapter *kp
 	if err = d.Set("profile", adapter.Profile); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting profile: %s", err)
 	}
-	if err = d.Set("profile_data", adapter.ProfileData); err != nil {
+	if err = d.Set("profile_data", flattenKMIPProfileData(adapter.ProfileData)); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting profile_data: %s", err)
 	}
 	if err = d.Set("created_at", adapter.CreatedAt.String()); err != nil {

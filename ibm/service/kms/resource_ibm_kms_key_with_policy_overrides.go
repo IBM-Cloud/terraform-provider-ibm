@@ -225,7 +225,7 @@ func resourceIBMKmsKeyWithPolicyOverridesCreate(context context.Context, d *sche
 		return diag.FromErr(err)
 	}
 
-	resource := keyCreateResource(keyData)
+	resource := keyCreateResource(context, keyData)
 	if policy.Rotation != nil {
 		/* A zero interval_month is sent as -1 so that the API returns its own validation error
 		(interval_month must be between 1 and 12) instead of reporting the field as missing. */

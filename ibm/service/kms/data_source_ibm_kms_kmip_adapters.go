@@ -110,7 +110,7 @@ func dataSourceIBMKMSKmipAdapterToMap(model kp.KMIPAdapter) map[string]interface
 	modelMap["name"] = model.Name
 	modelMap["description"] = model.Description
 	modelMap["profile"] = model.Profile
-	modelMap["profile_data"] = model.ProfileData
+	modelMap["profile_data"] = flattenKMIPProfileData(model.ProfileData)
 	modelMap["created_at"] = model.CreatedAt.String()
 	modelMap["created_by"] = model.CreatedBy
 	modelMap["updated_at"] = model.UpdatedAt.String()

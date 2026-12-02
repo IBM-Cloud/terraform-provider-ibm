@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -220,7 +221,7 @@ func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	body, err := keyCreateBody(keyCreateResource(keyData))
+	body, err := keyCreateBody(keyCreateResource(ctx, keyData))
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -408,15 +409,54 @@ func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{
 	key = map[string]interface{}{
 		"name":           d.Get("key_name").(string),
 		"extractable":    d.Get("standard_key").(bool),
-		"expiration":     expiration,
-		"payload":        d.Get("payload").(string),
 		"description":    d.Get("description").(string),
-		"encryptedNonce": d.Get("encrypted_nonce").(string),
+		"expirationDate": expiration,
+		// ImportKey
+		"payload": d.Get("payload").(string),
+	}
+	if payload, ok := d.GetOk("payload"); ok {
+		key["payload"] = payload.(string)
+	}
+	secureImport := map[string]interface{}{
 		"iv":             d.Get("iv_value").(string),
+		"encryptedNonce": d.Get("encrypted_nonce").(string),
+	}
+	var empty, set int
+	for _, v := range secureImport {
+		if val := v.(string); val == "" {
+			empty++
+		} else {
+			set++
+		}
+	}
+	if empty == 0 && set == len(secureImport) {
+		secureImport["encryptionAlgorithm"] = "RSAES_OAEP_SHA_256"
+	}
+	if _, ok := key["payload"]; ok && d.Get("payload").(string) != "" {
+		if len(secureImport) == set {
+			maps.Copy(key, secureImport)
+		} else if empty > 0 && set > 0 {
+			return key, instanceID, flex.FmtErrorf("[ERROR] fields iv_value and encrypted_nonce need to be set together")
+		}
 	}
 	if aList, ok := d.GetOk("key_alias"); ok {
-		alias := strings.Join(aList.([]string), ",")
-		key["alias"] = fmt.Sprintf("[%s]", alias)
+		aList := aList.([]interface{})
+		strList := make([]string, len(aList))
+		for i, v := range aList {
+			str, ok := v.(string)
+			if !ok {
+				return key, instanceID, flex.FmtErrorf("[ERROR] error converting key_alias index %d to string", i)
+			}
+			strList[i] = str
+		}
+		key["aliases"] = strList
+	}
+	if keyring, ok := d.GetOk("key_ring_id"); ok {
+		kID, ok := keyring.(string)
+		if !ok {
+			return key, instanceID, flex.FmtErrorf("[ERROR] error converting key_ring_id to string")
+		}
+		key["keyRingID"] = kID
 	}
 	return key, instanceID, nil
 }
@@ -454,18 +494,41 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 
 // keyCreateResource converts the schema key data into the key resource of a create request.
 // Empty values are omitted, as the API treats them as not provided.
-func keyCreateResource(keyData map[string]interface{}) map[string]interface{} {
+//
+//	"name":           d.Get("key_name").(string),
+//	"extractable":    d.Get("standard_key").(bool),
+//	"expirationDate": expiration,
+//	"payload":        d.Get("payload").(string),
+//	"description":    d.Get("description").(string),
+//	"encryptedNonce": d.Get("encrypted_nonce").(string),
+//	"iv":             d.Get("iv_value").(string),
+func keyCreateResource(ctx context.Context, keyData map[string]interface{}) map[string]interface{} {
 	resource := map[string]interface{}{
 		"type":        kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsKeyJSON,
 		"extractable": keyData["extractable"],
 	}
-	for _, k := range []string{"name", "payload", "description", "encryptedNonce", "iv"} {
+	for _, k := range []string{"name", "description"} {
 		if v := keyData[k].(string); v != "" {
 			resource[k] = v
 		}
 	}
-	if exp, ok := keyData["expiration"].(*time.Time); ok && exp != nil {
-		resource["expirationDate"] = exp
+	// for ImportKeyRequestBody
+	if payload, ok := keyData["payload"]; ok {
+		resource["payload"] = payload.(string)
+		// for ImportKeyWithImportTokenRequestBody
+		for _, k := range []string{"encryptedNonce", "iv", "encryptionAlgorithm"} {
+			if v, ok := keyData[k]; ok {
+				if s, ok := v.(string); ok {
+					resource[k] = s
+				}
+			}
+		}
+	}
+	if exp, ok := keyData["expirationDate"].(*time.Time); ok && exp != nil {
+		resource["expirationDate"] = exp.Format(time.RFC3339)
+	}
+	if aliases, ok := keyData["aliases"]; ok {
+		resource["aliases"] = aliases.([]string)
 	}
 	return resource
 }

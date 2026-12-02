@@ -115,9 +115,8 @@ func TestAccIBMKMSKeyDataSource_KeysAlias(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttrSet("data.ibm_kms_keys.test2", "keys.#"),
-					resource.TestCheckResourceAttr("data.ibm_kms_keys.test2", "keys.#", "3"),
+					resource.TestCheckResourceAttr("data.ibm_kms_keys.test2", "keys.#", "1"),
 					resource.TestCheckResourceAttr("data.ibm_kms_keys.test2", "keys.0.name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_keys.test2", "keys.1.name", keyName),
 				),
 			},
 		},
