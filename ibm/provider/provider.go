@@ -1085,6 +1085,9 @@ func Provider() *schema.Provider {
 			"ibm_en_subscription_app_configuration": eventnotification.DataSourceIBMEnAppConfigurationSubscription(),
 			"ibm_en_app_configuration_template":     eventnotification.DataSourceIBMEnAppConfigurationTemplate(),
 			"ibm_en_bounce_metrics":                 eventnotification.DataSourceIBMEnBounceMetrics(),
+			"ibm_en_metrics_reports":                eventnotification.DataSourceIBMEnMetricsReports(),
+			"ibm_en_domain":                         eventnotification.DataSourceIBMEnDomain(),
+			"ibm_en_domains":                        eventnotification.DataSourceIBMEnDomains(),
 
 			// Added for Toolchain
 			"ibm_cd_toolchain":                         cdtoolchain.DataSourceIBMCdToolchain(),
@@ -1844,6 +1847,7 @@ func Provider() *schema.Provider {
 			"ibm_en_destination_app_configuration":  eventnotification.ResourceIBMEnAppConfigurationDestination(),
 			"ibm_en_subscription_app_configuration": eventnotification.ResourceIBMEnAppConfigurationSubscription(),
 			"ibm_en_app_configuration_template":     eventnotification.ResourceIBMEnAppConfigurationTemplate(),
+			"ibm_en_domain":                         eventnotification.ResourceIBMEnDomain(),
 
 			// Added for Toolchain
 			"ibm_cd_toolchain":                         cdtoolchain.ResourceIBMCdToolchain(),

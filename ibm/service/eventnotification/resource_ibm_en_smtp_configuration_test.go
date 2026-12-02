@@ -94,6 +94,43 @@ func TestAccIBMEnSMTPConfigurationAllArgs(t *testing.T) {
 	})
 }
 
+func TestAccIBMEnSMTPConfigurationWithDomainID(t *testing.T) {
+	var conf eventnotificationsv1.SMTPConfiguration
+	instanceID := fmt.Sprintf("tf_instance_id_%d", acctest.RandIntRange(10, 100))
+	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
+	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
+	domainID := "03593b0f-c8ac-45d4-a30d-2ce99960979d"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMEnSMTPConfigurationDestroy,
+		Steps: []resource.TestStep{
+			resource.TestStep{
+				Config: testAccCheckIBMEnSMTPConfigurationConfigWithDomainID(instanceID, name, description, domainID),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckIBMEnSMTPConfigurationExists("ibm_en_smtp_configuration.en_smtp_configuration_instance", conf),
+					resource.TestCheckResourceAttr("ibm_en_smtp_configuration.en_smtp_configuration_instance", "instance_id", instanceID),
+					resource.TestCheckResourceAttr("ibm_en_smtp_configuration.en_smtp_configuration_instance", "name", name),
+					resource.TestCheckResourceAttr("ibm_en_smtp_configuration.en_smtp_configuration_instance", "description", description),
+					resource.TestCheckResourceAttr("ibm_en_smtp_configuration.en_smtp_configuration_instance", "domain_id", domainID),
+				),
+			},
+		},
+	})
+}
+
+func testAccCheckIBMEnSMTPConfigurationConfigWithDomainID(instanceID string, name string, description string, domainID string) string {
+	return fmt.Sprintf(`
+		resource "ibm_en_smtp_configuration" "en_smtp_configuration_instance" {
+			instance_id = "%s"
+			name        = "%s"
+			description = "%s"
+			domain_id   = "%s"
+		}
+	`, instanceID, name, description, domainID)
+}
+
 func testAccCheckIBMEnSMTPConfigurationConfigBasic(instanceID string, name string, domain string) string {
 	return fmt.Sprintf(`
 		resource "ibm_en_smtp_configuration" "en_smtp_configuration_instance" {
