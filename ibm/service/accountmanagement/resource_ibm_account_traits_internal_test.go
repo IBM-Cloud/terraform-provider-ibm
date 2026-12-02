@@ -13,6 +13,8 @@ import (
 
 	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/IBM/platform-services-go-sdk/accountmanagementv4"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -93,5 +95,19 @@ func TestForEndpointAndAccountID(t *testing.T) {
 	}
 	if _, err := (&traitsClient{client: base}).accountID(types.StringNull()); err == nil {
 		t.Error("expected error when the account is unknown")
+	}
+}
+
+func TestAccountTraitsSchemasValid(t *testing.T) {
+	ctx := context.Background()
+	rr := &resource.SchemaResponse{}
+	NewAccountTraitsResource().Schema(ctx, resource.SchemaRequest{}, rr)
+	if d := rr.Schema.ValidateImplementation(ctx); d.HasError() {
+		t.Errorf("resource schema invalid: %v", d)
+	}
+	dr := &datasource.SchemaResponse{}
+	NewAccountTraitsDataSource().Schema(ctx, datasource.SchemaRequest{}, dr)
+	if d := dr.Schema.ValidateImplementation(ctx); d.HasError() {
+		t.Errorf("data source schema invalid: %v", d)
 	}
 }
