@@ -164,6 +164,9 @@ func testAccCheckIBMDatabaseInstanceValkeyBasic(databaseResourceGroup string, na
 
 		group {
 			group_id = "member"
+			members {
+				allocation_count = 2
+			}
 			disk {
 				allocation_mb = 20480
 			}
@@ -191,6 +194,9 @@ func testAccCheckIBMDatabaseInstanceValkeyScaled(databaseResourceGroup string, n
 
 		group {
 			group_id = "member"
+			members {
+				allocation_count = 2
+			}
 			disk {
 				allocation_mb = 30720
 			}
