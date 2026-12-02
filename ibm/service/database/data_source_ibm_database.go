@@ -134,6 +134,58 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 					},
 				},
 			},
+			"backups": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "Backup configuration for the database. Gen2 only: empty for Classic instances.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"preserve": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: "Whether independent backups, except for on-demand backup copies, persist after the database instance is hard deleted.",
+						},
+						"automatic_backups": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Settings for automatic backups.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"copy": {
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Settings for cross-regional copies of automatic backups.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"enabled": {
+													Type:        schema.TypeBool,
+													Computed:    true,
+													Description: "Whether cross-regional copies of automatic backups are created.",
+												},
+												"target": {
+													Type:        schema.TypeList,
+													Computed:    true,
+													ConfigMode:  schema.SchemaConfigModeAttr,
+													Description: "The regions that automatic backup copies are created in.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"region": {
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "The region the automatic backup copy is created in.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
 			"tags": {
 				Type:     schema.TypeSet,
 				Optional: true,
@@ -308,6 +360,14 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 								},
 							},
 						},
+						"member_zones": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+							Description: "Availability zones for a single-member deployment. Gen2 only.",
+						},
 						"host_flavor": {
 							Type:     schema.TypeList,
 							Computed: true,
@@ -327,6 +387,41 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: "The host flavor size",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			"maintenance": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "Maintenance window configuration. Applicable to Gen2 plans only.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"window": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"start_time": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Earliest time at which maintenance can begin (hh:mmZ).",
+									},
+									"days": {
+										Type:        schema.TypeSet,
+										Computed:    true,
+										Description: "Day(s) of the week on which maintenance can run.",
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+									},
+									"system_assigned": {
+										Type:        schema.TypeBool,
+										Computed:    true,
+										Description: "True when IBM Cloud controls the maintenance schedule.",
 									},
 								},
 							},

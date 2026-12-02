@@ -402,6 +402,9 @@ var (
 	CdSaucelabsUsername              string
 	CdBitbucketRepoUrl               string
 	CdGithubConsolidatedRepoUrl      string
+	CdGithubConsolidatedGitId        string
+	CdGithubConsolidatedAppId        string
+	CdGithubConsolidatedAppKey       string
 	CdGitlabRepoUrl                  string
 	CdHostedGitRepoUrl               string
 	CdEventNotificationsInstanceName string
@@ -1253,10 +1256,13 @@ func init() {
 		fmt.Println("[INFO] Set the environment variable ISSnapshotCRN for ibm_is_snapshot resource else it is set to default value 'crn:v1:bluemix:public:is:ca-tor:a/xxxxxxxx::snapshot:xxxx-xxxxc-xxx-xxxx-xxxx-xxxxxxxxxx'")
 	}
 
-	IcdDbDeploymentId = os.Getenv("ICD_DB_DEPLOYMENT_ID")
+	IcdDbDeploymentId = os.Getenv("ICD_DB_CRN")
+	if IcdDbDeploymentId == "" {
+		IcdDbDeploymentId = os.Getenv("ICD_DB_DEPLOYMENT_ID")
+	}
 	if IcdDbDeploymentId == "" {
 		IcdDbDeploymentId = "crn:v1:bluemix:public:databases-for-redis:au-syd:a/40ddc34a953a8c02f10987b59085b60e:5042afe1-72c2-4231-89cc-c949e5d56251::"
-		fmt.Println("[INFO] Set the environment variable ICD_DB_DEPLOYMENT_ID for testing ibm_cloud_databases else it is set to default value 'crn:v1:bluemix:public:databases-for-redis:au-syd:a/40ddc34a953a8c02f10987b59085b60e:5042afe1-72c2-4231-89cc-c949e5d56251::'")
+		fmt.Println("[INFO] Set the environment variable ICD_DB_CRN or ICD_DB_DEPLOYMENT_ID for testing ibm_cloud_databases else it is set to default value 'crn:v1:bluemix:public:databases-for-redis:au-syd:a/40ddc34a953a8c02f10987b59085b60e:5042afe1-72c2-4231-89cc-c949e5d56251::'")
 	}
 
 	// ICD_DB_GEN2_DEPLOYMENT_ID is used for testing Gen2 database data sources (ibm_database_tasks with Gen2 backend)
@@ -2085,6 +2091,13 @@ func init() {
 	if CdGithubConsolidatedRepoUrl == "" {
 		fmt.Println("[WARN] Set the environment variable IBM_CD_GITHUB_CONSOLIDATED_REPO_URL for testing CD resources, CD tests will fail if this is not set")
 	}
+
+	// Optional: 'github' (default). When unset, git_id is omitted from the test config.
+	CdGithubConsolidatedGitId = os.Getenv("IBM_CD_GITHUB_CONSOLIDATED_GIT_ID")
+
+	// Optional: custom GitHub App credentials. When unset, the custom GitHub App auth tests are skipped.
+	CdGithubConsolidatedAppId = os.Getenv("IBM_CD_GITHUB_CONSOLIDATED_APP_ID")
+	CdGithubConsolidatedAppKey = os.Getenv("IBM_CD_GITHUB_CONSOLIDATED_APP_PRIVATE_KEY")
 
 	CdGitlabRepoUrl = os.Getenv("IBM_CD_GITLAB_REPO_URL")
 	if CdGitlabRepoUrl == "" {
