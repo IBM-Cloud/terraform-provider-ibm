@@ -3338,6 +3338,8 @@ func DataSourceIbmBackupRecoveries() *schema.Resource {
 																			Computed:    true,
 																			Description: "Specifies the snapshot id of the namespace from where the cluster scoped resources are to be recovered.",
 																		},
+																		"included_cluster_scoped_resources": dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to recover."),
+																		"excluded_cluster_scoped_resources": dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to exclude from recovery."),
 																	},
 																},
 															},
@@ -6153,6 +6155,66 @@ func DataSourceIbmBackupRecoveriesRecoverClusterScopedResourcesParamsToMap(model
 	modelMap := make(map[string]interface{})
 	if model.SnapshotID != nil {
 		modelMap["snapshot_id"] = *model.SnapshotID
+	}
+	if model.IncludedClusterScopedResources != nil {
+		includedMap, err := DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model.IncludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["included_cluster_scoped_resources"] = []map[string]interface{}{includedMap}
+	}
+	if model.ExcludedClusterScopedResources != nil {
+		excludedMap, err := DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model.ExcludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["excluded_cluster_scoped_resources"] = []map[string]interface{}{excludedMap}
+	}
+	return modelMap, nil
+}
+
+// dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema is the computed schema of the include and exclude lists of
+// recover_cluster_scoped_resources.
+func dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema(description string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: description,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"selected_resources": &schema.Schema{
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: "Array of cluster scoped resource types.",
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"api_group":         &schema.Schema{Type: schema.TypeString, Computed: true, Description: "API group name of the resource (excluding the version)."},
+							"is_cluster_scoped": &schema.Schema{Type: schema.TypeBool, Computed: true, Description: "Boolean indicating whether the resource is cluster scoped or not."},
+							"kind":              &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The kind of the resource type."},
+							"name":              &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The plural lowercase name of the resource type."},
+							"version":           &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The version under the API group for the resource."},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap flattens the include and exclude lists of recover_cluster_scoped_resources.
+// Only selected_resources is used by the API for these lists, so no other filter field is set in state.
+func DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model *backuprecoveryv1.KubernetesFilterParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SelectedResources != nil {
+		selectedResources := []map[string]interface{}{}
+		for _, item := range model.SelectedResources {
+			itemMap, err := DataSourceIbmBackupRecoveriesResourceInfoToMap(&item) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			selectedResources = append(selectedResources, itemMap)
+		}
+		modelMap["selected_resources"] = selectedResources
 	}
 	return modelMap, nil
 }

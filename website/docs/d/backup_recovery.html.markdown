@@ -488,6 +488,24 @@ Nested schema for **kubernetes_params**:
 			* `recover_cluster_scoped_resources` - (List) Specifies the parameters from where the cluster scoped resources would be recovered.
 			Nested schema for **recover_cluster_scoped_resources**:
 				* `snapshot_id` - (String) Specifies the snapshot id of the namespace from where the cluster scoped resources are to be recovered.
+				* `included_cluster_scoped_resources` - (List) Specifies the cluster scoped resource types to recover. Only `selected_resources` is used. Mutually exclusive with `excluded_cluster_scoped_resources`.
+				Nested schema for **included_cluster_scoped_resources**:
+					* `selected_resources` - (List) Array of cluster scoped resource types. Pass each entry exactly as returned in `backedUpResources` by the snapshot meta-info API.
+					Nested schema for **selected_resources**:
+						* `api_group` - (String) API group name of the resource (excluding the version). Omit for the core API group.
+						* `is_cluster_scoped` - (Boolean) Boolean indicating whether the resource is cluster scoped or not. Ignored for resource selection during recovery.
+						* `kind` - (String) The kind of the resource type, for example ClusterRole.
+						* `name` - (String) The plural lowercase name of the resource type, for example clusterroles.
+						* `version` - (String) The version under the API group for the resource. Ignored for resource selection during recovery.
+				* `excluded_cluster_scoped_resources` - (List) Specifies the cluster scoped resource types to exclude from recovery. All other available cluster scoped resource types are recovered. Mutually exclusive with `included_cluster_scoped_resources`.
+				Nested schema for **excluded_cluster_scoped_resources**:
+					* `selected_resources` - (List) Array of cluster scoped resource types. Pass each entry exactly as returned in `backedUpResources` by the snapshot meta-info API.
+					Nested schema for **selected_resources**:
+						* `api_group` - (String) API group name of the resource (excluding the version). Omit for the core API group.
+						* `is_cluster_scoped` - (Boolean) Boolean indicating whether the resource is cluster scoped or not. Ignored for resource selection during recovery.
+						* `kind` - (String) The kind of the resource type, for example ClusterRole.
+						* `name` - (String) The plural lowercase name of the resource type, for example clusterroles.
+						* `version` - (String) The version under the API group for the resource. Ignored for resource selection during recovery.
 			* `recover_protection_group_runs_params` - (List) Specifies the Protection Group Runs params to recover. All the VM's that are successfully backed up by specified Runs will be recovered. This can be specified along with individual snapshots of VMs. User has to make sure that specified Object snapshots and Protection Group Runs should not have any intersection. For example, user cannot specify multiple Runs which has same Object or an Object snapshot and a Run which has same Object's snapshot.
 			Nested schema for **recover_protection_group_runs_params**:
 				* `archival_target_id` - (Integer) Specifies the archival target id. If specified and Protection Group run has an archival snapshot then VMs are recovered from the specified archival snapshot. If not specified (default), VMs are recovered from local snapshot.
