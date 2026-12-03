@@ -38,6 +38,7 @@ const (
 	PublicCertSecretResourceName         = "ibm_sm_public_certificate"
 	PrivateCertSecretResourceName        = "ibm_sm_private_certificate"
 	CustomCredentialsSecretResourceName  = "ibm_sm_custom_credentials_secret"
+	SecretVersionResourceName            = "ibm_sm_secret_version"
 
 	EnRegistrationResourceName                           = "ibm_sm_en_registration"
 	IAMCredentialsConfigResourceName                     = "ibm_sm_iam_credentials_configuration"
