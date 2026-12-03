@@ -292,7 +292,7 @@ func testAccCheckIBMKmsDataSourceConfig(instanceName, keyName string) string {
 		plan              = "tiered-pricing"
 		location          = "us-south"
 	  }
-	  resource "ibm_kms_key" "test" {
+	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
@@ -300,6 +300,7 @@ func testAccCheckIBMKmsDataSourceConfig(instanceName, keyName string) string {
 	}
 	data "ibm_kms_keys" "test" {
 		instance_id = "${ibm_kms_key.test.instance_id}"
+		key_name = "${ibm_kms_key.test.key_name}"
 	}
 `, addPrefixToResourceName(instanceName), keyName)
 }

@@ -146,7 +146,7 @@ func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) stri
 	data "ibm_kms_key" "test2" {
 		instance_id = "${ibm_kms_key.test3.instance_id}"
 		limit = 2
-		alias = "${ibm_kms_key.test.key_name}"
+		key_id = "${ibm_kms_key.test2.key_id}"
 	}
 `, addPrefixToResourceName(instanceName), keyName)
 }

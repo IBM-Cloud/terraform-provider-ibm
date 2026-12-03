@@ -91,9 +91,9 @@ func resourceIBMKmsKMIPClientCertCreate(ctx context.Context, d *schema.ResourceD
 	} else {
 		d.Set("endpoint_type", "public")
 	}
-	certResp, _, err := kpAPI.AddKmipClientCertificateWithContext(ctx, certOpts)
+	certResp, resp, err := kpAPI.AddKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
-		return diag.Errorf("[ERROR] Error while creating KMIP client certificate: %s", err)
+		return diag.Errorf("[ERROR] Error while creating KMIP client certificate: %s%s", err, errorBody(resp))
 	}
 	cert := certResp.Resources[0]
 
@@ -162,6 +162,12 @@ func ExtractAndValidateKMIPClientCertDataFromSchema(d *schema.ResourceData, meta
 	metadata, err := client.NewCollectionMetadata(kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsKmipClientCertificateJSON, 1)
 	if err != nil {
 		return
+	}
+	if name, ok := d.GetOk("name"); ok {
+		certName, ok := name.(string)
+		if ok {
+			cObj.Name = &certName
+		}
 	}
 
 	certOpts = client.NewAddKmipClientCertificateOptions(

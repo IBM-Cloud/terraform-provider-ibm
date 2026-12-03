@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
@@ -110,7 +109,7 @@ func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) e
 	if err != nil {
 		return err
 	}
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -143,7 +142,7 @@ func resourceIBMKmsKMIPAdapterRead(d *schema.ResourceData, meta interface{}) err
 	if err != nil {
 		return err
 	}
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -169,7 +168,7 @@ func resourceIBMKmsKMIPAdapterDelete(d *schema.ResourceData, meta interface{}) e
 	if err != nil {
 		return err
 	}
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
@@ -208,7 +207,7 @@ func resourceIBMKmsKMIPAdapterExists(d *schema.ResourceData, meta interface{}) (
 	if err != nil {
 		return false, err
 	}
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return false, err
 	}
@@ -228,7 +227,7 @@ func ExtractAndValidateKMIPAdapterDataFromSchema(d *schema.ResourceData, meta in
 	err = nil
 	instanceID = getInstanceIDFromResourceData(d, "instance_id")
 	profile, ok := d.Get("profile").(string)
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return
 	}

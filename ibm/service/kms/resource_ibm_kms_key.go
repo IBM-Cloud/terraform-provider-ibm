@@ -305,7 +305,10 @@ func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, 
 	d.Set("key_id", key.ID)
 	d.Set("standard_key", key.Extractable)
 	d.Set("payload", d.Get("payload"))
-	d.Set("key_alias", key.Aliases)
+	// key_alias is not part of every resource schema using this helper; d.Set panics on unknown keys.
+	if d.Get("key_alias") != nil {
+		d.Set("key_alias", key.Aliases)
+	}
 	d.Set("description", key.Description)
 	// d.Set("encrypted_nonce", key.EncryptedNonce)
 	// d.Set("iv_value", key.IV)
@@ -473,7 +476,7 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 	opts := kpAPI.NewGetKeyOptions(keyid, instanceID)
 	keyResp, resp, err := kpAPI.GetKeyWithContext(ctx, opts)
 	if err != nil {
-		if resp.StatusCode == 404 || resp.StatusCode == 409 {
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 409) {
 			d.SetId("")
 			return diag.Errorf("key %s not responsive", keyid)
 		}

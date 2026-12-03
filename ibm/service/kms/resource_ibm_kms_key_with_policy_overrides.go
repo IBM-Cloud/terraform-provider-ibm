@@ -278,9 +278,25 @@ func resourceIBMKmsKeyWithPolicyOverridesRead(context context.Context, d *schema
 		return diag.Errorf("[ERROR] Failed to decode policies: %s", err)
 	}
 	flat := FlattenKeyPolicies(policies)[0]
-	d.Set("rotation", flat["rotation"])
-	d.Set("dual_auth_delete", flat["dual_auth_delete"])
+	d.Set("rotation", pickPolicyFields(flat["rotation"], "enabled", "interval_month"))
+	d.Set("dual_auth_delete", pickPolicyFields(flat["dual_auth_delete"], "enabled"))
 	return nil
+}
+
+// pickPolicyFields keeps only the given keys; d.Set panics on keys missing from the nested schema.
+func pickPolicyFields(policies interface{}, keys ...string) []map[string]interface{} {
+	list, _ := policies.([]map[string]interface{})
+	out := make([]map[string]interface{}, 0, len(list))
+	for _, p := range list {
+		m := make(map[string]interface{}, len(keys))
+		for _, k := range keys {
+			if v, ok := p[k]; ok {
+				m[k] = v
+			}
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {

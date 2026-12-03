@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -241,7 +240,10 @@ func dataSourceIBMKMSKeysRead(context context.Context, d *schema.ResourceData, m
 		}
 	}
 
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return diag.FromErr(err)
+	}
 	ko := &kp.GetKeysOptions{
 		BluemixInstance: &instanceID,
 	}

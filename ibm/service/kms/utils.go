@@ -21,6 +21,26 @@ func wrapError(err error, msg string) error {
 	return flex.FmtErrorf("[ERROR] %s: %s", msg, err)
 }
 
+// errorBody returns the HTTP error response body as ": <json>" for appending to an error message.
+// The SDK error only holds the HTTP status text; the KMS reason code is only in the body.
+// JSON bodies are in resp.Result, non-JSON bodies in resp.RawResult.
+func errorBody(resp *core.DetailedResponse) string {
+	if resp == nil {
+		return ""
+	}
+	if len(resp.RawResult) > 0 {
+		return ": " + string(resp.RawResult)
+	}
+	if resp.Result == nil {
+		return ""
+	}
+	body, err := json.Marshal(resp.Result)
+	if err != nil {
+		return ""
+	}
+	return ": " + string(body)
+}
+
 // Populate KP Client using info from schema
 //
 // returns the KP Client, instanceCRN, and err

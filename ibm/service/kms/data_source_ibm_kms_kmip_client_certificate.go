@@ -5,6 +5,7 @@ package kms
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -106,7 +107,10 @@ func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceD
 	adapterNameOrID := nameOrID.(string)
 
 	aOpts := kpAPI.NewGetKmipAdapterOptions(adapterNameOrID, instanceID)
-	aResp, _, err := kpAPI.GetKmipAdapterWithContext(ctx, aOpts)
+	aResp, aRaw, err := kpAPI.GetKmipAdapterWithContext(ctx, aOpts)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter: %s%s", err, errorBody(aRaw))
+	}
 	adapter := aResp.Resources[0]
 
 	nameOrID, hasID = d.GetOk("cert_id")
@@ -116,9 +120,9 @@ func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceD
 	certNameOrID := nameOrID.(string)
 
 	cOpts := kpAPI.NewGetKmipClientCertificateOptions(adapterNameOrID, certNameOrID, instanceID)
-	cResp, _, err := kpAPI.GetKmipClientCertificateWithContext(ctx, cOpts)
+	cResp, cRaw, err := kpAPI.GetKmipClientCertificateWithContext(ctx, cOpts)
 	if err != nil {
-		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter to get certificate: %s", err)
+		return diag.Errorf("[ERROR] Error while retrieving KMIP client certificate: %s%s", err, errorBody(cRaw))
 	}
 	cert := cResp.Resources[0]
 
@@ -131,5 +135,6 @@ func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceD
 	if err := populateKMIPClientCertSchemaDataFromStruct(d, cert, *adapter.ID, instanceID); err != nil {
 		return diag.FromErr(err)
 	}
+	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, *adapter.ID, *cert.ID))
 	return nil
 }

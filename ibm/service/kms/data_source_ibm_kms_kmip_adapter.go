@@ -6,7 +6,6 @@ package kms
 import (
 	"context"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -100,7 +99,7 @@ func DataSourceIBMKMSKmipAdapter() *schema.Resource {
 func dataSourceIBMKMSKmipAdapterRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	kpAPI, err := meta.(conns.ClientSession).KeyManagementAPI()
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}

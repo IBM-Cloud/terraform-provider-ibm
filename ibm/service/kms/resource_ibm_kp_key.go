@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -117,11 +116,11 @@ func ResourceIBMkey() *schema.Resource {
 }
 
 func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
+	instanceID := d.Get("key_protect_id").(string)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
-	instanceID := d.Get("key_protect_id").(string)
 	standardKey := d.Get("standard_key").(bool)
 
 	keyData := map[string]interface{}{
@@ -162,15 +161,15 @@ func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
 }
 
 func resourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return err
-	}
 	crn := d.Id()
 	crnData := strings.Split(crn, ":")
 
 	instanceID := crnData[len(crnData)-3]
 	keyid := crnData[len(crnData)-1]
+	api, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return err
+	}
 	keyResp, _, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
 		return flex.FmtErrorf(
@@ -215,15 +214,15 @@ func resourceIBMKeyUpdate(d *schema.ResourceData, meta interface{}) error {
 }
 
 func resourceIBMKeyDelete(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return err
-	}
 	crn := d.Id()
 	crnData := strings.Split(crn, ":")
 
 	instanceID := crnData[len(crnData)-3]
 	keyid := crnData[len(crnData)-1]
+	api, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return err
+	}
 	force := d.Get("force_delete").(bool)
 	opts := api.NewDeleteKeyOptions(keyid, instanceID)
 	opts.Force = &force
@@ -240,15 +239,15 @@ func resourceIBMKeyDelete(d *schema.ResourceData, meta interface{}) error {
 }
 
 func resourceIBMKeyExists(d *schema.ResourceData, meta interface{}) (bool, error) {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return false, err
-	}
 	crn := d.Id()
 	crnData := strings.Split(crn, ":")
 
 	instanceID := crnData[len(crnData)-3]
 	keyid := crnData[len(crnData)-1]
+	api, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return false, err
+	}
 	_, resp, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
 		if resp != nil && resp.StatusCode == 404 {
