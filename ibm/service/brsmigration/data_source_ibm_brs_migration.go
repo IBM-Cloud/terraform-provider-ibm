@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigration() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,

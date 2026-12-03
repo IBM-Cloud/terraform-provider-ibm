@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -54,18 +54,18 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 			"attachment_state": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Migration-service-computed attachment status. Set to `attached` when `host_attachments` is non-empty, `unattached` when empty.",
+				Description: "Whether the volume is attached to at least one host.",
 			},
 			"storage": &schema.Schema{
 				Type:        schema.TypeList,
 				Computed:    true,
-				Description: "Enriched storage details.",
+				Description: "Storage details. The shape depends on `env` and `storage_type`.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"global_identifier": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Raw infrastructure volume ID. Classic: numeric string (e.g. \"98765432\"). VPC: UUID (e.g. r134-abcdef01-…).",
+							Description: "Volume ID in IBM Cloud.",
 						},
 						"name": &schema.Schema{
 							Type:        schema.TypeString,
@@ -80,32 +80,32 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 						"iops": &schema.Schema{
 							Type:        schema.TypeInt,
 							Computed:    true,
-							Description: "Maximum I/O operations per second. VPC block: from VPC API (required). Classic: from Endurance/Performance tier. Absent for file/san/local volumes.",
+							Description: "Maximum I/O operations per second. Not present when not reported for the volume type.",
 						},
 						"profile": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Volume profile or tier. Classic: e.g. Endurance, Performance. VPC: e.g. general-purpose, 5iops-tier.",
+							Description: "Volume profile or tier.",
 						},
 						"lifecycle_state": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Normalised lifecycle state of the volume. All infrastructure-specific states are mapped to this canonical set before storage. Classic `ready` → `stable`; Classic `provisioning` → `pending`. VPC block `available` → `stable`; `pending_deletion` → `deleting`; `unusable` → `failed`. VPC file share states (`stable`, `pending`, `updating`, `deleting`, `suspended`, `waiting`, `failed`) map directly.",
+							Description: "Lifecycle state of the volume.",
 						},
 						"encryption": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Encryption type for the volume. Classic: e.g. `aes256`. VPC block: `provider_managed` or `user_managed`. VPC file shares: `provider_managed` or `user_managed`.",
+							Description: "Encryption type of the volume, `provider_managed` or `user_managed`.",
 						},
 						"throughput_mbps": &schema.Schema{
 							Type:        schema.TypeInt,
 							Computed:    true,
-							Description: "Maximum throughput in Mbps. VPC block: from the VPC API. Classic and VPC file shares: absent if not applicable.",
+							Description: "Maximum throughput in Mbps. Not present when not applicable.",
 						},
 						"source_paths": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
-							Description: "NFS mount paths for this volume. Present for file volumes only (classic/file and vpc/file); absent for block, SAN, and local volumes. Classic file: one or more export paths, no vpc_id or mount_target_id. VPC file: one entry per VPC mount target, each with vpc_id and mount_target_id. The orchestrator passes all entries to discover.sh; the script tries each in sequence until an active mount is found.",
+							Description: "NFS mount paths of a file volume. Empty for block, SAN, and local volumes. VPC file volumes have one entry per mount target.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"path": &schema.Schema{
@@ -116,12 +116,12 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 									"vpc_id": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "VPC ID this mount path belongs to. Present for VPC file volumes only; absent for Classic file volumes.",
+										Description: "VPC ID of this mount path. Present for VPC file volumes only.",
 									},
 									"mount_target_id": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "VPC file share mount target ID (share_mount_target_id from the VPC API). Present for VPC file volumes only; absent for Classic file volumes. Useful for lifecycle operations such as mount target teardown during workload completion.",
+										Description: "Mount target ID of this mount path. Present for VPC file volumes only.",
 									},
 								},
 							},
@@ -134,7 +134,7 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 						"iscsi_target_ips": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
-							Description: "iSCSI portal IPs for this volume. Classic block (iSCSI) volumes only; absent for Classic file, SAN, and local volumes. The orchestrator passes all IPs to discover.sh; the script tries each in sequence until an active session is found.",
+							Description: "iSCSI portal IP addresses. Populated for Classic block (iSCSI) volumes only.",
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
@@ -162,17 +162,17 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 						"replication_role": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Replication role of the VPC file share. `none` means replication is not configured. `source` means this share is the replication source. `replica` means this share is the replication target (replica). File shares only.",
+							Description: "Replication role of the file share: `none`, `source`, or `replica`.",
 						},
 						"access_control_mode": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Access control mode for the VPC file share. Determines how mount target access is governed (`security_group` or `vpc`). Set to `none` for VPC block volumes and Classic volumes where this concept does not apply.",
+							Description: "Access control mode of the file share: `security_group` or `vpc`. `none` when not applicable.",
 						},
 						"availability_mode": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Availability zone scope of the VPC file share. `regional` means the share is accessible across all zones in its region. `zonal` means the share is pinned to a single zone (profile `dp2`). Set to `none` for VPC block volumes and Classic volumes where this concept does not apply.",
+							Description: "Availability scope of the file share: `regional` or `zonal`. `none` when not applicable.",
 						},
 					},
 				},
@@ -206,7 +206,7 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 						"device_id": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "The storage device identifier for this volume on the host. For VPC block volumes, this is the volume attachment device ID. For Classic SAN and local volumes, this is the numeric device slot index. Present for VPC block, Classic SAN, and Classic local volumes; absent for Classic iSCSI block and all file volumes.",
+							Description: "Device identifier of the volume on this host. Not present for all volume types.",
 						},
 					},
 				},
@@ -214,7 +214,7 @@ func DataSourceIbmBrsMigrationVolume() *schema.Resource {
 			"migrated": &schema.Schema{
 				Type:        schema.TypeBool,
 				Computed:    true,
-				Description: "Set to true when the workload covering this volume is completed.",
+				Description: "Set to true when the workload that includes this volume has been completed.",
 			},
 			"workload_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -251,7 +251,7 @@ func dataSourceIbmBrsMigrationVolumeRead(context context.Context, d *schema.Reso
 		return tfErr.GetDiag()
 	}
 
-	d.SetId(fmt.Sprintf("%s/%s/%s", *getVolumeOptions.BrsInstance, *getVolumeOptions.MigrationID, *getVolumeOptions.VolumeID))
+	d.SetId(*volume.ID)
 
 	if err = d.Set("env", volume.Env); err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting env: %s", err), "(Data) ibm_brs_migration_volume", "read", "set-env").GetDiag()

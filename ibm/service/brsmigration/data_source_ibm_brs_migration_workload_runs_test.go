@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM/go-sdk-core/v5/core"
@@ -26,13 +26,14 @@ func TestAccIbmBrsMigrationWorkloadRunsDataSourceBasic(t *testing.T) {
 	workloadRunBrsInstance := fmt.Sprintf("tf_brs_instance_%d", acctest.RandIntRange(10, 100))
 	workloadRunMigrationID := fmt.Sprintf("tf_migration_id_%d", acctest.RandIntRange(10, 100))
 	workloadRunWorkloadID := fmt.Sprintf("tf_workload_id_%d", acctest.RandIntRange(10, 100))
+	workloadRunBackupType := "full"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			resource.TestStep{
-				Config: testAccCheckIbmBrsMigrationWorkloadRunsDataSourceConfigBasic(workloadRunBrsInstance, workloadRunMigrationID, workloadRunWorkloadID),
+				Config: testAccCheckIbmBrsMigrationWorkloadRunsDataSourceConfigBasic(workloadRunBrsInstance, workloadRunMigrationID, workloadRunWorkloadID, workloadRunBackupType),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "id"),
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "brs_instance"),
@@ -40,18 +41,20 @@ func TestAccIbmBrsMigrationWorkloadRunsDataSourceBasic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "workload_id"),
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "runs.#"),
 					resource.TestCheckResourceAttr("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "runs.0.workload_id", workloadRunWorkloadID),
+					resource.TestCheckResourceAttr("data.ibm_brs_migration_workload_runs.brs_migration_workload_runs_instance", "runs.0.backup_type", workloadRunBackupType),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmBrsMigrationWorkloadRunsDataSourceConfigBasic(workloadRunBrsInstance string, workloadRunMigrationID string, workloadRunWorkloadID string) string {
+func testAccCheckIbmBrsMigrationWorkloadRunsDataSourceConfigBasic(workloadRunBrsInstance string, workloadRunMigrationID string, workloadRunWorkloadID string, workloadRunBackupType string) string {
 	return fmt.Sprintf(`
 		resource "ibm_brs_migration_workload_run" "brs_migration_workload_run_instance" {
 			brs_instance = "%s"
 			migration_id = "%s"
 			workload_id = "%s"
+			backup_type = "%s"
 		}
 
 		data "ibm_brs_migration_workload_runs" "brs_migration_workload_runs_instance" {
@@ -61,7 +64,7 @@ func testAccCheckIbmBrsMigrationWorkloadRunsDataSourceConfigBasic(workloadRunBrs
 			status = ibm_brs_migration_workload_run.brs_migration_workload_run_instance.status
 			run_type = ibm_brs_migration_workload_run.brs_migration_workload_run_instance.run_type
 		}
-	`, workloadRunBrsInstance, workloadRunMigrationID, workloadRunWorkloadID)
+	`, workloadRunBrsInstance, workloadRunMigrationID, workloadRunWorkloadID, workloadRunBackupType)
 }
 
 
@@ -90,8 +93,8 @@ func TestDataSourceIbmBrsMigrationWorkloadRunsWorkloadRunToMap(t *testing.T) {
 		model := make(map[string]interface{})
 		model["id"] = "run-e5f6a7b8-c9d0-1234-ef01-234567890123"
 		model["workload_id"] = "wl-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-		model["operation_type"] = "backup"
 		model["run_type"] = "scheduled"
+		model["backup_type"] = "full"
 		model["status"] = "accepted"
 		model["started_at"] = "2019-01-01T12:00:00.000Z"
 		model["completed_at"] = "2019-01-01T12:00:00.000Z"
@@ -126,8 +129,8 @@ func TestDataSourceIbmBrsMigrationWorkloadRunsWorkloadRunToMap(t *testing.T) {
 	model := new(brsmigrationv1.WorkloadRun)
 	model.ID = core.StringPtr("run-e5f6a7b8-c9d0-1234-ef01-234567890123")
 	model.WorkloadID = core.StringPtr("wl-a1b2c3d4-e5f6-7890-abcd-ef1234567890")
-	model.OperationType = core.StringPtr("backup")
 	model.RunType = core.StringPtr("scheduled")
+	model.BackupType = core.StringPtr("full")
 	model.Status = core.StringPtr("accepted")
 	model.StartedAt = CreateMockDateTime("2019-01-01T12:00:00.000Z")
 	model.CompletedAt = CreateMockDateTime("2019-01-01T12:00:00.000Z")

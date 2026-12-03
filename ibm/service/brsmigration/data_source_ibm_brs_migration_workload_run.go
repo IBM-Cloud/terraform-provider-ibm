@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -46,15 +46,15 @@ func DataSourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 				Required:    true,
 				Description: "The migration service run ID (run-{uuid4} format).",
 			},
-			"operation_type": &schema.Schema{
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Whether this run is a backup or a restore operation.",
-			},
 			"run_type": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "Whether this run was triggered on-demand or by the schedule.",
+			},
+			"backup_type": &schema.Schema{
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Type of backup executed (full or incremental).",
 			},
 			"status": &schema.Schema{
 				Type:        schema.TypeString,
@@ -69,7 +69,7 @@ func DataSourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 			"completed_at": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Time the run completed. Null if still in progress.",
+				Description: "Time the run completed. Absent while the run is still in progress.",
 			},
 			"duration_seconds": &schema.Schema{
 				Type:        schema.TypeInt,
@@ -201,12 +201,14 @@ func dataSourceIbmBrsMigrationWorkloadRunRead(context context.Context, d *schema
 
 	d.SetId(fmt.Sprintf("%s/%s/%s/%s", *getWorkloadRunOptions.BrsInstance, *getWorkloadRunOptions.MigrationID, *getWorkloadRunOptions.WorkloadID, *getWorkloadRunOptions.RunID))
 
-	if err = d.Set("operation_type", workloadRun.OperationType); err != nil {
-		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting operation_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-operation_type").GetDiag()
-	}
-
 	if err = d.Set("run_type", workloadRun.RunType); err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting run_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-run_type").GetDiag()
+	}
+
+	if !core.IsNil(workloadRun.BackupType) {
+		if err = d.Set("backup_type", workloadRun.BackupType); err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting backup_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-backup_type").GetDiag()
+		}
 	}
 
 	if err = d.Set("status", workloadRun.Status); err != nil {

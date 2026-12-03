@@ -11,8 +11,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM/go-sdk-core/v5/core"
@@ -22,17 +21,12 @@ import (
 )
 
 func TestAccIbmBrsMigrationHostDataSourceBasic(t *testing.T) {
-	hostBrsInstance := fmt.Sprintf("tf_brs_instance_%d", acctest.RandIntRange(10, 100))
-	hostMigrationID := fmt.Sprintf("tf_migration_id_%d", acctest.RandIntRange(10, 100))
-	hostType := "virtual_server"
-	hostEnv := "classic"
-
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			resource.TestStep{
-				Config: testAccCheckIbmBrsMigrationHostDataSourceConfigBasic(hostBrsInstance, hostMigrationID, hostType, hostEnv),
+				Config: testAccCheckIbmBrsMigrationHostDataSourceConfigBasic(),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_host.brs_migration_host_instance", "id"),
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_host.brs_migration_host_instance", "brs_instance"),
@@ -50,21 +44,14 @@ func TestAccIbmBrsMigrationHostDataSourceBasic(t *testing.T) {
 	})
 }
 
-func testAccCheckIbmBrsMigrationHostDataSourceConfigBasic(hostBrsInstance string, hostMigrationID string, hostType string, hostEnv string) string {
+func testAccCheckIbmBrsMigrationHostDataSourceConfigBasic() string {
 	return fmt.Sprintf(`
-		resource "ibm_brs_migration_host" "brs_migration_host_instance" {
-			brs_instance = "%s"
-			migration_id = "%s"
-			type = "%s"
-			env = "%s"
-		}
-
 		data "ibm_brs_migration_host" "brs_migration_host_instance" {
-			brs_instance = ibm_brs_migration_host.brs_migration_host_instance.brs_instance
-			migration_id = ibm_brs_migration_host.brs_migration_host_instance.migration_id
-			host_id = ibm_brs_migration_host.brs_migration_host_instance.host_id
+			brs_instance = "00000000-0000-4000-8000-000000000001"
+			migration_id = "a1b2c3d4-e5f6-7890-abcd-ef12345678ab"
+			host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 		}
-	`, hostBrsInstance, hostMigrationID, hostType, hostEnv)
+	`)
 }
 
 
@@ -91,7 +78,7 @@ func TestDataSourceIbmBrsMigrationHostHostComputeToMap(t *testing.T) {
 		model["cpu_architecture"] = "amd64"
 		model["subnet_id"] = "0717-abcdef01-2345-6789-abcd-ef0123456789"
 		model["security_groups"] = []string{"testString"}
-		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345"
+		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345" // pragma: allowlist secret
 		model["crn"] = "crn:v1:bluemix:public:is:us-east-1:a/123456::instance:0717-e2b9a867-4a23-4b2e-9f3c-d1234567890a"
 		model["vpc_id"] = "r134-12345678-abcd-ef01-2345-678901234567"
 		model["vpc_name"] = "my-migration-vpc"
@@ -121,7 +108,7 @@ func TestDataSourceIbmBrsMigrationHostHostComputeToMap(t *testing.T) {
 	model.CpuArchitecture = core.StringPtr("amd64")
 	model.SubnetID = core.StringPtr("0717-abcdef01-2345-6789-abcd-ef0123456789")
 	model.SecurityGroups = []string{"testString"}
-	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345")
+	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345") // pragma: allowlist secret
 	model.Crn = core.StringPtr("crn:v1:bluemix:public:is:us-east-1:a/123456::instance:0717-e2b9a867-4a23-4b2e-9f3c-d1234567890a")
 	model.VpcID = core.StringPtr("r134-12345678-abcd-ef01-2345-678901234567")
 	model.VpcName = core.StringPtr("my-migration-vpc")
@@ -194,7 +181,7 @@ func TestDataSourceIbmBrsMigrationHostHostComputeVPCComputeDetailsToMap(t *testi
 		model["cpu_architecture"] = "amd64"
 		model["subnet_id"] = "0717-abcdef01-2345-6789-abcd-ef0123456789"
 		model["security_groups"] = []string{"testString"}
-		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345"
+		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345" // pragma: allowlist secret
 		model["crn"] = "crn:v1:bluemix:public:is:us-east-1:a/123456::instance:0717-e2b9a867-4a23-4b2e-9f3c-d1234567890a"
 		model["vpc_id"] = "r134-12345678-abcd-ef01-2345-678901234567"
 		model["vpc_name"] = "my-migration-vpc"
@@ -223,7 +210,7 @@ func TestDataSourceIbmBrsMigrationHostHostComputeVPCComputeDetailsToMap(t *testi
 	model.CpuArchitecture = core.StringPtr("amd64")
 	model.SubnetID = core.StringPtr("0717-abcdef01-2345-6789-abcd-ef0123456789")
 	model.SecurityGroups = []string{"testString"}
-	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345")
+	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345") // pragma: allowlist secret
 	model.Crn = core.StringPtr("crn:v1:bluemix:public:is:us-east-1:a/123456::instance:0717-e2b9a867-4a23-4b2e-9f3c-d1234567890a")
 	model.VpcID = core.StringPtr("r134-12345678-abcd-ef01-2345-678901234567")
 	model.VpcName = core.StringPtr("my-migration-vpc")

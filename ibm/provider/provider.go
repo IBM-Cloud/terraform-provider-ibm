@@ -1921,8 +1921,6 @@ func Provider() *schema.Provider {
 
 			// BRS Migration Service
 			"ibm_brs_migration":            brsmigration.ResourceIbmBrsMigration(),
-			"ibm_brs_migration_host":       brsmigration.ResourceIbmBrsMigrationHost(),
-			"ibm_brs_migration_volume":     brsmigration.ResourceIbmBrsMigrationVolume(),
 			"ibm_brs_migration_workload":   brsmigration.ResourceIbmBrsMigrationWorkload(),
 			"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRun(),
 			"ibm_brs_migration_discover":   brsmigration.ResourceIbmBrsMigrationDiscover(),
@@ -2459,8 +2457,6 @@ func Validator() validate.ValidatorDict {
 
 				"ibm_brs_migration":              brsmigration.ResourceIbmBrsMigrationValidator(),
 				"ibm_brs_migration_discover":     brsmigration.ResourceIbmBrsMigrationDiscoverValidator(),
-				"ibm_brs_migration_host":         brsmigration.ResourceIbmBrsMigrationHostValidator(),
-				"ibm_brs_migration_volume":       brsmigration.ResourceIbmBrsMigrationVolumeValidator(),
 				"ibm_brs_migration_workload":     brsmigration.ResourceIbmBrsMigrationWorkloadValidator(),
 				"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRunValidator(),
 			},

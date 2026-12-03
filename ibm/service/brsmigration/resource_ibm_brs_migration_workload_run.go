@@ -35,7 +35,7 @@ func ResourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 				Required:    true,
 				ForceNew:    true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "brs_instance"),
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -51,10 +51,12 @@ func ResourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "workload_id"),
 				Description: "The migration service workload ID (wl-{uuid4} format).",
 			},
-			"operation_type": &schema.Schema{
+			"backup_type": &schema.Schema{
 				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Whether this run is a backup or a restore operation.",
+				Required:    true,
+				ForceNew:    true,
+				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "backup_type"),
+				Description: "Type of backup executed (full or incremental).",
 			},
 			"run_type": &schema.Schema{
 				Type:        schema.TypeString,
@@ -74,7 +76,7 @@ func ResourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 			"completed_at": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Time the run completed. Null if still in progress.",
+				Description: "Time the run completed. Absent while the run is still in progress.",
 			},
 			"duration_seconds": &schema.Schema{
 				Type:        schema.TypeInt,
@@ -207,7 +209,7 @@ func ResourceIbmBrsMigrationWorkloadRunValidator() *validate.ResourceValidator {
 			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
 			Type:                       validate.TypeString,
 			Required:                   true,
-			Regexp:                     `^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$`,
+			Regexp:                     `^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$`,
 			MinValueLength:             1,
 			MaxValueLength:             512,
 		},
@@ -228,6 +230,13 @@ func ResourceIbmBrsMigrationWorkloadRunValidator() *validate.ResourceValidator {
 			Regexp:                     `^wl-[0-9a-f-]{36}$`,
 			MinValueLength:             39,
 			MaxValueLength:             39,
+		},
+		validate.ValidateSchema{
+			Identifier:                 "backup_type",
+			ValidateFunctionIdentifier: validate.ValidateAllowedStringValue,
+			Type:                       validate.TypeString,
+			Required:                   true,
+			AllowedValues:              "full, incremental",
 		},
 	)
 
@@ -296,9 +305,9 @@ func resourceIbmBrsMigrationWorkloadRunRead(context context.Context, d *schema.R
 		err = fmt.Errorf("Error setting workload_id: %s", err)
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload_run", "read", "set-workload_id").GetDiag()
 	}
-	if err = d.Set("operation_type", workloadRun.OperationType); err != nil {
-		err = fmt.Errorf("Error setting operation_type: %s", err)
-		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload_run", "read", "set-operation_type").GetDiag()
+	if err = d.Set("backup_type", workloadRun.BackupType); err != nil {
+		err = fmt.Errorf("Error setting backup_type: %s", err)
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload_run", "read", "set-backup_type").GetDiag()
 	}
 	if err = d.Set("run_type", workloadRun.RunType); err != nil {
 		err = fmt.Errorf("Error setting run_type: %s", err)

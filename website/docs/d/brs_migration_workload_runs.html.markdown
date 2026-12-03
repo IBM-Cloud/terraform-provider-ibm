@@ -3,7 +3,7 @@ layout: "ibm"
 page_title: "IBM : ibm_brs_migration_workload_runs"
 description: |-
   Get information about brs_migration_workload_runs
-subcategory: "IBM Backup Recovery API"
+subcategory: "IBM Cloud Backup and Recovery Migration API"
 ---
 
 # ibm_brs_migration_workload_runs
@@ -24,8 +24,8 @@ data "ibm_brs_migration_workload_runs" "brs_migration_workload_runs" {
 
 You can specify the following arguments for this data source.
 
-* `brs_instance` - (Required, Forces new resource, String) The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+* `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
+  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 * `run_type` - (Optional, String) Filter by run type (scheduled or on-demand).
@@ -40,18 +40,18 @@ You can specify the following arguments for this data source.
 After your data source is created, you can read values from the following attributes.
 
 * `id` - The unique identifier of the brs_migration_workload_runs.
-* `runs` - (List) List of runs ordered by `startedAt` descending.
+* `runs` - (List) List of runs ordered by `started_at` descending.
   * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
 Nested schema for **runs**:
-	* `completed_at` - (String) Time the run completed. Null if still in progress.
+	* `backup_type` - (String) Type of backup executed (full or incremental).
+	  * Constraints: Allowable values are: `full`, `incremental`.
+	* `completed_at` - (String) Time the run completed. Absent while the run is still in progress.
 	* `duration_seconds` - (Integer) Wall-clock duration of the run in seconds.
 	  * Constraints: The maximum value is `2147483647`. The minimum value is `0`.
 	* `id` - (String) Unique run ID (run-{uuid4} format).
 	  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
 	* `message` - (String) Human-readable status message or error detail.
 	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
-	* `operation_type` - (String) Whether this run is a backup or a restore operation.
-	  * Constraints: Allowable values are: `backup`, `restore`.
 	* `payload_results` - (List) Per-payload breakdown of the run.
 	  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
 	Nested schema for **payload_results**:

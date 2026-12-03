@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -75,13 +75,13 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 						"compute": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
-							Description: "Enriched compute details. Schema variant matches the sibling `env` field: `classic` → `ClassicComputeDetails`, `vpc` → `VPCComputeDetails`.",
+							Description: "Compute details. The shape depends on `env`.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"status": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Current power/lifecycle status (union of VPC Virtual Server Instance and bare metal status enums).",
+										Description: "Current power or lifecycle status.",
 									},
 									"os_family": &schema.Schema{
 										Type:        schema.TypeString,
@@ -101,7 +101,7 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 									"public_ips": &schema.Schema{
 										Type:        schema.TypeList,
 										Computed:    true,
-										Description: "Public IP addresses on this host. For VPC this maps from `floating_ips` on the primary network interface. For Classic this maps from `primaryPublicIpAddress`. Empty array when none.",
+										Description: "Public IP addresses of the host. Empty when none.",
 										Elem: &schema.Schema{
 											Type: schema.TypeString,
 										},
@@ -114,7 +114,7 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 									"os_type": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "OS image identifier as returned by the infrastructure API.",
+										Description: "Operating system image identifier.",
 									},
 									"ip_address": &schema.Schema{
 										Type:        schema.TypeString,
@@ -129,7 +129,7 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 									"vcpu_count": &schema.Schema{
 										Type:        schema.TypeInt,
 										Computed:    true,
-										Description: "Number of virtual CPUs (from vcpu.count on VPC Virtual Server Instance).",
+										Description: "Number of virtual CPUs.",
 									},
 									"memory_gib": &schema.Schema{
 										Type:        schema.TypeInt,
@@ -159,12 +159,12 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 									"lifecycle_state": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Lifecycle state as returned by the VPC API. Present on both VPC Virtual Server Instance and bare metal.",
+										Description: "Lifecycle state of the instance.",
 									},
 									"health_state": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Health state as reported by the VPC API. Same enum on both Virtual Server Instance and bare metal.",
+										Description: "Health state of the instance.",
 									},
 									"cpu_architecture": &schema.Schema{
 										Type:        schema.TypeString,
@@ -207,7 +207,7 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 									"boot_volume_id": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Migration service `vol-*` ID of the boot volume attachment.",
+										Description: "Migration service `vol-*` ID of the boot volume.",
 									},
 								},
 							},
@@ -229,12 +229,12 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 						"migrated": &schema.Schema{
 							Type:        schema.TypeBool,
 							Computed:    true,
-							Description: "Set to true when `POST /migrations/{migration_id}/workloads/{workload_id}/complete` is called for a workload that includes this host.",
+							Description: "Set to true when the workload that includes this host has been completed.",
 						},
 						"workload_id": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "ID of the workload this host is associated with. Null when the host has not been added to any workload yet.",
+							Description: "Workload this host belongs to. Null if the host is not in a workload.",
 						},
 						"registered_at": &schema.Schema{
 							Type:        schema.TypeString,
@@ -244,13 +244,13 @@ func DataSourceIbmBrsMigrationHosts() *schema.Resource {
 						"agent": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
-							Description: "Live state of the connector agent installed on a host.",
+							Description: "Status of the connector agent on the host.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"status": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "`connected` — agent is reachable. `disconnected` — agent is not reachable (not registered, or registered but not connected).`unknown` — status could not be determined.",
+										Description: "`connected`: agent is reachable. `disconnected`: agent is not reachable. `unknown`: status could not be determined.",
 									},
 									"message": &schema.Schema{
 										Type:        schema.TypeString,

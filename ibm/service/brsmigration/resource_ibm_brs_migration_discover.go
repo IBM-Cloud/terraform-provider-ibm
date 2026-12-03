@@ -35,7 +35,7 @@ func ResourceIbmBrsMigrationDiscover() *schema.Resource {
 				Required:    true,
 				ForceNew:    true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "brs_instance"),
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -83,7 +83,7 @@ func ResourceIbmBrsMigrationDiscover() *schema.Resource {
 			"message": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "Human-readable status or error message.",
+				Description: "Status or error message. For a completed Classic job, may include a warning when a resource type returned nothing, which can mean the trusted profile lacks the related permission.",
 			},
 			"summary": &schema.Schema{
 				Type:        schema.TypeList,
@@ -173,7 +173,7 @@ func ResourceIbmBrsMigrationDiscoverValidator() *validate.ResourceValidator {
 			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
 			Type:                       validate.TypeString,
 			Required:                   true,
-			Regexp:                     `^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$`,
+			Regexp:                     `^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$`,
 			MinValueLength:             1,
 			MaxValueLength:             512,
 		},
@@ -407,14 +407,14 @@ func ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryToMap(model *brsmigrationv
 		modelMap["total"] = flex.IntValue(model.Total)
 	}
 	if model.Compute != nil {
-		computeMap, err := ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(model.Compute)
+		computeMap, err := ResourceIbmBrsMigrationDiscoverDiscoverJobComputeCountsToMap(model.Compute)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["compute"] = []map[string]interface{}{computeMap}
 	}
 	if model.Storage != nil {
-		storageMap, err := ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryStorageToMap(model.Storage)
+		storageMap, err := ResourceIbmBrsMigrationDiscoverDiscoverJobStorageCountsToMap(model.Storage)
 		if err != nil {
 			return modelMap, err
 		}
@@ -423,7 +423,7 @@ func ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryToMap(model *brsmigrationv
 	return modelMap, nil
 }
 
-func ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(model *brsmigrationv1.DiscoverJobSummaryCompute) (map[string]interface{}, error) {
+func ResourceIbmBrsMigrationDiscoverDiscoverJobComputeCountsToMap(model *brsmigrationv1.DiscoverJobComputeCounts) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.VirtualServer != nil {
 		modelMap["virtual_server"] = flex.IntValue(model.VirtualServer)
@@ -434,7 +434,7 @@ func ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(model *brsmig
 	return modelMap, nil
 }
 
-func ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryStorageToMap(model *brsmigrationv1.DiscoverJobSummaryStorage) (map[string]interface{}, error) {
+func ResourceIbmBrsMigrationDiscoverDiscoverJobStorageCountsToMap(model *brsmigrationv1.DiscoverJobStorageCounts) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Block != nil {
 		modelMap["block"] = flex.IntValue(model.Block)

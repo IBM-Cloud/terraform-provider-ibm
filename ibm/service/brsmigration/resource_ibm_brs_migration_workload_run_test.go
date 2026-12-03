@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
@@ -25,6 +25,7 @@ func TestAccIbmBrsMigrationWorkloadRunBasic(t *testing.T) {
 	brsInstance := fmt.Sprintf("tf_brs_instance_%d", acctest.RandIntRange(10, 100))
 	migrationID := fmt.Sprintf("tf_migration_id_%d", acctest.RandIntRange(10, 100))
 	workloadID := fmt.Sprintf("tf_workload_id_%d", acctest.RandIntRange(10, 100))
+	backupType := "full"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:     func() { acc.TestAccPreCheck(t) },
@@ -32,12 +33,13 @@ func TestAccIbmBrsMigrationWorkloadRunBasic(t *testing.T) {
 		CheckDestroy: testAccCheckIbmBrsMigrationWorkloadRunDestroy,
 		Steps: []resource.TestStep{
 			resource.TestStep{
-				Config: testAccCheckIbmBrsMigrationWorkloadRunConfigBasic(brsInstance, migrationID, workloadID),
+				Config: testAccCheckIbmBrsMigrationWorkloadRunConfigBasic(brsInstance, migrationID, workloadID, backupType),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					testAccCheckIbmBrsMigrationWorkloadRunExists("ibm_brs_migration_workload_run.brs_migration_workload_run_instance", conf),
 					resource.TestCheckResourceAttr("ibm_brs_migration_workload_run.brs_migration_workload_run_instance", "brs_instance", brsInstance),
 					resource.TestCheckResourceAttr("ibm_brs_migration_workload_run.brs_migration_workload_run_instance", "migration_id", migrationID),
 					resource.TestCheckResourceAttr("ibm_brs_migration_workload_run.brs_migration_workload_run_instance", "workload_id", workloadID),
+					resource.TestCheckResourceAttr("ibm_brs_migration_workload_run.brs_migration_workload_run_instance", "backup_type", backupType),
 				),
 			},
 			resource.TestStep{
@@ -49,14 +51,15 @@ func TestAccIbmBrsMigrationWorkloadRunBasic(t *testing.T) {
 	})
 }
 
-func testAccCheckIbmBrsMigrationWorkloadRunConfigBasic(brsInstance string, migrationID string, workloadID string) string {
+func testAccCheckIbmBrsMigrationWorkloadRunConfigBasic(brsInstance string, migrationID string, workloadID string, backupType string) string {
 	return fmt.Sprintf(`
 		resource "ibm_brs_migration_workload_run" "brs_migration_workload_run_instance" {
 			brs_instance = "%s"
 			migration_id = "%s"
 			workload_id = "%s"
+			backup_type = "%s"
 		}
-	`, brsInstance, migrationID, workloadID)
+	`, brsInstance, migrationID, workloadID, backupType)
 }
 
 func testAccCheckIbmBrsMigrationWorkloadRunExists(n string, obj brsmigrationv1.WorkloadRun) resource.TestCheckFunc {

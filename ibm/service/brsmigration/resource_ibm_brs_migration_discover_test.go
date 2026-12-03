@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
@@ -171,45 +171,45 @@ func testAccCheckIbmBrsMigrationDiscoverDestroy(s *terraform.State) error {
 
 func TestResourceIbmBrsMigrationDiscoverDiscoverJobSummaryToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		discoverJobSummaryComputeModel := make(map[string]interface{})
-		discoverJobSummaryComputeModel["virtual_server"] = int(0)
-		discoverJobSummaryComputeModel["bare_metal"] = int(0)
+		discoverJobComputeCountsModel := make(map[string]interface{})
+		discoverJobComputeCountsModel["virtual_server"] = int(0)
+		discoverJobComputeCountsModel["bare_metal"] = int(0)
 
-		discoverJobSummaryStorageModel := make(map[string]interface{})
-		discoverJobSummaryStorageModel["block"] = int(0)
-		discoverJobSummaryStorageModel["file"] = int(0)
-		discoverJobSummaryStorageModel["san"] = int(0)
-		discoverJobSummaryStorageModel["local"] = int(0)
+		discoverJobStorageCountsModel := make(map[string]interface{})
+		discoverJobStorageCountsModel["block"] = int(0)
+		discoverJobStorageCountsModel["file"] = int(0)
+		discoverJobStorageCountsModel["san"] = int(0)
+		discoverJobStorageCountsModel["local"] = int(0)
 
 		model := make(map[string]interface{})
 		model["total"] = int(0)
-		model["compute"] = []map[string]interface{}{discoverJobSummaryComputeModel}
-		model["storage"] = []map[string]interface{}{discoverJobSummaryStorageModel}
+		model["compute"] = []map[string]interface{}{discoverJobComputeCountsModel}
+		model["storage"] = []map[string]interface{}{discoverJobStorageCountsModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	discoverJobSummaryComputeModel := new(brsmigrationv1.DiscoverJobSummaryCompute)
-	discoverJobSummaryComputeModel.VirtualServer = core.Int64Ptr(int64(0))
-	discoverJobSummaryComputeModel.BareMetal = core.Int64Ptr(int64(0))
+	discoverJobComputeCountsModel := new(brsmigrationv1.DiscoverJobComputeCounts)
+	discoverJobComputeCountsModel.VirtualServer = core.Int64Ptr(int64(0))
+	discoverJobComputeCountsModel.BareMetal = core.Int64Ptr(int64(0))
 
-	discoverJobSummaryStorageModel := new(brsmigrationv1.DiscoverJobSummaryStorage)
-	discoverJobSummaryStorageModel.Block = core.Int64Ptr(int64(0))
-	discoverJobSummaryStorageModel.File = core.Int64Ptr(int64(0))
-	discoverJobSummaryStorageModel.San = core.Int64Ptr(int64(0))
-	discoverJobSummaryStorageModel.Local = core.Int64Ptr(int64(0))
+	discoverJobStorageCountsModel := new(brsmigrationv1.DiscoverJobStorageCounts)
+	discoverJobStorageCountsModel.Block = core.Int64Ptr(int64(0))
+	discoverJobStorageCountsModel.File = core.Int64Ptr(int64(0))
+	discoverJobStorageCountsModel.San = core.Int64Ptr(int64(0))
+	discoverJobStorageCountsModel.Local = core.Int64Ptr(int64(0))
 
 	model := new(brsmigrationv1.DiscoverJobSummary)
 	model.Total = core.Int64Ptr(int64(0))
-	model.Compute = discoverJobSummaryComputeModel
-	model.Storage = discoverJobSummaryStorageModel
+	model.Compute = discoverJobComputeCountsModel
+	model.Storage = discoverJobStorageCountsModel
 
 	result, err := brsmigration.ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(t *testing.T) {
+func TestResourceIbmBrsMigrationDiscoverDiscoverJobComputeCountsToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["virtual_server"] = int(0)
@@ -218,16 +218,16 @@ func TestResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(t *testin
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.DiscoverJobSummaryCompute)
+	model := new(brsmigrationv1.DiscoverJobComputeCounts)
 	model.VirtualServer = core.Int64Ptr(int64(0))
 	model.BareMetal = core.Int64Ptr(int64(0))
 
-	result, err := brsmigration.ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryComputeToMap(model)
+	result, err := brsmigration.ResourceIbmBrsMigrationDiscoverDiscoverJobComputeCountsToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestResourceIbmBrsMigrationDiscoverDiscoverJobSummaryStorageToMap(t *testing.T) {
+func TestResourceIbmBrsMigrationDiscoverDiscoverJobStorageCountsToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["block"] = int(0)
@@ -238,13 +238,13 @@ func TestResourceIbmBrsMigrationDiscoverDiscoverJobSummaryStorageToMap(t *testin
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.DiscoverJobSummaryStorage)
+	model := new(brsmigrationv1.DiscoverJobStorageCounts)
 	model.Block = core.Int64Ptr(int64(0))
 	model.File = core.Int64Ptr(int64(0))
 	model.San = core.Int64Ptr(int64(0))
 	model.Local = core.Int64Ptr(int64(0))
 
-	result, err := brsmigration.ResourceIbmBrsMigrationDiscoverDiscoverJobSummaryStorageToMap(model)
+	result, err := brsmigration.ResourceIbmBrsMigrationDiscoverDiscoverJobStorageCountsToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }

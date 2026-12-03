@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM/go-sdk-core/v5/core"
@@ -82,7 +82,7 @@ func testAccCheckIbmBrsMigrationWorkloadsDataSourceConfigBasic(workloadBrsInstan
 				source_host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 				destination_host_id = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 				data_specs {
-					data_format = "raw"
+					data_format = "file_system"
 					source {
 						volume_id = "vol-b1c2d3e4-f5a6-7890-bcde-f01234567890"
 						type = "ext4"
@@ -115,7 +115,7 @@ func testAccCheckIbmBrsMigrationWorkloadsDataSourceConfig(workloadBrsInstance st
 				source_host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 				destination_host_id = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 				data_specs {
-					data_format = "raw"
+					data_format = "file_system"
 					source {
 						volume_id = "vol-b1c2d3e4-f5a6-7890-bcde-f01234567890"
 						type = "ext4"
@@ -145,7 +145,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 		dataPayloadModel["path"] = "/mnt/data"
 
 		dataSpecModel := make(map[string]interface{})
-		dataSpecModel["data_format"] = "raw"
+		dataSpecModel["data_format"] = "file_system"
 		dataSpecModel["source"] = []map[string]interface{}{dataPayloadModel}
 		dataSpecModel["destination"] = []map[string]interface{}{dataPayloadModel}
 
@@ -155,88 +155,62 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 		workloadPayloadMappingModel["destination_host_id"] = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 		workloadPayloadMappingModel["data_specs"] = []map[string]interface{}{dataSpecModel}
 
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		incrementalScheduleModel := make(map[string]interface{})
 		incrementalScheduleModel["unit"] = "minutes"
-		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		regularBackupPolicyIncrementalModel := make(map[string]interface{})
-		regularBackupPolicyIncrementalModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
+		incrementalBackupPolicyModel := make(map[string]interface{})
+		incrementalBackupPolicyModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
 
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		fullScheduleModel := make(map[string]interface{})
+		fullScheduleModel["unit"] = "days"
+		fullScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		fullScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		fullScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		fullScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		fullBackupPolicyModel := make(map[string]interface{})
+		fullBackupPolicyModel["schedule"] = []map[string]interface{}{fullScheduleModel}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
-
-		fullBackupPolicyScheduleModel := make(map[string]interface{})
-		fullBackupPolicyScheduleModel["unit"] = "days"
-		fullBackupPolicyScheduleModel["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		fullBackupPolicyScheduleModel["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		fullBackupPolicyScheduleModel["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		fullBackupPolicyScheduleModel["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
-
-		regularBackupPolicyFullModel := make(map[string]interface{})
-		regularBackupPolicyFullModel["schedule"] = []map[string]interface{}{fullBackupPolicyScheduleModel}
-
-		regularBackupPolicyRetentionModel := make(map[string]interface{})
-		regularBackupPolicyRetentionModel["unit"] = "days"
-		regularBackupPolicyRetentionModel["duration"] = int(1)
+		retentionModel := make(map[string]interface{})
+		retentionModel["unit"] = "days"
+		retentionModel["duration"] = int(1)
 
 		regularBackupPolicyModel := make(map[string]interface{})
-		regularBackupPolicyModel["incremental"] = []map[string]interface{}{regularBackupPolicyIncrementalModel}
-		regularBackupPolicyModel["full"] = []map[string]interface{}{regularBackupPolicyFullModel}
-		regularBackupPolicyModel["retention"] = []map[string]interface{}{regularBackupPolicyRetentionModel}
+		regularBackupPolicyModel["incremental"] = []map[string]interface{}{incrementalBackupPolicyModel}
+		regularBackupPolicyModel["full"] = []map[string]interface{}{fullBackupPolicyModel}
+		regularBackupPolicyModel["retention"] = []map[string]interface{}{retentionModel}
 
-		logScheduleMinuteScheduleModel := make(map[string]interface{})
-		logScheduleMinuteScheduleModel["frequency"] = int(1)
+		logScheduleModel := make(map[string]interface{})
+		logScheduleModel["unit"] = "minutes"
+		logScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		logScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
 
-		logScheduleHourScheduleModel := make(map[string]interface{})
-		logScheduleHourScheduleModel["frequency"] = int(1)
-
-		logBackupPolicyScheduleModel := make(map[string]interface{})
-		logBackupPolicyScheduleModel["unit"] = "minutes"
-		logBackupPolicyScheduleModel["minute_schedule"] = []map[string]interface{}{logScheduleMinuteScheduleModel}
-		logBackupPolicyScheduleModel["hour_schedule"] = []map[string]interface{}{logScheduleHourScheduleModel}
-
-		backupPolicyLogModel := make(map[string]interface{})
-		backupPolicyLogModel["schedule"] = []map[string]interface{}{logBackupPolicyScheduleModel}
+		logBackupPolicyModel := make(map[string]interface{})
+		logBackupPolicyModel["schedule"] = []map[string]interface{}{logScheduleModel}
 
 		backupPolicyModel := make(map[string]interface{})
 		backupPolicyModel["regular"] = []map[string]interface{}{regularBackupPolicyModel}
-		backupPolicyModel["log"] = []map[string]interface{}{backupPolicyLogModel}
+		backupPolicyModel["log"] = []map[string]interface{}{logBackupPolicyModel}
 
 		timeOfDayModel := make(map[string]interface{})
 		timeOfDayModel["hour"] = int(0)
@@ -252,18 +226,14 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 		extendedRetentionScheduleModel["unit"] = "runs"
 		extendedRetentionScheduleModel["frequency"] = int(1)
 
-		retentionModel := make(map[string]interface{})
-		retentionModel["unit"] = "days"
-		retentionModel["duration"] = int(1)
-
 		extendedRetentionPolicyModel := make(map[string]interface{})
 		extendedRetentionPolicyModel["schedule"] = []map[string]interface{}{extendedRetentionScheduleModel}
 		extendedRetentionPolicyModel["retention"] = []map[string]interface{}{retentionModel}
 		extendedRetentionPolicyModel["run_type"] = "regular"
 
-		workloadScheduleRetryOptionsModel := make(map[string]interface{})
-		workloadScheduleRetryOptionsModel["retries"] = int(0)
-		workloadScheduleRetryOptionsModel["retry_interval_mins"] = int(1)
+		retryOptionsModel := make(map[string]interface{})
+		retryOptionsModel["retries"] = int(0)
+		retryOptionsModel["retry_interval_mins"] = int(1)
 
 		workloadScheduleModel := make(map[string]interface{})
 		workloadScheduleModel["name"] = "daily-incremental-weekly-full"
@@ -271,7 +241,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 		workloadScheduleModel["backup_policy"] = []map[string]interface{}{backupPolicyModel}
 		workloadScheduleModel["blackout_window"] = []map[string]interface{}{blackoutWindowModel}
 		workloadScheduleModel["extended_retention"] = []map[string]interface{}{extendedRetentionPolicyModel}
-		workloadScheduleModel["retry_options"] = []map[string]interface{}{workloadScheduleRetryOptionsModel}
+		workloadScheduleModel["retry_options"] = []map[string]interface{}{retryOptionsModel}
 
 		model := make(map[string]interface{})
 		model["id"] = "wl-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
@@ -294,7 +264,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 	dataPayloadModel.Path = core.StringPtr("/mnt/data")
 
 	dataSpecModel := new(brsmigrationv1.DataSpec)
-	dataSpecModel.DataFormat = core.StringPtr("raw")
+	dataSpecModel.DataFormat = core.StringPtr("file_system")
 	dataSpecModel.Source = dataPayloadModel
 	dataSpecModel.Destination = dataPayloadModel
 
@@ -304,88 +274,62 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 	workloadPayloadMappingModel.DestinationHostID = core.StringPtr("host-b2c3d4e5-f6a7-8901-bcde-f01234567890")
 	workloadPayloadMappingModel.DataSpecs = []brsmigrationv1.DataSpec{*dataSpecModel}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	incrementalScheduleModel := new(brsmigrationv1.IncrementalSchedule)
 	incrementalScheduleModel.Unit = core.StringPtr("minutes")
-	incrementalScheduleModel.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	incrementalScheduleModel.HourSchedule = incrementalScheduleHourScheduleModel
-	incrementalScheduleModel.DaySchedule = incrementalScheduleDayScheduleModel
-	incrementalScheduleModel.WeekSchedule = incrementalScheduleWeekScheduleModel
-	incrementalScheduleModel.MonthSchedule = incrementalScheduleMonthScheduleModel
-	incrementalScheduleModel.YearSchedule = incrementalScheduleYearScheduleModel
+	incrementalScheduleModel.MinuteSchedule = frequencyScheduleModel
+	incrementalScheduleModel.HourSchedule = frequencyScheduleModel
+	incrementalScheduleModel.DaySchedule = frequencyScheduleModel
+	incrementalScheduleModel.WeekSchedule = weekScheduleModel
+	incrementalScheduleModel.MonthSchedule = monthScheduleModel
+	incrementalScheduleModel.YearSchedule = yearScheduleModel
 
-	regularBackupPolicyIncrementalModel := new(brsmigrationv1.RegularBackupPolicyIncremental)
-	regularBackupPolicyIncrementalModel.Schedule = incrementalScheduleModel
+	incrementalBackupPolicyModel := new(brsmigrationv1.IncrementalBackupPolicy)
+	incrementalBackupPolicyModel.Schedule = incrementalScheduleModel
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	fullScheduleModel := new(brsmigrationv1.FullSchedule)
+	fullScheduleModel.Unit = core.StringPtr("days")
+	fullScheduleModel.DaySchedule = frequencyScheduleModel
+	fullScheduleModel.WeekSchedule = weekScheduleModel
+	fullScheduleModel.MonthSchedule = monthScheduleModel
+	fullScheduleModel.YearSchedule = yearScheduleModel
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	fullBackupPolicyModel := new(brsmigrationv1.FullBackupPolicy)
+	fullBackupPolicyModel.Schedule = fullScheduleModel
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
-
-	fullBackupPolicyScheduleModel := new(brsmigrationv1.FullBackupPolicySchedule)
-	fullBackupPolicyScheduleModel.Unit = core.StringPtr("days")
-	fullBackupPolicyScheduleModel.DaySchedule = fullScheduleDayScheduleModel
-	fullBackupPolicyScheduleModel.WeekSchedule = fullScheduleWeekScheduleModel
-	fullBackupPolicyScheduleModel.MonthSchedule = fullScheduleMonthScheduleModel
-	fullBackupPolicyScheduleModel.YearSchedule = fullScheduleYearScheduleModel
-
-	regularBackupPolicyFullModel := new(brsmigrationv1.RegularBackupPolicyFull)
-	regularBackupPolicyFullModel.Schedule = fullBackupPolicyScheduleModel
-
-	regularBackupPolicyRetentionModel := new(brsmigrationv1.RegularBackupPolicyRetention)
-	regularBackupPolicyRetentionModel.Unit = core.StringPtr("days")
-	regularBackupPolicyRetentionModel.Duration = core.Int64Ptr(int64(1))
+	retentionModel := new(brsmigrationv1.Retention)
+	retentionModel.Unit = core.StringPtr("days")
+	retentionModel.Duration = core.Int64Ptr(int64(1))
 
 	regularBackupPolicyModel := new(brsmigrationv1.RegularBackupPolicy)
-	regularBackupPolicyModel.Incremental = regularBackupPolicyIncrementalModel
-	regularBackupPolicyModel.Full = regularBackupPolicyFullModel
-	regularBackupPolicyModel.Retention = regularBackupPolicyRetentionModel
+	regularBackupPolicyModel.Incremental = incrementalBackupPolicyModel
+	regularBackupPolicyModel.Full = fullBackupPolicyModel
+	regularBackupPolicyModel.Retention = retentionModel
 
-	logScheduleMinuteScheduleModel := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	logScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	logScheduleModel := new(brsmigrationv1.LogSchedule)
+	logScheduleModel.Unit = core.StringPtr("minutes")
+	logScheduleModel.MinuteSchedule = frequencyScheduleModel
+	logScheduleModel.HourSchedule = frequencyScheduleModel
 
-	logScheduleHourScheduleModel := new(brsmigrationv1.LogScheduleHourSchedule)
-	logScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
-
-	logBackupPolicyScheduleModel := new(brsmigrationv1.LogBackupPolicySchedule)
-	logBackupPolicyScheduleModel.Unit = core.StringPtr("minutes")
-	logBackupPolicyScheduleModel.MinuteSchedule = logScheduleMinuteScheduleModel
-	logBackupPolicyScheduleModel.HourSchedule = logScheduleHourScheduleModel
-
-	backupPolicyLogModel := new(brsmigrationv1.BackupPolicyLog)
-	backupPolicyLogModel.Schedule = logBackupPolicyScheduleModel
+	logBackupPolicyModel := new(brsmigrationv1.LogBackupPolicy)
+	logBackupPolicyModel.Schedule = logScheduleModel
 
 	backupPolicyModel := new(brsmigrationv1.BackupPolicy)
 	backupPolicyModel.Regular = regularBackupPolicyModel
-	backupPolicyModel.Log = backupPolicyLogModel
+	backupPolicyModel.Log = logBackupPolicyModel
 
 	timeOfDayModel := new(brsmigrationv1.TimeOfDay)
 	timeOfDayModel.Hour = core.Int64Ptr(int64(0))
@@ -401,18 +345,14 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 	extendedRetentionScheduleModel.Unit = core.StringPtr("runs")
 	extendedRetentionScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	retentionModel := new(brsmigrationv1.Retention)
-	retentionModel.Unit = core.StringPtr("days")
-	retentionModel.Duration = core.Int64Ptr(int64(1))
-
 	extendedRetentionPolicyModel := new(brsmigrationv1.ExtendedRetentionPolicy)
 	extendedRetentionPolicyModel.Schedule = extendedRetentionScheduleModel
 	extendedRetentionPolicyModel.Retention = retentionModel
 	extendedRetentionPolicyModel.RunType = core.StringPtr("regular")
 
-	workloadScheduleRetryOptionsModel := new(brsmigrationv1.WorkloadScheduleRetryOptions)
-	workloadScheduleRetryOptionsModel.Retries = core.Int64Ptr(int64(0))
-	workloadScheduleRetryOptionsModel.RetryIntervalMins = core.Int64Ptr(int64(1))
+	retryOptionsModel := new(brsmigrationv1.RetryOptions)
+	retryOptionsModel.Retries = core.Int64Ptr(int64(0))
+	retryOptionsModel.RetryIntervalMins = core.Int64Ptr(int64(1))
 
 	workloadScheduleModel := new(brsmigrationv1.WorkloadSchedule)
 	workloadScheduleModel.Name = core.StringPtr("daily-incremental-weekly-full")
@@ -420,7 +360,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadToMap(t *testing.T) {
 	workloadScheduleModel.BackupPolicy = backupPolicyModel
 	workloadScheduleModel.BlackoutWindow = []brsmigrationv1.BlackoutWindow{*blackoutWindowModel}
 	workloadScheduleModel.ExtendedRetention = []brsmigrationv1.ExtendedRetentionPolicy{*extendedRetentionPolicyModel}
-	workloadScheduleModel.RetryOptions = workloadScheduleRetryOptionsModel
+	workloadScheduleModel.RetryOptions = retryOptionsModel
 
 	model := new(brsmigrationv1.Workload)
 	model.ID = core.StringPtr("wl-a1b2c3d4-e5f6-7890-abcd-ef1234567890")
@@ -447,7 +387,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadPayloadMappingToMap(t *testin
 		dataPayloadModel["path"] = "/mnt/data"
 
 		dataSpecModel := make(map[string]interface{})
-		dataSpecModel["data_format"] = "raw"
+		dataSpecModel["data_format"] = "file_system"
 		dataSpecModel["source"] = []map[string]interface{}{dataPayloadModel}
 		dataSpecModel["destination"] = []map[string]interface{}{dataPayloadModel}
 
@@ -466,7 +406,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadPayloadMappingToMap(t *testin
 	dataPayloadModel.Path = core.StringPtr("/mnt/data")
 
 	dataSpecModel := new(brsmigrationv1.DataSpec)
-	dataSpecModel.DataFormat = core.StringPtr("raw")
+	dataSpecModel.DataFormat = core.StringPtr("file_system")
 	dataSpecModel.Source = dataPayloadModel
 	dataSpecModel.Destination = dataPayloadModel
 
@@ -489,7 +429,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsDataSpecToMap(t *testing.T) {
 		dataPayloadModel["path"] = "/mnt/data"
 
 		model := make(map[string]interface{})
-		model["data_format"] = "raw"
+		model["data_format"] = "file_system"
 		model["source"] = []map[string]interface{}{dataPayloadModel}
 		model["destination"] = []map[string]interface{}{dataPayloadModel}
 
@@ -502,7 +442,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsDataSpecToMap(t *testing.T) {
 	dataPayloadModel.Path = core.StringPtr("/mnt/data")
 
 	model := new(brsmigrationv1.DataSpec)
-	model.DataFormat = core.StringPtr("raw")
+	model.DataFormat = core.StringPtr("file_system")
 	model.Source = dataPayloadModel
 	model.Destination = dataPayloadModel
 
@@ -533,88 +473,62 @@ func TestDataSourceIbmBrsMigrationWorkloadsDataPayloadToMap(t *testing.T) {
 
 func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		incrementalScheduleModel := make(map[string]interface{})
 		incrementalScheduleModel["unit"] = "minutes"
-		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		regularBackupPolicyIncrementalModel := make(map[string]interface{})
-		regularBackupPolicyIncrementalModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
+		incrementalBackupPolicyModel := make(map[string]interface{})
+		incrementalBackupPolicyModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
 
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		fullScheduleModel := make(map[string]interface{})
+		fullScheduleModel["unit"] = "days"
+		fullScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		fullScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		fullScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		fullScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		fullBackupPolicyModel := make(map[string]interface{})
+		fullBackupPolicyModel["schedule"] = []map[string]interface{}{fullScheduleModel}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
-
-		fullBackupPolicyScheduleModel := make(map[string]interface{})
-		fullBackupPolicyScheduleModel["unit"] = "days"
-		fullBackupPolicyScheduleModel["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		fullBackupPolicyScheduleModel["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		fullBackupPolicyScheduleModel["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		fullBackupPolicyScheduleModel["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
-
-		regularBackupPolicyFullModel := make(map[string]interface{})
-		regularBackupPolicyFullModel["schedule"] = []map[string]interface{}{fullBackupPolicyScheduleModel}
-
-		regularBackupPolicyRetentionModel := make(map[string]interface{})
-		regularBackupPolicyRetentionModel["unit"] = "days"
-		regularBackupPolicyRetentionModel["duration"] = int(1)
+		retentionModel := make(map[string]interface{})
+		retentionModel["unit"] = "days"
+		retentionModel["duration"] = int(1)
 
 		regularBackupPolicyModel := make(map[string]interface{})
-		regularBackupPolicyModel["incremental"] = []map[string]interface{}{regularBackupPolicyIncrementalModel}
-		regularBackupPolicyModel["full"] = []map[string]interface{}{regularBackupPolicyFullModel}
-		regularBackupPolicyModel["retention"] = []map[string]interface{}{regularBackupPolicyRetentionModel}
+		regularBackupPolicyModel["incremental"] = []map[string]interface{}{incrementalBackupPolicyModel}
+		regularBackupPolicyModel["full"] = []map[string]interface{}{fullBackupPolicyModel}
+		regularBackupPolicyModel["retention"] = []map[string]interface{}{retentionModel}
 
-		logScheduleMinuteScheduleModel := make(map[string]interface{})
-		logScheduleMinuteScheduleModel["frequency"] = int(1)
+		logScheduleModel := make(map[string]interface{})
+		logScheduleModel["unit"] = "minutes"
+		logScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		logScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
 
-		logScheduleHourScheduleModel := make(map[string]interface{})
-		logScheduleHourScheduleModel["frequency"] = int(1)
-
-		logBackupPolicyScheduleModel := make(map[string]interface{})
-		logBackupPolicyScheduleModel["unit"] = "minutes"
-		logBackupPolicyScheduleModel["minute_schedule"] = []map[string]interface{}{logScheduleMinuteScheduleModel}
-		logBackupPolicyScheduleModel["hour_schedule"] = []map[string]interface{}{logScheduleHourScheduleModel}
-
-		backupPolicyLogModel := make(map[string]interface{})
-		backupPolicyLogModel["schedule"] = []map[string]interface{}{logBackupPolicyScheduleModel}
+		logBackupPolicyModel := make(map[string]interface{})
+		logBackupPolicyModel["schedule"] = []map[string]interface{}{logScheduleModel}
 
 		backupPolicyModel := make(map[string]interface{})
 		backupPolicyModel["regular"] = []map[string]interface{}{regularBackupPolicyModel}
-		backupPolicyModel["log"] = []map[string]interface{}{backupPolicyLogModel}
+		backupPolicyModel["log"] = []map[string]interface{}{logBackupPolicyModel}
 
 		timeOfDayModel := make(map[string]interface{})
 		timeOfDayModel["hour"] = int(0)
@@ -630,18 +544,14 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 		extendedRetentionScheduleModel["unit"] = "runs"
 		extendedRetentionScheduleModel["frequency"] = int(1)
 
-		retentionModel := make(map[string]interface{})
-		retentionModel["unit"] = "days"
-		retentionModel["duration"] = int(1)
-
 		extendedRetentionPolicyModel := make(map[string]interface{})
 		extendedRetentionPolicyModel["schedule"] = []map[string]interface{}{extendedRetentionScheduleModel}
 		extendedRetentionPolicyModel["retention"] = []map[string]interface{}{retentionModel}
 		extendedRetentionPolicyModel["run_type"] = "regular"
 
-		workloadScheduleRetryOptionsModel := make(map[string]interface{})
-		workloadScheduleRetryOptionsModel["retries"] = int(0)
-		workloadScheduleRetryOptionsModel["retry_interval_mins"] = int(1)
+		retryOptionsModel := make(map[string]interface{})
+		retryOptionsModel["retries"] = int(0)
+		retryOptionsModel["retry_interval_mins"] = int(1)
 
 		model := make(map[string]interface{})
 		model["name"] = "daily-incremental-weekly-full"
@@ -649,93 +559,67 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 		model["backup_policy"] = []map[string]interface{}{backupPolicyModel}
 		model["blackout_window"] = []map[string]interface{}{blackoutWindowModel}
 		model["extended_retention"] = []map[string]interface{}{extendedRetentionPolicyModel}
-		model["retry_options"] = []map[string]interface{}{workloadScheduleRetryOptionsModel}
+		model["retry_options"] = []map[string]interface{}{retryOptionsModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	incrementalScheduleModel := new(brsmigrationv1.IncrementalSchedule)
 	incrementalScheduleModel.Unit = core.StringPtr("minutes")
-	incrementalScheduleModel.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	incrementalScheduleModel.HourSchedule = incrementalScheduleHourScheduleModel
-	incrementalScheduleModel.DaySchedule = incrementalScheduleDayScheduleModel
-	incrementalScheduleModel.WeekSchedule = incrementalScheduleWeekScheduleModel
-	incrementalScheduleModel.MonthSchedule = incrementalScheduleMonthScheduleModel
-	incrementalScheduleModel.YearSchedule = incrementalScheduleYearScheduleModel
+	incrementalScheduleModel.MinuteSchedule = frequencyScheduleModel
+	incrementalScheduleModel.HourSchedule = frequencyScheduleModel
+	incrementalScheduleModel.DaySchedule = frequencyScheduleModel
+	incrementalScheduleModel.WeekSchedule = weekScheduleModel
+	incrementalScheduleModel.MonthSchedule = monthScheduleModel
+	incrementalScheduleModel.YearSchedule = yearScheduleModel
 
-	regularBackupPolicyIncrementalModel := new(brsmigrationv1.RegularBackupPolicyIncremental)
-	regularBackupPolicyIncrementalModel.Schedule = incrementalScheduleModel
+	incrementalBackupPolicyModel := new(brsmigrationv1.IncrementalBackupPolicy)
+	incrementalBackupPolicyModel.Schedule = incrementalScheduleModel
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	fullScheduleModel := new(brsmigrationv1.FullSchedule)
+	fullScheduleModel.Unit = core.StringPtr("days")
+	fullScheduleModel.DaySchedule = frequencyScheduleModel
+	fullScheduleModel.WeekSchedule = weekScheduleModel
+	fullScheduleModel.MonthSchedule = monthScheduleModel
+	fullScheduleModel.YearSchedule = yearScheduleModel
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	fullBackupPolicyModel := new(brsmigrationv1.FullBackupPolicy)
+	fullBackupPolicyModel.Schedule = fullScheduleModel
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
-
-	fullBackupPolicyScheduleModel := new(brsmigrationv1.FullBackupPolicySchedule)
-	fullBackupPolicyScheduleModel.Unit = core.StringPtr("days")
-	fullBackupPolicyScheduleModel.DaySchedule = fullScheduleDayScheduleModel
-	fullBackupPolicyScheduleModel.WeekSchedule = fullScheduleWeekScheduleModel
-	fullBackupPolicyScheduleModel.MonthSchedule = fullScheduleMonthScheduleModel
-	fullBackupPolicyScheduleModel.YearSchedule = fullScheduleYearScheduleModel
-
-	regularBackupPolicyFullModel := new(brsmigrationv1.RegularBackupPolicyFull)
-	regularBackupPolicyFullModel.Schedule = fullBackupPolicyScheduleModel
-
-	regularBackupPolicyRetentionModel := new(brsmigrationv1.RegularBackupPolicyRetention)
-	regularBackupPolicyRetentionModel.Unit = core.StringPtr("days")
-	regularBackupPolicyRetentionModel.Duration = core.Int64Ptr(int64(1))
+	retentionModel := new(brsmigrationv1.Retention)
+	retentionModel.Unit = core.StringPtr("days")
+	retentionModel.Duration = core.Int64Ptr(int64(1))
 
 	regularBackupPolicyModel := new(brsmigrationv1.RegularBackupPolicy)
-	regularBackupPolicyModel.Incremental = regularBackupPolicyIncrementalModel
-	regularBackupPolicyModel.Full = regularBackupPolicyFullModel
-	regularBackupPolicyModel.Retention = regularBackupPolicyRetentionModel
+	regularBackupPolicyModel.Incremental = incrementalBackupPolicyModel
+	regularBackupPolicyModel.Full = fullBackupPolicyModel
+	regularBackupPolicyModel.Retention = retentionModel
 
-	logScheduleMinuteScheduleModel := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	logScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	logScheduleModel := new(brsmigrationv1.LogSchedule)
+	logScheduleModel.Unit = core.StringPtr("minutes")
+	logScheduleModel.MinuteSchedule = frequencyScheduleModel
+	logScheduleModel.HourSchedule = frequencyScheduleModel
 
-	logScheduleHourScheduleModel := new(brsmigrationv1.LogScheduleHourSchedule)
-	logScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
-
-	logBackupPolicyScheduleModel := new(brsmigrationv1.LogBackupPolicySchedule)
-	logBackupPolicyScheduleModel.Unit = core.StringPtr("minutes")
-	logBackupPolicyScheduleModel.MinuteSchedule = logScheduleMinuteScheduleModel
-	logBackupPolicyScheduleModel.HourSchedule = logScheduleHourScheduleModel
-
-	backupPolicyLogModel := new(brsmigrationv1.BackupPolicyLog)
-	backupPolicyLogModel.Schedule = logBackupPolicyScheduleModel
+	logBackupPolicyModel := new(brsmigrationv1.LogBackupPolicy)
+	logBackupPolicyModel.Schedule = logScheduleModel
 
 	backupPolicyModel := new(brsmigrationv1.BackupPolicy)
 	backupPolicyModel.Regular = regularBackupPolicyModel
-	backupPolicyModel.Log = backupPolicyLogModel
+	backupPolicyModel.Log = logBackupPolicyModel
 
 	timeOfDayModel := new(brsmigrationv1.TimeOfDay)
 	timeOfDayModel.Hour = core.Int64Ptr(int64(0))
@@ -751,18 +635,14 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 	extendedRetentionScheduleModel.Unit = core.StringPtr("runs")
 	extendedRetentionScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	retentionModel := new(brsmigrationv1.Retention)
-	retentionModel.Unit = core.StringPtr("days")
-	retentionModel.Duration = core.Int64Ptr(int64(1))
-
 	extendedRetentionPolicyModel := new(brsmigrationv1.ExtendedRetentionPolicy)
 	extendedRetentionPolicyModel.Schedule = extendedRetentionScheduleModel
 	extendedRetentionPolicyModel.Retention = retentionModel
 	extendedRetentionPolicyModel.RunType = core.StringPtr("regular")
 
-	workloadScheduleRetryOptionsModel := new(brsmigrationv1.WorkloadScheduleRetryOptions)
-	workloadScheduleRetryOptionsModel.Retries = core.Int64Ptr(int64(0))
-	workloadScheduleRetryOptionsModel.RetryIntervalMins = core.Int64Ptr(int64(1))
+	retryOptionsModel := new(brsmigrationv1.RetryOptions)
+	retryOptionsModel.Retries = core.Int64Ptr(int64(0))
+	retryOptionsModel.RetryIntervalMins = core.Int64Ptr(int64(1))
 
 	model := new(brsmigrationv1.WorkloadSchedule)
 	model.Name = core.StringPtr("daily-incremental-weekly-full")
@@ -770,7 +650,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 	model.BackupPolicy = backupPolicyModel
 	model.BlackoutWindow = []brsmigrationv1.BlackoutWindow{*blackoutWindowModel}
 	model.ExtendedRetention = []brsmigrationv1.ExtendedRetentionPolicy{*extendedRetentionPolicyModel}
-	model.RetryOptions = workloadScheduleRetryOptionsModel
+	model.RetryOptions = retryOptionsModel
 
 	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(model)
 	assert.Nil(t, err)
@@ -779,174 +659,122 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(t *testing.T) {
 
 func TestDataSourceIbmBrsMigrationWorkloadsBackupPolicyToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		incrementalScheduleModel := make(map[string]interface{})
 		incrementalScheduleModel["unit"] = "minutes"
-		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		regularBackupPolicyIncrementalModel := make(map[string]interface{})
-		regularBackupPolicyIncrementalModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
+		incrementalBackupPolicyModel := make(map[string]interface{})
+		incrementalBackupPolicyModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
 
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		fullScheduleModel := make(map[string]interface{})
+		fullScheduleModel["unit"] = "days"
+		fullScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		fullScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		fullScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		fullScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		fullBackupPolicyModel := make(map[string]interface{})
+		fullBackupPolicyModel["schedule"] = []map[string]interface{}{fullScheduleModel}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
-
-		fullBackupPolicyScheduleModel := make(map[string]interface{})
-		fullBackupPolicyScheduleModel["unit"] = "days"
-		fullBackupPolicyScheduleModel["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		fullBackupPolicyScheduleModel["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		fullBackupPolicyScheduleModel["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		fullBackupPolicyScheduleModel["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
-
-		regularBackupPolicyFullModel := make(map[string]interface{})
-		regularBackupPolicyFullModel["schedule"] = []map[string]interface{}{fullBackupPolicyScheduleModel}
-
-		regularBackupPolicyRetentionModel := make(map[string]interface{})
-		regularBackupPolicyRetentionModel["unit"] = "days"
-		regularBackupPolicyRetentionModel["duration"] = int(1)
+		retentionModel := make(map[string]interface{})
+		retentionModel["unit"] = "days"
+		retentionModel["duration"] = int(1)
 
 		regularBackupPolicyModel := make(map[string]interface{})
-		regularBackupPolicyModel["incremental"] = []map[string]interface{}{regularBackupPolicyIncrementalModel}
-		regularBackupPolicyModel["full"] = []map[string]interface{}{regularBackupPolicyFullModel}
-		regularBackupPolicyModel["retention"] = []map[string]interface{}{regularBackupPolicyRetentionModel}
+		regularBackupPolicyModel["incremental"] = []map[string]interface{}{incrementalBackupPolicyModel}
+		regularBackupPolicyModel["full"] = []map[string]interface{}{fullBackupPolicyModel}
+		regularBackupPolicyModel["retention"] = []map[string]interface{}{retentionModel}
 
-		logScheduleMinuteScheduleModel := make(map[string]interface{})
-		logScheduleMinuteScheduleModel["frequency"] = int(1)
+		logScheduleModel := make(map[string]interface{})
+		logScheduleModel["unit"] = "minutes"
+		logScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		logScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
 
-		logScheduleHourScheduleModel := make(map[string]interface{})
-		logScheduleHourScheduleModel["frequency"] = int(1)
-
-		logBackupPolicyScheduleModel := make(map[string]interface{})
-		logBackupPolicyScheduleModel["unit"] = "minutes"
-		logBackupPolicyScheduleModel["minute_schedule"] = []map[string]interface{}{logScheduleMinuteScheduleModel}
-		logBackupPolicyScheduleModel["hour_schedule"] = []map[string]interface{}{logScheduleHourScheduleModel}
-
-		backupPolicyLogModel := make(map[string]interface{})
-		backupPolicyLogModel["schedule"] = []map[string]interface{}{logBackupPolicyScheduleModel}
+		logBackupPolicyModel := make(map[string]interface{})
+		logBackupPolicyModel["schedule"] = []map[string]interface{}{logScheduleModel}
 
 		model := make(map[string]interface{})
 		model["regular"] = []map[string]interface{}{regularBackupPolicyModel}
-		model["log"] = []map[string]interface{}{backupPolicyLogModel}
+		model["log"] = []map[string]interface{}{logBackupPolicyModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	incrementalScheduleModel := new(brsmigrationv1.IncrementalSchedule)
 	incrementalScheduleModel.Unit = core.StringPtr("minutes")
-	incrementalScheduleModel.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	incrementalScheduleModel.HourSchedule = incrementalScheduleHourScheduleModel
-	incrementalScheduleModel.DaySchedule = incrementalScheduleDayScheduleModel
-	incrementalScheduleModel.WeekSchedule = incrementalScheduleWeekScheduleModel
-	incrementalScheduleModel.MonthSchedule = incrementalScheduleMonthScheduleModel
-	incrementalScheduleModel.YearSchedule = incrementalScheduleYearScheduleModel
+	incrementalScheduleModel.MinuteSchedule = frequencyScheduleModel
+	incrementalScheduleModel.HourSchedule = frequencyScheduleModel
+	incrementalScheduleModel.DaySchedule = frequencyScheduleModel
+	incrementalScheduleModel.WeekSchedule = weekScheduleModel
+	incrementalScheduleModel.MonthSchedule = monthScheduleModel
+	incrementalScheduleModel.YearSchedule = yearScheduleModel
 
-	regularBackupPolicyIncrementalModel := new(brsmigrationv1.RegularBackupPolicyIncremental)
-	regularBackupPolicyIncrementalModel.Schedule = incrementalScheduleModel
+	incrementalBackupPolicyModel := new(brsmigrationv1.IncrementalBackupPolicy)
+	incrementalBackupPolicyModel.Schedule = incrementalScheduleModel
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	fullScheduleModel := new(brsmigrationv1.FullSchedule)
+	fullScheduleModel.Unit = core.StringPtr("days")
+	fullScheduleModel.DaySchedule = frequencyScheduleModel
+	fullScheduleModel.WeekSchedule = weekScheduleModel
+	fullScheduleModel.MonthSchedule = monthScheduleModel
+	fullScheduleModel.YearSchedule = yearScheduleModel
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	fullBackupPolicyModel := new(brsmigrationv1.FullBackupPolicy)
+	fullBackupPolicyModel.Schedule = fullScheduleModel
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
-
-	fullBackupPolicyScheduleModel := new(brsmigrationv1.FullBackupPolicySchedule)
-	fullBackupPolicyScheduleModel.Unit = core.StringPtr("days")
-	fullBackupPolicyScheduleModel.DaySchedule = fullScheduleDayScheduleModel
-	fullBackupPolicyScheduleModel.WeekSchedule = fullScheduleWeekScheduleModel
-	fullBackupPolicyScheduleModel.MonthSchedule = fullScheduleMonthScheduleModel
-	fullBackupPolicyScheduleModel.YearSchedule = fullScheduleYearScheduleModel
-
-	regularBackupPolicyFullModel := new(brsmigrationv1.RegularBackupPolicyFull)
-	regularBackupPolicyFullModel.Schedule = fullBackupPolicyScheduleModel
-
-	regularBackupPolicyRetentionModel := new(brsmigrationv1.RegularBackupPolicyRetention)
-	regularBackupPolicyRetentionModel.Unit = core.StringPtr("days")
-	regularBackupPolicyRetentionModel.Duration = core.Int64Ptr(int64(1))
+	retentionModel := new(brsmigrationv1.Retention)
+	retentionModel.Unit = core.StringPtr("days")
+	retentionModel.Duration = core.Int64Ptr(int64(1))
 
 	regularBackupPolicyModel := new(brsmigrationv1.RegularBackupPolicy)
-	regularBackupPolicyModel.Incremental = regularBackupPolicyIncrementalModel
-	regularBackupPolicyModel.Full = regularBackupPolicyFullModel
-	regularBackupPolicyModel.Retention = regularBackupPolicyRetentionModel
+	regularBackupPolicyModel.Incremental = incrementalBackupPolicyModel
+	regularBackupPolicyModel.Full = fullBackupPolicyModel
+	regularBackupPolicyModel.Retention = retentionModel
 
-	logScheduleMinuteScheduleModel := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	logScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	logScheduleModel := new(brsmigrationv1.LogSchedule)
+	logScheduleModel.Unit = core.StringPtr("minutes")
+	logScheduleModel.MinuteSchedule = frequencyScheduleModel
+	logScheduleModel.HourSchedule = frequencyScheduleModel
 
-	logScheduleHourScheduleModel := new(brsmigrationv1.LogScheduleHourSchedule)
-	logScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
-
-	logBackupPolicyScheduleModel := new(brsmigrationv1.LogBackupPolicySchedule)
-	logBackupPolicyScheduleModel.Unit = core.StringPtr("minutes")
-	logBackupPolicyScheduleModel.MinuteSchedule = logScheduleMinuteScheduleModel
-	logBackupPolicyScheduleModel.HourSchedule = logScheduleHourScheduleModel
-
-	backupPolicyLogModel := new(brsmigrationv1.BackupPolicyLog)
-	backupPolicyLogModel.Schedule = logBackupPolicyScheduleModel
+	logBackupPolicyModel := new(brsmigrationv1.LogBackupPolicy)
+	logBackupPolicyModel.Schedule = logScheduleModel
 
 	model := new(brsmigrationv1.BackupPolicy)
 	model.Regular = regularBackupPolicyModel
-	model.Log = backupPolicyLogModel
+	model.Log = logBackupPolicyModel
 
 	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsBackupPolicyToMap(model)
 	assert.Nil(t, err)
@@ -955,174 +783,128 @@ func TestDataSourceIbmBrsMigrationWorkloadsBackupPolicyToMap(t *testing.T) {
 
 func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		incrementalScheduleModel := make(map[string]interface{})
 		incrementalScheduleModel["unit"] = "minutes"
-		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		regularBackupPolicyIncrementalModel := make(map[string]interface{})
-		regularBackupPolicyIncrementalModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
+		incrementalBackupPolicyModel := make(map[string]interface{})
+		incrementalBackupPolicyModel["schedule"] = []map[string]interface{}{incrementalScheduleModel}
 
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		fullScheduleModel := make(map[string]interface{})
+		fullScheduleModel["unit"] = "days"
+		fullScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		fullScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		fullScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		fullScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		fullBackupPolicyModel := make(map[string]interface{})
+		fullBackupPolicyModel["schedule"] = []map[string]interface{}{fullScheduleModel}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
-
-		fullBackupPolicyScheduleModel := make(map[string]interface{})
-		fullBackupPolicyScheduleModel["unit"] = "days"
-		fullBackupPolicyScheduleModel["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		fullBackupPolicyScheduleModel["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		fullBackupPolicyScheduleModel["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		fullBackupPolicyScheduleModel["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
-
-		regularBackupPolicyFullModel := make(map[string]interface{})
-		regularBackupPolicyFullModel["schedule"] = []map[string]interface{}{fullBackupPolicyScheduleModel}
-
-		regularBackupPolicyRetentionModel := make(map[string]interface{})
-		regularBackupPolicyRetentionModel["unit"] = "days"
-		regularBackupPolicyRetentionModel["duration"] = int(1)
+		retentionModel := make(map[string]interface{})
+		retentionModel["unit"] = "days"
+		retentionModel["duration"] = int(1)
 
 		model := make(map[string]interface{})
-		model["incremental"] = []map[string]interface{}{regularBackupPolicyIncrementalModel}
-		model["full"] = []map[string]interface{}{regularBackupPolicyFullModel}
-		model["retention"] = []map[string]interface{}{regularBackupPolicyRetentionModel}
+		model["incremental"] = []map[string]interface{}{incrementalBackupPolicyModel}
+		model["full"] = []map[string]interface{}{fullBackupPolicyModel}
+		model["retention"] = []map[string]interface{}{retentionModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	incrementalScheduleModel := new(brsmigrationv1.IncrementalSchedule)
 	incrementalScheduleModel.Unit = core.StringPtr("minutes")
-	incrementalScheduleModel.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	incrementalScheduleModel.HourSchedule = incrementalScheduleHourScheduleModel
-	incrementalScheduleModel.DaySchedule = incrementalScheduleDayScheduleModel
-	incrementalScheduleModel.WeekSchedule = incrementalScheduleWeekScheduleModel
-	incrementalScheduleModel.MonthSchedule = incrementalScheduleMonthScheduleModel
-	incrementalScheduleModel.YearSchedule = incrementalScheduleYearScheduleModel
+	incrementalScheduleModel.MinuteSchedule = frequencyScheduleModel
+	incrementalScheduleModel.HourSchedule = frequencyScheduleModel
+	incrementalScheduleModel.DaySchedule = frequencyScheduleModel
+	incrementalScheduleModel.WeekSchedule = weekScheduleModel
+	incrementalScheduleModel.MonthSchedule = monthScheduleModel
+	incrementalScheduleModel.YearSchedule = yearScheduleModel
 
-	regularBackupPolicyIncrementalModel := new(brsmigrationv1.RegularBackupPolicyIncremental)
-	regularBackupPolicyIncrementalModel.Schedule = incrementalScheduleModel
+	incrementalBackupPolicyModel := new(brsmigrationv1.IncrementalBackupPolicy)
+	incrementalBackupPolicyModel.Schedule = incrementalScheduleModel
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	fullScheduleModel := new(brsmigrationv1.FullSchedule)
+	fullScheduleModel.Unit = core.StringPtr("days")
+	fullScheduleModel.DaySchedule = frequencyScheduleModel
+	fullScheduleModel.WeekSchedule = weekScheduleModel
+	fullScheduleModel.MonthSchedule = monthScheduleModel
+	fullScheduleModel.YearSchedule = yearScheduleModel
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	fullBackupPolicyModel := new(brsmigrationv1.FullBackupPolicy)
+	fullBackupPolicyModel.Schedule = fullScheduleModel
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
-
-	fullBackupPolicyScheduleModel := new(brsmigrationv1.FullBackupPolicySchedule)
-	fullBackupPolicyScheduleModel.Unit = core.StringPtr("days")
-	fullBackupPolicyScheduleModel.DaySchedule = fullScheduleDayScheduleModel
-	fullBackupPolicyScheduleModel.WeekSchedule = fullScheduleWeekScheduleModel
-	fullBackupPolicyScheduleModel.MonthSchedule = fullScheduleMonthScheduleModel
-	fullBackupPolicyScheduleModel.YearSchedule = fullScheduleYearScheduleModel
-
-	regularBackupPolicyFullModel := new(brsmigrationv1.RegularBackupPolicyFull)
-	regularBackupPolicyFullModel.Schedule = fullBackupPolicyScheduleModel
-
-	regularBackupPolicyRetentionModel := new(brsmigrationv1.RegularBackupPolicyRetention)
-	regularBackupPolicyRetentionModel.Unit = core.StringPtr("days")
-	regularBackupPolicyRetentionModel.Duration = core.Int64Ptr(int64(1))
+	retentionModel := new(brsmigrationv1.Retention)
+	retentionModel.Unit = core.StringPtr("days")
+	retentionModel.Duration = core.Int64Ptr(int64(1))
 
 	model := new(brsmigrationv1.RegularBackupPolicy)
-	model.Incremental = regularBackupPolicyIncrementalModel
-	model.Full = regularBackupPolicyFullModel
-	model.Retention = regularBackupPolicyRetentionModel
+	model.Incremental = incrementalBackupPolicyModel
+	model.Full = fullBackupPolicyModel
+	model.Retention = retentionModel
 
 	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyIncrementalToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsIncrementalBackupPolicyToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		incrementalScheduleModel := make(map[string]interface{})
 		incrementalScheduleModel["unit"] = "minutes"
-		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		incrementalScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		incrementalScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		incrementalScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		incrementalScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
 		model := make(map[string]interface{})
 		model["schedule"] = []map[string]interface{}{incrementalScheduleModel}
@@ -1130,112 +912,94 @@ func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyIncrementalToMap(t
 		assert.Equal(t, result, model)
 	}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	incrementalScheduleModel := new(brsmigrationv1.IncrementalSchedule)
 	incrementalScheduleModel.Unit = core.StringPtr("minutes")
-	incrementalScheduleModel.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	incrementalScheduleModel.HourSchedule = incrementalScheduleHourScheduleModel
-	incrementalScheduleModel.DaySchedule = incrementalScheduleDayScheduleModel
-	incrementalScheduleModel.WeekSchedule = incrementalScheduleWeekScheduleModel
-	incrementalScheduleModel.MonthSchedule = incrementalScheduleMonthScheduleModel
-	incrementalScheduleModel.YearSchedule = incrementalScheduleYearScheduleModel
+	incrementalScheduleModel.MinuteSchedule = frequencyScheduleModel
+	incrementalScheduleModel.HourSchedule = frequencyScheduleModel
+	incrementalScheduleModel.DaySchedule = frequencyScheduleModel
+	incrementalScheduleModel.WeekSchedule = weekScheduleModel
+	incrementalScheduleModel.MonthSchedule = monthScheduleModel
+	incrementalScheduleModel.YearSchedule = yearScheduleModel
 
-	model := new(brsmigrationv1.RegularBackupPolicyIncremental)
+	model := new(brsmigrationv1.IncrementalBackupPolicy)
 	model.Schedule = incrementalScheduleModel
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyIncrementalToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalBackupPolicyToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
 func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		incrementalScheduleMinuteScheduleModel := make(map[string]interface{})
-		incrementalScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		incrementalScheduleHourScheduleModel := make(map[string]interface{})
-		incrementalScheduleHourScheduleModel["frequency"] = int(1)
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		incrementalScheduleDayScheduleModel := make(map[string]interface{})
-		incrementalScheduleDayScheduleModel["frequency"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		incrementalScheduleWeekScheduleModel := make(map[string]interface{})
-		incrementalScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
-
-		incrementalScheduleMonthScheduleModel := make(map[string]interface{})
-		incrementalScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		incrementalScheduleMonthScheduleModel["week_of_month"] = "first"
-		incrementalScheduleMonthScheduleModel["day_of_month"] = int(1)
-
-		incrementalScheduleYearScheduleModel := make(map[string]interface{})
-		incrementalScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		model := make(map[string]interface{})
 		model["unit"] = "minutes"
-		model["minute_schedule"] = []map[string]interface{}{incrementalScheduleMinuteScheduleModel}
-		model["hour_schedule"] = []map[string]interface{}{incrementalScheduleHourScheduleModel}
-		model["day_schedule"] = []map[string]interface{}{incrementalScheduleDayScheduleModel}
-		model["week_schedule"] = []map[string]interface{}{incrementalScheduleWeekScheduleModel}
-		model["month_schedule"] = []map[string]interface{}{incrementalScheduleMonthScheduleModel}
-		model["year_schedule"] = []map[string]interface{}{incrementalScheduleYearScheduleModel}
+		model["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		model["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		model["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		model["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		model["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		model["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	incrementalScheduleMinuteScheduleModel := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
-	incrementalScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	incrementalScheduleHourScheduleModel := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	incrementalScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	incrementalScheduleDayScheduleModel := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	incrementalScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	incrementalScheduleWeekScheduleModel := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
-	incrementalScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
-
-	incrementalScheduleMonthScheduleModel := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
-	incrementalScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	incrementalScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	incrementalScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
-
-	incrementalScheduleYearScheduleModel := new(brsmigrationv1.IncrementalScheduleYearSchedule)
-	incrementalScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
 	model := new(brsmigrationv1.IncrementalSchedule)
 	model.Unit = core.StringPtr("minutes")
-	model.MinuteSchedule = incrementalScheduleMinuteScheduleModel
-	model.HourSchedule = incrementalScheduleHourScheduleModel
-	model.DaySchedule = incrementalScheduleDayScheduleModel
-	model.WeekSchedule = incrementalScheduleWeekScheduleModel
-	model.MonthSchedule = incrementalScheduleMonthScheduleModel
-	model.YearSchedule = incrementalScheduleYearScheduleModel
+	model.MinuteSchedule = frequencyScheduleModel
+	model.HourSchedule = frequencyScheduleModel
+	model.DaySchedule = frequencyScheduleModel
+	model.WeekSchedule = weekScheduleModel
+	model.MonthSchedule = monthScheduleModel
+	model.YearSchedule = yearScheduleModel
 
 	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMinuteScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["frequency"] = int(1)
@@ -1243,47 +1007,15 @@ func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMinuteScheduleToMa
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.IncrementalScheduleMinuteSchedule)
+	model := new(brsmigrationv1.FrequencySchedule)
 	model.Frequency = core.Int64Ptr(int64(1))
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMinuteScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleHourScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["frequency"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.IncrementalScheduleHourSchedule)
-	model.Frequency = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleHourScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleDayScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["frequency"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.IncrementalScheduleDaySchedule)
-	model.Frequency = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleDayScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleWeekScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsWeekScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["day_of_week"] = []string{"sunday"}
@@ -1291,15 +1023,15 @@ func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleWeekScheduleToMap(
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.IncrementalScheduleWeekSchedule)
+	model := new(brsmigrationv1.WeekSchedule)
 	model.DayOfWeek = []string{"sunday"}
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleWeekScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsWeekScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsMonthScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["day_of_week"] = []string{"sunday"}
@@ -1309,17 +1041,17 @@ func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.IncrementalScheduleMonthSchedule)
+	model := new(brsmigrationv1.MonthSchedule)
 	model.DayOfWeek = []string{"sunday"}
 	model.WeekOfMonth = core.StringPtr("first")
 	model.DayOfMonth = core.Int64Ptr(int64(1))
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsMonthScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleYearScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsYearScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["day_of_year"] = "first"
@@ -1327,193 +1059,125 @@ func TestDataSourceIbmBrsMigrationWorkloadsIncrementalScheduleYearScheduleToMap(
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.IncrementalScheduleYearSchedule)
+	model := new(brsmigrationv1.YearSchedule)
 	model.DayOfYear = core.StringPtr("first")
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleYearScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsYearScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyFullToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsFullBackupPolicyToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
-		fullBackupPolicyScheduleModel := make(map[string]interface{})
-		fullBackupPolicyScheduleModel["unit"] = "days"
-		fullBackupPolicyScheduleModel["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		fullBackupPolicyScheduleModel["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		fullBackupPolicyScheduleModel["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		fullBackupPolicyScheduleModel["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
+		fullScheduleModel := make(map[string]interface{})
+		fullScheduleModel["unit"] = "days"
+		fullScheduleModel["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		fullScheduleModel["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		fullScheduleModel["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		fullScheduleModel["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
 		model := make(map[string]interface{})
-		model["schedule"] = []map[string]interface{}{fullBackupPolicyScheduleModel}
+		model["schedule"] = []map[string]interface{}{fullScheduleModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
-	fullBackupPolicyScheduleModel := new(brsmigrationv1.FullBackupPolicySchedule)
-	fullBackupPolicyScheduleModel.Unit = core.StringPtr("days")
-	fullBackupPolicyScheduleModel.DaySchedule = fullScheduleDayScheduleModel
-	fullBackupPolicyScheduleModel.WeekSchedule = fullScheduleWeekScheduleModel
-	fullBackupPolicyScheduleModel.MonthSchedule = fullScheduleMonthScheduleModel
-	fullBackupPolicyScheduleModel.YearSchedule = fullScheduleYearScheduleModel
+	fullScheduleModel := new(brsmigrationv1.FullSchedule)
+	fullScheduleModel.Unit = core.StringPtr("days")
+	fullScheduleModel.DaySchedule = frequencyScheduleModel
+	fullScheduleModel.WeekSchedule = weekScheduleModel
+	fullScheduleModel.MonthSchedule = monthScheduleModel
+	fullScheduleModel.YearSchedule = yearScheduleModel
 
-	model := new(brsmigrationv1.RegularBackupPolicyFull)
-	model.Schedule = fullBackupPolicyScheduleModel
+	model := new(brsmigrationv1.FullBackupPolicy)
+	model.Schedule = fullScheduleModel
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyFullToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsFullBackupPolicyScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsFullScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		fullScheduleDayScheduleModel := make(map[string]interface{})
-		fullScheduleDayScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		fullScheduleWeekScheduleModel := make(map[string]interface{})
-		fullScheduleWeekScheduleModel["day_of_week"] = []string{"sunday"}
+		weekScheduleModel := make(map[string]interface{})
+		weekScheduleModel["day_of_week"] = []string{"sunday"}
 
-		fullScheduleMonthScheduleModel := make(map[string]interface{})
-		fullScheduleMonthScheduleModel["day_of_week"] = []string{"sunday"}
-		fullScheduleMonthScheduleModel["week_of_month"] = "first"
-		fullScheduleMonthScheduleModel["day_of_month"] = int(1)
+		monthScheduleModel := make(map[string]interface{})
+		monthScheduleModel["day_of_week"] = []string{"sunday"}
+		monthScheduleModel["week_of_month"] = "first"
+		monthScheduleModel["day_of_month"] = int(1)
 
-		fullScheduleYearScheduleModel := make(map[string]interface{})
-		fullScheduleYearScheduleModel["day_of_year"] = "first"
+		yearScheduleModel := make(map[string]interface{})
+		yearScheduleModel["day_of_year"] = "first"
 
 		model := make(map[string]interface{})
 		model["unit"] = "days"
-		model["day_schedule"] = []map[string]interface{}{fullScheduleDayScheduleModel}
-		model["week_schedule"] = []map[string]interface{}{fullScheduleWeekScheduleModel}
-		model["month_schedule"] = []map[string]interface{}{fullScheduleMonthScheduleModel}
-		model["year_schedule"] = []map[string]interface{}{fullScheduleYearScheduleModel}
+		model["day_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		model["week_schedule"] = []map[string]interface{}{weekScheduleModel}
+		model["month_schedule"] = []map[string]interface{}{monthScheduleModel}
+		model["year_schedule"] = []map[string]interface{}{yearScheduleModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	fullScheduleDayScheduleModel := new(brsmigrationv1.FullScheduleDaySchedule)
-	fullScheduleDayScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	fullScheduleWeekScheduleModel := new(brsmigrationv1.FullScheduleWeekSchedule)
-	fullScheduleWeekScheduleModel.DayOfWeek = []string{"sunday"}
+	weekScheduleModel := new(brsmigrationv1.WeekSchedule)
+	weekScheduleModel.DayOfWeek = []string{"sunday"}
 
-	fullScheduleMonthScheduleModel := new(brsmigrationv1.FullScheduleMonthSchedule)
-	fullScheduleMonthScheduleModel.DayOfWeek = []string{"sunday"}
-	fullScheduleMonthScheduleModel.WeekOfMonth = core.StringPtr("first")
-	fullScheduleMonthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
+	monthScheduleModel := new(brsmigrationv1.MonthSchedule)
+	monthScheduleModel.DayOfWeek = []string{"sunday"}
+	monthScheduleModel.WeekOfMonth = core.StringPtr("first")
+	monthScheduleModel.DayOfMonth = core.Int64Ptr(int64(1))
 
-	fullScheduleYearScheduleModel := new(brsmigrationv1.FullScheduleYearSchedule)
-	fullScheduleYearScheduleModel.DayOfYear = core.StringPtr("first")
+	yearScheduleModel := new(brsmigrationv1.YearSchedule)
+	yearScheduleModel.DayOfYear = core.StringPtr("first")
 
-	model := new(brsmigrationv1.FullBackupPolicySchedule)
+	model := new(brsmigrationv1.FullSchedule)
 	model.Unit = core.StringPtr("days")
-	model.DaySchedule = fullScheduleDayScheduleModel
-	model.WeekSchedule = fullScheduleWeekScheduleModel
-	model.MonthSchedule = fullScheduleMonthScheduleModel
-	model.YearSchedule = fullScheduleYearScheduleModel
+	model.DaySchedule = frequencyScheduleModel
+	model.WeekSchedule = weekScheduleModel
+	model.MonthSchedule = monthScheduleModel
+	model.YearSchedule = yearScheduleModel
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsFullScheduleDayScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["frequency"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.FullScheduleDaySchedule)
-	model.Frequency = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullScheduleDayScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsFullScheduleWeekScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["day_of_week"] = []string{"sunday"}
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.FullScheduleWeekSchedule)
-	model.DayOfWeek = []string{"sunday"}
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullScheduleWeekScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsFullScheduleMonthScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["day_of_week"] = []string{"sunday"}
-		model["week_of_month"] = "first"
-		model["day_of_month"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.FullScheduleMonthSchedule)
-	model.DayOfWeek = []string{"sunday"}
-	model.WeekOfMonth = core.StringPtr("first")
-	model.DayOfMonth = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullScheduleMonthScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsFullScheduleYearScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["day_of_year"] = "first"
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.FullScheduleYearSchedule)
-	model.DayOfYear = core.StringPtr("first")
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsFullScheduleYearScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyRetentionToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsRetentionToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["unit"] = "days"
@@ -1522,113 +1186,69 @@ func TestDataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyRetentionToMap(t *
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.RegularBackupPolicyRetention)
+	model := new(brsmigrationv1.Retention)
 	model.Unit = core.StringPtr("days")
 	model.Duration = core.Int64Ptr(int64(1))
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyRetentionToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRetentionToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsBackupPolicyLogToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsLogBackupPolicyToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		logScheduleMinuteScheduleModel := make(map[string]interface{})
-		logScheduleMinuteScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
-		logScheduleHourScheduleModel := make(map[string]interface{})
-		logScheduleHourScheduleModel["frequency"] = int(1)
-
-		logBackupPolicyScheduleModel := make(map[string]interface{})
-		logBackupPolicyScheduleModel["unit"] = "minutes"
-		logBackupPolicyScheduleModel["minute_schedule"] = []map[string]interface{}{logScheduleMinuteScheduleModel}
-		logBackupPolicyScheduleModel["hour_schedule"] = []map[string]interface{}{logScheduleHourScheduleModel}
+		logScheduleModel := make(map[string]interface{})
+		logScheduleModel["unit"] = "minutes"
+		logScheduleModel["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		logScheduleModel["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
 
 		model := make(map[string]interface{})
-		model["schedule"] = []map[string]interface{}{logBackupPolicyScheduleModel}
+		model["schedule"] = []map[string]interface{}{logScheduleModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	logScheduleMinuteScheduleModel := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	logScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	logScheduleHourScheduleModel := new(brsmigrationv1.LogScheduleHourSchedule)
-	logScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	logScheduleModel := new(brsmigrationv1.LogSchedule)
+	logScheduleModel.Unit = core.StringPtr("minutes")
+	logScheduleModel.MinuteSchedule = frequencyScheduleModel
+	logScheduleModel.HourSchedule = frequencyScheduleModel
 
-	logBackupPolicyScheduleModel := new(brsmigrationv1.LogBackupPolicySchedule)
-	logBackupPolicyScheduleModel.Unit = core.StringPtr("minutes")
-	logBackupPolicyScheduleModel.MinuteSchedule = logScheduleMinuteScheduleModel
-	logBackupPolicyScheduleModel.HourSchedule = logScheduleHourScheduleModel
+	model := new(brsmigrationv1.LogBackupPolicy)
+	model.Schedule = logScheduleModel
 
-	model := new(brsmigrationv1.BackupPolicyLog)
-	model.Schedule = logBackupPolicyScheduleModel
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsBackupPolicyLogToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsLogBackupPolicyScheduleToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsLogScheduleToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
-		logScheduleMinuteScheduleModel := make(map[string]interface{})
-		logScheduleMinuteScheduleModel["frequency"] = int(1)
-
-		logScheduleHourScheduleModel := make(map[string]interface{})
-		logScheduleHourScheduleModel["frequency"] = int(1)
+		frequencyScheduleModel := make(map[string]interface{})
+		frequencyScheduleModel["frequency"] = int(1)
 
 		model := make(map[string]interface{})
 		model["unit"] = "minutes"
-		model["minute_schedule"] = []map[string]interface{}{logScheduleMinuteScheduleModel}
-		model["hour_schedule"] = []map[string]interface{}{logScheduleHourScheduleModel}
+		model["minute_schedule"] = []map[string]interface{}{frequencyScheduleModel}
+		model["hour_schedule"] = []map[string]interface{}{frequencyScheduleModel}
 
 		assert.Equal(t, result, model)
 	}
 
-	logScheduleMinuteScheduleModel := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	logScheduleMinuteScheduleModel.Frequency = core.Int64Ptr(int64(1))
+	frequencyScheduleModel := new(brsmigrationv1.FrequencySchedule)
+	frequencyScheduleModel.Frequency = core.Int64Ptr(int64(1))
 
-	logScheduleHourScheduleModel := new(brsmigrationv1.LogScheduleHourSchedule)
-	logScheduleHourScheduleModel.Frequency = core.Int64Ptr(int64(1))
-
-	model := new(brsmigrationv1.LogBackupPolicySchedule)
+	model := new(brsmigrationv1.LogSchedule)
 	model.Unit = core.StringPtr("minutes")
-	model.MinuteSchedule = logScheduleMinuteScheduleModel
-	model.HourSchedule = logScheduleHourScheduleModel
+	model.MinuteSchedule = frequencyScheduleModel
+	model.HourSchedule = frequencyScheduleModel
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsLogScheduleMinuteScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["frequency"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.LogScheduleMinuteSchedule)
-	model.Frequency = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsLogScheduleMinuteScheduleToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsLogScheduleHourScheduleToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["frequency"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.LogScheduleHourSchedule)
-	model.Frequency = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsLogScheduleHourScheduleToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsLogScheduleToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }
@@ -1737,25 +1357,7 @@ func TestDataSourceIbmBrsMigrationWorkloadsExtendedRetentionScheduleToMap(t *tes
 	checkResult(result)
 }
 
-func TestDataSourceIbmBrsMigrationWorkloadsRetentionToMap(t *testing.T) {
-	checkResult := func(result map[string]interface{}) {
-		model := make(map[string]interface{})
-		model["unit"] = "days"
-		model["duration"] = int(1)
-
-		assert.Equal(t, result, model)
-	}
-
-	model := new(brsmigrationv1.Retention)
-	model.Unit = core.StringPtr("days")
-	model.Duration = core.Int64Ptr(int64(1))
-
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRetentionToMap(model)
-	assert.Nil(t, err)
-	checkResult(result)
-}
-
-func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleRetryOptionsToMap(t *testing.T) {
+func TestDataSourceIbmBrsMigrationWorkloadsRetryOptionsToMap(t *testing.T) {
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["retries"] = int(0)
@@ -1764,11 +1366,11 @@ func TestDataSourceIbmBrsMigrationWorkloadsWorkloadScheduleRetryOptionsToMap(t *
 		assert.Equal(t, result, model)
 	}
 
-	model := new(brsmigrationv1.WorkloadScheduleRetryOptions)
+	model := new(brsmigrationv1.RetryOptions)
 	model.Retries = core.Int64Ptr(int64(0))
 	model.RetryIntervalMins = core.Int64Ptr(int64(1))
 
-	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsWorkloadScheduleRetryOptionsToMap(model)
+	result, err := brsmigration.DataSourceIbmBrsMigrationWorkloadsRetryOptionsToMap(model)
 	assert.Nil(t, err)
 	checkResult(result)
 }

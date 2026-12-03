@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -55,7 +55,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 						"volume_ownership_map": &schema.Schema{
 							Type:        schema.TypeMap,
 							Computed:    true,
-							Description: "Server-computed map of `vol-*` volume_id → owning payload_id. Only populated when the same `source.volume_id` appears in two or more payloads. Null in all other cases.",
+							Description: "Maps each `vol-*` volume ID to the payload that owns it. Present only when the same volume appears in more than one payload. Null otherwise.",
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
@@ -95,7 +95,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 												"data_format": &schema.Schema{
 													Type:        schema.TypeString,
 													Computed:    true,
-													Description: "How this data unit is structured. When `source.volume_id` is a registered `vol-*` ID, the server derives this from the volume registry — pass `raw` as a default if unsure.",
+													Description: "How this data unit is structured. Use `file_system` to migrate a file system (mount path or directory) and `database` to migrate a database data directory.",
 												},
 												"source": &schema.Schema{
 													Type:        schema.TypeList,
@@ -106,17 +106,17 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 															"volume_id": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "Migration service vol-* ID from POST /migrations/{migration_id}/volumes.",
+																Description: "Migration service `vol-*` ID of the volume.",
 															},
 															"type": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "Filesystem type, database engine, or raw block device type marker.",
+																Description: "Filesystem type or database engine.",
 															},
 															"path": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "OS mount path, database data directory path, or block device path.",
+																Description: "OS mount path or database data directory path.",
 															},
 														},
 													},
@@ -130,17 +130,17 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 															"volume_id": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "Migration service vol-* ID from POST /migrations/{migration_id}/volumes.",
+																Description: "Migration service `vol-*` ID of the volume.",
 															},
 															"type": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "Filesystem type, database engine, or raw block device type marker.",
+																Description: "Filesystem type or database engine.",
 															},
 															"path": &schema.Schema{
 																Type:        schema.TypeString,
 																Computed:    true,
-																Description: "OS mount path, database data directory path, or block device path.",
+																Description: "OS mount path or database data directory path.",
 															},
 														},
 													},
@@ -154,7 +154,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 						"schedule": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
-							Description: "Populated once setup completes. Null while settingUp or in created/failed state.",
+							Description: "Schedule of the workload. Null until setup completes.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"name": &schema.Schema{
@@ -176,7 +176,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 												"regular": &schema.Schema{
 													Type:        schema.TypeList,
 													Computed:    true,
-													Description: "Specifies the incremental and full backup schedule settings with retention. When `incremental` or `full` is provided, `retention` must also be provided — the BRS API returns a 400 if a schedule is present without retention. When neither schedule is supplied, a default daily incremental with 30-day retention is applied automatically by the service.",
+													Description: "Incremental and full backup schedules with retention. If `incremental` or `full` is set, `retention` is required. If neither is set, a default daily incremental backup with 30-day retention is used.",
 													Elem: &schema.Resource{
 														Schema: map[string]*schema.Schema{
 															"incremental": &schema.Schema{
@@ -188,7 +188,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 																		"schedule": &schema.Schema{
 																			Type:        schema.TypeList,
 																			Computed:    true,
-																			Description: "Defines how frequently incremental backup runs are started. The sub-schedule field matching `unit` must be provided: `minutes` → `minute_schedule`, `hours` → `hour_schedule`, `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`. The BRS API returns a 400 if the matching sub-schedule is absent.",
+																			Description: "Defines how frequently incremental backup runs are started. Provide the sub-schedule that matches `unit`: `minutes` → `minute_schedule`, `hours` → `hour_schedule`, `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`.",
 																			Elem: &schema.Resource{
 																				Schema: map[string]*schema.Schema{
 																					"unit": &schema.Schema{
@@ -311,7 +311,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 																		"schedule": &schema.Schema{
 																			Type:        schema.TypeList,
 																			Computed:    true,
-																			Description: "Defines when full backup runs are started. The sub-schedule field matching `unit` must be provided: `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`. The BRS API returns a 400 if the matching sub-schedule is absent.",
+																			Description: "Defines when full backup runs are started. Provide the sub-schedule that matches `unit`: `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`.",
 																			Elem: &schema.Resource{
 																				Schema: map[string]*schema.Schema{
 																					"unit": &schema.Schema{
@@ -476,7 +476,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 									"blackout_window": &schema.Schema{
 										Type:        schema.TypeList,
 										Computed:    true,
-										Description: "List of blackout windows during which new runs will not be started.",
+										Description: "Time windows when new runs are not started.",
 										Elem: &schema.Resource{
 											Schema: map[string]*schema.Schema{
 												"day": &schema.Schema{
@@ -538,7 +538,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 									"extended_retention": &schema.Schema{
 										Type:        schema.TypeList,
 										Computed:    true,
-										Description: "Additional retention policies applied on top of regular retention.",
+										Description: "Extra retention rules applied on top of regular retention.",
 										Elem: &schema.Resource{
 											Schema: map[string]*schema.Schema{
 												"schedule": &schema.Schema{
@@ -612,7 +612,7 @@ func DataSourceIbmBrsMigrationWorkloads() *schema.Resource {
 						"scheduling_error": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Non-empty when `state` is `failed` due to async setup failure.",
+							Description: "Reason the workload is `failed`, when setup failed.",
 						},
 						"created_at": &schema.Schema{
 							Type:        schema.TypeString,
@@ -809,7 +809,7 @@ func DataSourceIbmBrsMigrationWorkloadsWorkloadScheduleToMap(model *brsmigration
 	}
 	modelMap["extended_retention"] = extendedRetention
 	if model.RetryOptions != nil {
-		retryOptionsMap, err := DataSourceIbmBrsMigrationWorkloadsWorkloadScheduleRetryOptionsToMap(model.RetryOptions)
+		retryOptionsMap, err := DataSourceIbmBrsMigrationWorkloadsRetryOptionsToMap(model.RetryOptions)
 		if err != nil {
 			return modelMap, err
 		}
@@ -826,7 +826,7 @@ func DataSourceIbmBrsMigrationWorkloadsBackupPolicyToMap(model *brsmigrationv1.B
 	}
 	modelMap["regular"] = []map[string]interface{}{regularMap}
 	if model.Log != nil {
-		logMap, err := DataSourceIbmBrsMigrationWorkloadsBackupPolicyLogToMap(model.Log)
+		logMap, err := DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyToMap(model.Log)
 		if err != nil {
 			return modelMap, err
 		}
@@ -838,21 +838,21 @@ func DataSourceIbmBrsMigrationWorkloadsBackupPolicyToMap(model *brsmigrationv1.B
 func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyToMap(model *brsmigrationv1.RegularBackupPolicy) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Incremental != nil {
-		incrementalMap, err := DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyIncrementalToMap(model.Incremental)
+		incrementalMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalBackupPolicyToMap(model.Incremental)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["incremental"] = []map[string]interface{}{incrementalMap}
 	}
 	if model.Full != nil {
-		fullMap, err := DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyFullToMap(model.Full)
+		fullMap, err := DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyToMap(model.Full)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["full"] = []map[string]interface{}{fullMap}
 	}
 	if model.Retention != nil {
-		retentionMap, err := DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyRetentionToMap(model.Retention)
+		retentionMap, err := DataSourceIbmBrsMigrationWorkloadsRetentionToMap(model.Retention)
 		if err != nil {
 			return modelMap, err
 		}
@@ -861,7 +861,7 @@ func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyToMap(model *brsmigrat
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyIncrementalToMap(model *brsmigrationv1.RegularBackupPolicyIncremental) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsIncrementalBackupPolicyToMap(model *brsmigrationv1.IncrementalBackupPolicy) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	scheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleToMap(model.Schedule)
 	if err != nil {
@@ -875,42 +875,42 @@ func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleToMap(model *brsmigrat
 	modelMap := make(map[string]interface{})
 	modelMap["unit"] = *model.Unit
 	if model.MinuteSchedule != nil {
-		minuteScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMinuteScheduleToMap(model.MinuteSchedule)
+		minuteScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.MinuteSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["minute_schedule"] = []map[string]interface{}{minuteScheduleMap}
 	}
 	if model.HourSchedule != nil {
-		hourScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleHourScheduleToMap(model.HourSchedule)
+		hourScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.HourSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["hour_schedule"] = []map[string]interface{}{hourScheduleMap}
 	}
 	if model.DaySchedule != nil {
-		dayScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleDayScheduleToMap(model.DaySchedule)
+		dayScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.DaySchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["day_schedule"] = []map[string]interface{}{dayScheduleMap}
 	}
 	if model.WeekSchedule != nil {
-		weekScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleWeekScheduleToMap(model.WeekSchedule)
+		weekScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsWeekScheduleToMap(model.WeekSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["week_schedule"] = []map[string]interface{}{weekScheduleMap}
 	}
 	if model.MonthSchedule != nil {
-		monthScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap(model.MonthSchedule)
+		monthScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsMonthScheduleToMap(model.MonthSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["month_schedule"] = []map[string]interface{}{monthScheduleMap}
 	}
 	if model.YearSchedule != nil {
-		yearScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleYearScheduleToMap(model.YearSchedule)
+		yearScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsYearScheduleToMap(model.YearSchedule)
 		if err != nil {
 			return modelMap, err
 		}
@@ -919,31 +919,19 @@ func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleToMap(model *brsmigrat
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMinuteScheduleToMap(model *brsmigrationv1.IncrementalScheduleMinuteSchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model *brsmigrationv1.FrequencySchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["frequency"] = flex.IntValue(model.Frequency)
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleHourScheduleToMap(model *brsmigrationv1.IncrementalScheduleHourSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["frequency"] = flex.IntValue(model.Frequency)
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleDayScheduleToMap(model *brsmigrationv1.IncrementalScheduleDaySchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["frequency"] = flex.IntValue(model.Frequency)
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleWeekScheduleToMap(model *brsmigrationv1.IncrementalScheduleWeekSchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsWeekScheduleToMap(model *brsmigrationv1.WeekSchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["day_of_week"] = model.DayOfWeek
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap(model *brsmigrationv1.IncrementalScheduleMonthSchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsMonthScheduleToMap(model *brsmigrationv1.MonthSchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["day_of_week"] = model.DayOfWeek
 	modelMap["week_of_month"] = *model.WeekOfMonth
@@ -953,16 +941,16 @@ func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleMonthScheduleToMap(mod
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsIncrementalScheduleYearScheduleToMap(model *brsmigrationv1.IncrementalScheduleYearSchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsYearScheduleToMap(model *brsmigrationv1.YearSchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["day_of_year"] = *model.DayOfYear
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyFullToMap(model *brsmigrationv1.RegularBackupPolicyFull) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyToMap(model *brsmigrationv1.FullBackupPolicy) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Schedule != nil {
-		scheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyScheduleToMap(model.Schedule)
+		scheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullScheduleToMap(model.Schedule)
 		if err != nil {
 			return modelMap, err
 		}
@@ -971,32 +959,32 @@ func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyFullToMap(model *brsmi
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyScheduleToMap(model *brsmigrationv1.FullBackupPolicySchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsFullScheduleToMap(model *brsmigrationv1.FullSchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["unit"] = *model.Unit
 	if model.DaySchedule != nil {
-		dayScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullScheduleDayScheduleToMap(model.DaySchedule)
+		dayScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.DaySchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["day_schedule"] = []map[string]interface{}{dayScheduleMap}
 	}
 	if model.WeekSchedule != nil {
-		weekScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullScheduleWeekScheduleToMap(model.WeekSchedule)
+		weekScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsWeekScheduleToMap(model.WeekSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["week_schedule"] = []map[string]interface{}{weekScheduleMap}
 	}
 	if model.MonthSchedule != nil {
-		monthScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullScheduleMonthScheduleToMap(model.MonthSchedule)
+		monthScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsMonthScheduleToMap(model.MonthSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["month_schedule"] = []map[string]interface{}{monthScheduleMap}
 	}
 	if model.YearSchedule != nil {
-		yearScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFullScheduleYearScheduleToMap(model.YearSchedule)
+		yearScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsYearScheduleToMap(model.YearSchedule)
 		if err != nil {
 			return modelMap, err
 		}
@@ -1005,45 +993,17 @@ func DataSourceIbmBrsMigrationWorkloadsFullBackupPolicyScheduleToMap(model *brsm
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsFullScheduleDayScheduleToMap(model *brsmigrationv1.FullScheduleDaySchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["frequency"] = flex.IntValue(model.Frequency)
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsFullScheduleWeekScheduleToMap(model *brsmigrationv1.FullScheduleWeekSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["day_of_week"] = model.DayOfWeek
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsFullScheduleMonthScheduleToMap(model *brsmigrationv1.FullScheduleMonthSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["day_of_week"] = model.DayOfWeek
-	modelMap["week_of_month"] = *model.WeekOfMonth
-	if model.DayOfMonth != nil {
-		modelMap["day_of_month"] = flex.IntValue(model.DayOfMonth)
-	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsFullScheduleYearScheduleToMap(model *brsmigrationv1.FullScheduleYearSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["day_of_year"] = *model.DayOfYear
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsRegularBackupPolicyRetentionToMap(model *brsmigrationv1.RegularBackupPolicyRetention) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsRetentionToMap(model *brsmigrationv1.Retention) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["unit"] = *model.Unit
 	modelMap["duration"] = flex.IntValue(model.Duration)
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsBackupPolicyLogToMap(model *brsmigrationv1.BackupPolicyLog) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyToMap(model *brsmigrationv1.LogBackupPolicy) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Schedule != nil {
-		scheduleMap, err := DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyScheduleToMap(model.Schedule)
+		scheduleMap, err := DataSourceIbmBrsMigrationWorkloadsLogScheduleToMap(model.Schedule)
 		if err != nil {
 			return modelMap, err
 		}
@@ -1052,35 +1012,23 @@ func DataSourceIbmBrsMigrationWorkloadsBackupPolicyLogToMap(model *brsmigrationv
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsLogBackupPolicyScheduleToMap(model *brsmigrationv1.LogBackupPolicySchedule) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsLogScheduleToMap(model *brsmigrationv1.LogSchedule) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["unit"] = *model.Unit
 	if model.MinuteSchedule != nil {
-		minuteScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsLogScheduleMinuteScheduleToMap(model.MinuteSchedule)
+		minuteScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.MinuteSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["minute_schedule"] = []map[string]interface{}{minuteScheduleMap}
 	}
 	if model.HourSchedule != nil {
-		hourScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsLogScheduleHourScheduleToMap(model.HourSchedule)
+		hourScheduleMap, err := DataSourceIbmBrsMigrationWorkloadsFrequencyScheduleToMap(model.HourSchedule)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["hour_schedule"] = []map[string]interface{}{hourScheduleMap}
 	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsLogScheduleMinuteScheduleToMap(model *brsmigrationv1.LogScheduleMinuteSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["frequency"] = flex.IntValue(model.Frequency)
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsLogScheduleHourScheduleToMap(model *brsmigrationv1.LogScheduleHourSchedule) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["frequency"] = flex.IntValue(model.Frequency)
 	return modelMap, nil
 }
 
@@ -1135,14 +1083,7 @@ func DataSourceIbmBrsMigrationWorkloadsExtendedRetentionScheduleToMap(model *brs
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationWorkloadsRetentionToMap(model *brsmigrationv1.Retention) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["unit"] = *model.Unit
-	modelMap["duration"] = flex.IntValue(model.Duration)
-	return modelMap, nil
-}
-
-func DataSourceIbmBrsMigrationWorkloadsWorkloadScheduleRetryOptionsToMap(model *brsmigrationv1.WorkloadScheduleRetryOptions) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationWorkloadsRetryOptionsToMap(model *brsmigrationv1.RetryOptions) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Retries != nil {
 		modelMap["retries"] = flex.IntValue(model.Retries)

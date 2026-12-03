@@ -3,7 +3,7 @@ layout: "ibm"
 page_title: "IBM : ibm_brs_migrations"
 description: |-
   Get information about brs_migrations
-subcategory: "IBM Backup Recovery API"
+subcategory: "IBM Cloud Backup and Recovery Migration API"
 ---
 
 # ibm_brs_migrations

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM/go-sdk-core/v5/core"
@@ -55,7 +55,7 @@ func TestDataSourceIbmBrsMigrationWorkloadHistoryWorkloadHistoryEntryToMap(t *te
 	checkResult := func(result map[string]interface{}) {
 		model := make(map[string]interface{})
 		model["id"] = "hist-f6a7b8c9-d0e1-2345-f012-345678901234"
-		model["state"] = "scheduled"
+		model["state"] = "canceled"
 		model["started_at"] = "2019-01-01T12:00:00.000Z"
 		model["completed_at"] = "2024-06-15T14:32:00.000Z"
 		model["message"] = "Workload completed successfully."
@@ -65,7 +65,7 @@ func TestDataSourceIbmBrsMigrationWorkloadHistoryWorkloadHistoryEntryToMap(t *te
 
 	model := new(brsmigrationv1.WorkloadHistoryEntry)
 	model.ID = core.StringPtr("hist-f6a7b8c9-d0e1-2345-f012-345678901234")
-	model.State = core.StringPtr("scheduled")
+	model.State = core.StringPtr("canceled")
 	model.StartedAt = CreateMockDateTime("2019-01-01T12:00:00.000Z")
 	model.CompletedAt = CreateMockDateTime("2024-06-15T14:32:00.000Z")
 	model.Message = core.StringPtr("Workload completed successfully.")

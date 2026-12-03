@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationWorkloadRuns() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -57,7 +57,7 @@ func DataSourceIbmBrsMigrationWorkloadRuns() *schema.Resource {
 			"runs": &schema.Schema{
 				Type:        schema.TypeList,
 				Computed:    true,
-				Description: "List of runs ordered by `startedAt` descending.",
+				Description: "List of runs ordered by `started_at` descending.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"id": &schema.Schema{
@@ -70,15 +70,15 @@ func DataSourceIbmBrsMigrationWorkloadRuns() *schema.Resource {
 							Computed:    true,
 							Description: "ID of the parent workload.",
 						},
-						"operation_type": &schema.Schema{
-							Type:        schema.TypeString,
-							Computed:    true,
-							Description: "Whether this run is a backup or a restore operation.",
-						},
 						"run_type": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: "Whether this run was triggered on-demand or by the schedule.",
+						},
+						"backup_type": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Type of backup executed (full or incremental).",
 						},
 						"status": &schema.Schema{
 							Type:        schema.TypeString,
@@ -93,7 +93,7 @@ func DataSourceIbmBrsMigrationWorkloadRuns() *schema.Resource {
 						"completed_at": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Time the run completed. Null if still in progress.",
+							Description: "Time the run completed. Absent while the run is still in progress.",
 						},
 						"duration_seconds": &schema.Schema{
 							Type:        schema.TypeInt,
@@ -271,8 +271,10 @@ func DataSourceIbmBrsMigrationWorkloadRunsWorkloadRunToMap(model *brsmigrationv1
 	modelMap := make(map[string]interface{})
 	modelMap["id"] = *model.ID
 	modelMap["workload_id"] = *model.WorkloadID
-	modelMap["operation_type"] = *model.OperationType
 	modelMap["run_type"] = *model.RunType
+	if model.BackupType != nil {
+		modelMap["backup_type"] = *model.BackupType
+	}
 	modelMap["status"] = *model.Status
 	modelMap["started_at"] = model.StartedAt.String()
 	if model.CompletedAt != nil {

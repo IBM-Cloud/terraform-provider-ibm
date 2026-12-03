@@ -4,18 +4,6 @@ output "ibm_brs_migration" {
   value       = ibm_brs_migration.brs_migration_instance
   description = "brs_migration resource instance"
 }
-// This output allows brs_migration_host data to be referenced by other resources and the terraform CLI
-// Modify this output if only certain data should be exposed
-output "ibm_brs_migration_host" {
-  value       = ibm_brs_migration_host.brs_migration_host_instance
-  description = "brs_migration_host resource instance"
-}
-// This output allows brs_migration_volume data to be referenced by other resources and the terraform CLI
-// Modify this output if only certain data should be exposed
-output "ibm_brs_migration_volume" {
-  value       = ibm_brs_migration_volume.brs_migration_volume_instance
-  description = "brs_migration_volume resource instance"
-}
 // This output allows brs_migration_workload data to be referenced by other resources and the terraform CLI
 // Modify this output if only certain data should be exposed
 output "ibm_brs_migration_workload" {

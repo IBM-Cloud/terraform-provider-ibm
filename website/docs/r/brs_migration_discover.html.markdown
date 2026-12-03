@@ -3,7 +3,7 @@ layout: "ibm"
 page_title: "IBM : ibm_brs_migration_discover"
 description: |-
   Manages brs_migration_discover.
-subcategory: "IBM Backup Recovery API"
+subcategory: "IBM Cloud Backup and Recovery Migration API"
 ---
 
 # ibm_brs_migration_discover
@@ -26,8 +26,8 @@ resource "ibm_brs_migration_discover" "brs_migration_discover_instance" {
 
 You can specify the following arguments for this resource.
 
-* `brs_instance` - (Required, Forces new resource, String) The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+* `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
+  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
 * `env` - (Required, Forces new resource, String) Infrastructure environment being discovered.
   * Constraints: Allowable values are: `classic`, `vpc`.
 * `location` - (Required, Forces new resource, String) Location scope used for this discovery job (datacenter or zone).
@@ -45,7 +45,7 @@ After your resource is created, you can read values from the listed arguments an
 * `brs_migration_discover_id` - (String) Unique discovery job ID (job-{uuid4} format).
   * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
 * `end_time` - (String) End of the time window used for this discovery run.
-* `message` - (String) Human-readable status or error message.
+* `message` - (String) Status or error message. For a completed Classic job, may include a warning when a resource type returned nothing, which can mean the trusted profile lacks the related permission.
   * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 * `start_time` - (String) Start of the time window used for this discovery run.
 * `state` - (String) Current lifecycle state of the discovery job.
@@ -80,7 +80,7 @@ The `id` property can be formed from `brs_instance`, `migration_id`, and `brs_mi
 <pre>
 &lt;brs_instance&gt;/&lt;migration_id&gt;/&lt;brs_migration_discover_id&gt;
 </pre>
-* `brs_instance`: A string in the format `00000000-0000-4000-8000-000000000001`. The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).
+* `brs_instance`: A string in the format `00000000-0000-4000-8000-000000000001`. The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
 * `migration_id`: A string in the format `a1b2c3d4-e5f6-7890-abcd-ef12345678ab`. The migration project ID (uuid4 format).
 * `brs_migration_discover_id`: A string in the format `job-12345678-abcd-ef01-2345-678901234567`. Unique discovery job ID (job-{uuid4} format).
 

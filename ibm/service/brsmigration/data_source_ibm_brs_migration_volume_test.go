@@ -11,8 +11,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM/go-sdk-core/v5/core"
@@ -22,17 +21,12 @@ import (
 )
 
 func TestAccIbmBrsMigrationVolumeDataSourceBasic(t *testing.T) {
-	volumeBrsInstance := fmt.Sprintf("tf_brs_instance_%d", acctest.RandIntRange(10, 100))
-	volumeMigrationID := fmt.Sprintf("tf_migration_id_%d", acctest.RandIntRange(10, 100))
-	volumeEnv := "classic"
-	volumeStorageType := "block"
-
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			resource.TestStep{
-				Config: testAccCheckIbmBrsMigrationVolumeDataSourceConfigBasic(volumeBrsInstance, volumeMigrationID, volumeEnv, volumeStorageType),
+				Config: testAccCheckIbmBrsMigrationVolumeDataSourceConfigBasic(),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_volume.brs_migration_volume_instance", "id"),
 					resource.TestCheckResourceAttrSet("data.ibm_brs_migration_volume.brs_migration_volume_instance", "brs_instance"),
@@ -51,21 +45,14 @@ func TestAccIbmBrsMigrationVolumeDataSourceBasic(t *testing.T) {
 	})
 }
 
-func testAccCheckIbmBrsMigrationVolumeDataSourceConfigBasic(volumeBrsInstance string, volumeMigrationID string, volumeEnv string, volumeStorageType string) string {
+func testAccCheckIbmBrsMigrationVolumeDataSourceConfigBasic() string {
 	return fmt.Sprintf(`
-		resource "ibm_brs_migration_volume" "brs_migration_volume_instance" {
-			brs_instance = "%s"
-			migration_id = "%s"
-			env = "%s"
-			storage_type = "%s"
-		}
-
 		data "ibm_brs_migration_volume" "brs_migration_volume_instance" {
-			brs_instance = ibm_brs_migration_volume.brs_migration_volume_instance.brs_instance
-			migration_id = ibm_brs_migration_volume.brs_migration_volume_instance.migration_id
-			volume_id = ibm_brs_migration_volume.brs_migration_volume_instance.volume_id
+			brs_instance = "00000000-0000-4000-8000-000000000001"
+			migration_id = "a1b2c3d4-e5f6-7890-abcd-ef12345678ab"
+			volume_id = "vol-b1c2d3e4-f5a6-7890-bcde-f01234567890"
 		}
-	`, volumeBrsInstance, volumeMigrationID, volumeEnv, volumeStorageType)
+	`)
 }
 
 
@@ -91,7 +78,7 @@ func TestDataSourceIbmBrsMigrationVolumeVolumeStorageToMap(t *testing.T) {
 		model["region"] = "us-east"
 		model["zone"] = "us-east-1"
 		model["crn"] = "crn:v1:bluemix:public:is:us-east-1:a/123456::volume:r134-abcdef01-2345-6789-abcd-ef0123456789"
-		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345"
+		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345" // pragma: allowlist secret
 		model["replication_role"] = "none"
 		model["access_control_mode"] = "none"
 		model["availability_mode"] = "none"
@@ -119,7 +106,7 @@ func TestDataSourceIbmBrsMigrationVolumeVolumeStorageToMap(t *testing.T) {
 	model.Region = core.StringPtr("us-east")
 	model.Zone = core.StringPtr("us-east-1")
 	model.Crn = core.StringPtr("crn:v1:bluemix:public:is:us-east-1:a/123456::volume:r134-abcdef01-2345-6789-abcd-ef0123456789")
-	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345")
+	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345") // pragma: allowlist secret
 	model.ReplicationRole = core.StringPtr("none")
 	model.AccessControlMode = core.StringPtr("none")
 	model.AvailabilityMode = core.StringPtr("none")
@@ -215,7 +202,7 @@ func TestDataSourceIbmBrsMigrationVolumeVolumeStorageVPCVolumeStorageDetailsToMa
 		model["region"] = "us-east"
 		model["zone"] = "us-east-1"
 		model["crn"] = "crn:v1:bluemix:public:is:us-east-1:a/123456::volume:r134-abcdef01-2345-6789-abcd-ef0123456789"
-		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345"
+		model["resource_group_id"] = "fee82deba12e4c0fb69c3b09d1f12345" // pragma: allowlist secret
 		model["replication_role"] = "none"
 		model["access_control_mode"] = "none"
 		model["availability_mode"] = "none"
@@ -241,7 +228,7 @@ func TestDataSourceIbmBrsMigrationVolumeVolumeStorageVPCVolumeStorageDetailsToMa
 	model.Region = core.StringPtr("us-east")
 	model.Zone = core.StringPtr("us-east-1")
 	model.Crn = core.StringPtr("crn:v1:bluemix:public:is:us-east-1:a/123456::volume:r134-abcdef01-2345-6789-abcd-ef0123456789")
-	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345")
+	model.ResourceGroupID = core.StringPtr("fee82deba12e4c0fb69c3b09d1f12345") // pragma: allowlist secret
 	model.ReplicationRole = core.StringPtr("none")
 	model.AccessControlMode = core.StringPtr("none")
 	model.AvailabilityMode = core.StringPtr("none")

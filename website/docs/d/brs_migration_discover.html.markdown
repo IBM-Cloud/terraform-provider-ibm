@@ -3,7 +3,7 @@ layout: "ibm"
 page_title: "IBM : ibm_brs_migration_discover"
 description: |-
   Get information about brs_migration_discover
-subcategory: "IBM Backup Recovery API"
+subcategory: "IBM Cloud Backup and Recovery Migration API"
 ---
 
 # ibm_brs_migration_discover
@@ -24,8 +24,8 @@ data "ibm_brs_migration_discover" "brs_migration_discover" {
 
 You can specify the following arguments for this data source.
 
-* `brs_instance` - (Required, Forces new resource, String) The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+* `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
+  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
 * `job_id` - (Required, Forces new resource, String) The unique ID of the discovery job (job-{uuid4} format).
   * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^job-[0-9a-f-]{36}$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
@@ -41,7 +41,7 @@ After your data source is created, you can read values from the following attrib
   * Constraints: Allowable values are: `classic`, `vpc`.
 * `location` - (String) Location scope used for this discovery job (datacenter or zone).
   * Constraints: The maximum length is `32` characters. The minimum length is `3` characters. The value must match regular expression `/^[a-z][a-z0-9-]+[0-9]$/`.
-* `message` - (String) Human-readable status or error message.
+* `message` - (String) Status or error message. For a completed Classic job, may include a warning when a resource type returned nothing, which can mean the trusted profile lacks the related permission.
   * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 * `start_time` - (String) Start of the time window used for this discovery run.
 * `state` - (String) Current lifecycle state of the discovery job.

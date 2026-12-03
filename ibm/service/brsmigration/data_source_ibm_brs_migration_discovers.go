@@ -29,7 +29,7 @@ func DataSourceIbmBrsMigrationDiscovers() *schema.Resource {
 			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance identifier — either a bare UUID (instance ID) or a full BRS service instance CRN (percent-encoded when supplied in a URL, since CRNs contain colons and forward-slashes).",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -90,7 +90,7 @@ func DataSourceIbmBrsMigrationDiscovers() *schema.Resource {
 						"message": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Human-readable status or error message.",
+							Description: "Status or error message. For a completed Classic job, may include a warning when a resource type returned nothing, which can mean the trusted profile lacks the related permission.",
 						},
 						"summary": &schema.Schema{
 							Type:        schema.TypeList,
@@ -252,14 +252,14 @@ func DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryToMap(model *brsmigrati
 		modelMap["total"] = flex.IntValue(model.Total)
 	}
 	if model.Compute != nil {
-		computeMap, err := DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryComputeToMap(model.Compute)
+		computeMap, err := DataSourceIbmBrsMigrationDiscoversDiscoverJobComputeCountsToMap(model.Compute)
 		if err != nil {
 			return modelMap, err
 		}
 		modelMap["compute"] = []map[string]interface{}{computeMap}
 	}
 	if model.Storage != nil {
-		storageMap, err := DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryStorageToMap(model.Storage)
+		storageMap, err := DataSourceIbmBrsMigrationDiscoversDiscoverJobStorageCountsToMap(model.Storage)
 		if err != nil {
 			return modelMap, err
 		}
@@ -268,7 +268,7 @@ func DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryToMap(model *brsmigrati
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryComputeToMap(model *brsmigrationv1.DiscoverJobSummaryCompute) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationDiscoversDiscoverJobComputeCountsToMap(model *brsmigrationv1.DiscoverJobComputeCounts) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.VirtualServer != nil {
 		modelMap["virtual_server"] = flex.IntValue(model.VirtualServer)
@@ -279,7 +279,7 @@ func DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryComputeToMap(model *brs
 	return modelMap, nil
 }
 
-func DataSourceIbmBrsMigrationDiscoversDiscoverJobSummaryStorageToMap(model *brsmigrationv1.DiscoverJobSummaryStorage) (map[string]interface{}, error) {
+func DataSourceIbmBrsMigrationDiscoversDiscoverJobStorageCountsToMap(model *brsmigrationv1.DiscoverJobStorageCounts) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.Block != nil {
 		modelMap["block"] = flex.IntValue(model.Block)
