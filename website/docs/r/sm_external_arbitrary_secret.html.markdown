@@ -14,7 +14,11 @@ Use this resource when the secret is created and owned outside your Terraform co
 
 Supported secret types: `arbitrary`.
 
-~> **Warning:** Do not use this resource on a secret that is also managed by `ibm_sm_arbitrary_secret` in Terraform. Every new version created by this resource changes the secret's current version, so `ibm_sm_arbitrary_secret` shows a change on the next plan for `payload` and `version_custom_metadata` (and `custom_metadata`, if set here). Applying that plan writes the old values back as another new version, and the two resources keep overwriting each other. If you must use both on the same secret, add `ignore_changes` to the `ibm_sm_arbitrary_secret` resource:
+~> **Warning:** Do not use this resource on a secret that is also managed by `ibm_sm_arbitrary_secret` in Terraform. Every new version created by this resource changes the secret's current version, so `ibm_sm_arbitrary_secret` shows a change on the next plan for `payload` and `version_custom_metadata` (and `custom_metadata`, if set here). Applying that plan writes the old values back as another new version, and the two resources keep overwriting each other.
+
+## Using with ibm_sm_arbitrary_secret
+
+If you must use both resources on the same secret, add `ignore_changes` to the `ibm_sm_arbitrary_secret` resource so it does not revert the versions created by this resource:
 
 ```hcl
 resource "ibm_sm_arbitrary_secret" "secret" {
