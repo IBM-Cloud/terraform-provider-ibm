@@ -13,13 +13,19 @@ import (
 
 // Clones the logs routing client and sets the correct URL. Public, private, or custom
 func updateClientURLWithEndpoint(logsRoutingClient *ibmcloudlogsroutingv0.IBMCloudLogsRoutingV0, d *schema.ResourceData, sess *bxsession.Session) (*ibmcloudlogsroutingv0.IBMCloudLogsRoutingV0, string, error) {
+	region := d.Get("region").(string)
+	return cloneClientForRegion(logsRoutingClient, sess, region), region, nil
+}
 
+// cloneClientForRegion clones the logs routing client and points it to the
+// endpoint of the given region (public, private or from the endpoints file).
+// It does not depend on the SDKv2 schema, so Plugin Framework resources use it too.
+func cloneClientForRegion(logsRoutingClient *ibmcloudlogsroutingv0.IBMCloudLogsRoutingV0, sess *bxsession.Session, region string) *ibmcloudlogsroutingv0.IBMCloudLogsRoutingV0 {
 	var newServiceURL string
 	originalConfigServiceURL := logsRoutingClient.GetServiceURL()
 	endpointsFile := sess.Config.EndpointsFile
 	visibility := sess.Config.Visibility
 	privateEndpointType := sess.Config.PrivateEndpointType
-	region := d.Get("region").(string)
 
 	log.Printf("[DEBUG] Logs Routing Visibility:: %s, PrivateEndpointType: %s, Region: %s", visibility, privateEndpointType, region)
 
@@ -37,7 +43,7 @@ func updateClientURLWithEndpoint(logsRoutingClient *ibmcloudlogsroutingv0.IBMClo
 
 	newClient.Service.SetServiceURL(newServiceURL)
 
-	return newClient, region, nil
+	return newClient
 }
 
 func buildEndpointURL(originalURL, region, visibility, privateEndpointType string) string {
