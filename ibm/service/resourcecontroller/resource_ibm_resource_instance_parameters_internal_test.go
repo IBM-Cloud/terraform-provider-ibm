@@ -210,3 +210,25 @@ func TestSchemaValid(t *testing.T) {
 		t.Fatal(diags)
 	}
 }
+
+func TestSameResourceInstance(t *testing.T) {
+	guid := "d1c2b3a4-0000-4000-8000-000000000001"
+	crn := "crn:v1:bluemix:public:sysdig-secure:us-south:a/0123456789abcdef:" + guid + "::"
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{guid, guid, true},
+		{crn, guid, true},
+		{guid, crn, true},
+		{crn, crn, true},
+		{guid, "d1c2b3a4-0000-4000-8000-000000000002", false},
+		{crn, "crn:v1:bluemix:public:sysdig-secure:us-south:a/0123456789abcdef:other::", false},
+		{"", guid, false},
+	}
+	for _, c := range cases {
+		if got := sameResourceInstance(c.a, c.b); got != c.want {
+			t.Errorf("sameResourceInstance(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		}
+	}
+}

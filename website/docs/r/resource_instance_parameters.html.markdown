@@ -34,9 +34,9 @@ resource "ibm_resource_instance_parameters" "cspm" {
 
 ## Argument reference
 
-- `resource_instance_id` - (Required, Forces new resource, String) GUID or CRN of the instance.
+- `resource_instance_id` - (Required, Forces new resource, String) GUID or CRN of the instance. Switching between the GUID and the CRN of the same instance does not force a new resource.
 - `parameters` - (Required, String) JSON object of parameters to send. Checked at plan time.
-- `destroy_parameters` - (Optional, String) JSON object to send on destroy. Checked at plan time. When omitted, destroy only removes the resource from state. If the instance is already deleted (`404 Not Found` or `410 Gone`), destroy succeeds without sending anything.
+- `destroy_parameters` - (Optional, String) JSON object to send on destroy. Checked at plan time. Changing only this argument updates state without calling the API. When omitted, destroy only removes the resource from state. If the instance is already deleted (`404 Not Found` or `410 Gone`), destroy succeeds without sending anything.
 
 ## Attribute reference
 

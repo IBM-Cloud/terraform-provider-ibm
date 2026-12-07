@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
@@ -68,7 +69,7 @@ func (r *resourceInstanceParametersResource) Metadata(ctx context.Context, req r
 
 func (r *resourceInstanceParametersResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Applies service-specific parameters to an existing resource instance through the Resource Controller update API. Use it for parameters that depend on resources created after the instance, such as enabling CSPM or CDR on SCC Workload Protection. Drift is checked only on the keys you set, recursively, so server-generated fields never show as changes.",
+		Description: "Applies service-specific parameters to an existing resource instance through the Resource Controller update API. Use it for parameters that depend on resources created after the instance. Drift is checked only on the keys you set, recursively, so server-generated fields never show as changes.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -76,9 +77,15 @@ func (r *resourceInstanceParametersResource) Schema(ctx context.Context, req res
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"resource_instance_id": schema.StringAttribute{
-				Required:      true,
-				Description:   "GUID or CRN of the resource instance to update.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Required:    true,
+				Description: "GUID or CRN of the resource instance to update. Switching between the GUID and CRN of the same instance does not force a new resource.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
+					func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+						resp.RequiresReplace = !sameResourceInstance(req.StateValue.ValueString(), req.PlanValue.ValueString())
+					},
+					"Replace when the value points to a different resource instance.",
+					"Replace when the value points to a different resource instance.",
+				)},
 			},
 			"parameters": schema.StringAttribute{
 				Required:    true,
@@ -154,7 +161,7 @@ func (r *resourceInstanceParametersResource) Create(ctx context.Context, req res
 		return
 	}
 	if err := r.patch(ctx, &plan, plan.Parameters.ValueString(), timeout); err != nil {
-		resp.Diagnostics.AddError("Unable to Update Resource Instance Parameters", err.Error())
+		resp.Diagnostics.AddError("Unable to Update Resource Instance Parameters", fmt.Sprintf("resource instance %s: %s", plan.ResourceInstanceID.ValueString(), err))
 		return
 	}
 	plan.ID = plan.ResourceInstanceID
@@ -175,7 +182,7 @@ func (r *resourceInstanceParametersResource) Read(ctx context.Context, req resou
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Unable to Read Resource Instance", err.Error())
+		resp.Diagnostics.AddError("Unable to Read Resource Instance", fmt.Sprintf("resource instance %s: %s", state.ResourceInstanceID.ValueString(), err))
 		return
 	}
 	if instance.State != nil && (*instance.State == RsInstanceRemovedStatus || *instance.State == RsInstanceReclamation) {
@@ -217,9 +224,18 @@ func (r *resourceInstanceParametersResource) Read(ctx context.Context, req resou
 }
 
 func (r *resourceInstanceParametersResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan resourceInstanceParametersModel
+	var plan, state resourceInstanceParametersModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Only destroy_parameters, timeouts or the form of the instance ID changed:
+	// nothing to send, so skip the update call and its async wait.
+	if plan.Parameters.Equal(state.Parameters) && sameResourceInstance(state.ResourceInstanceID.ValueString(), plan.ResourceInstanceID.ValueString()) {
+		plan.ID = plan.ResourceInstanceID
+		plan.State = state.State
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
 	}
 	timeout, d := plan.Timeouts.Update(ctx, resourceInstanceParametersDefaultTimeout)
@@ -228,7 +244,7 @@ func (r *resourceInstanceParametersResource) Update(ctx context.Context, req res
 		return
 	}
 	if err := r.patch(ctx, &plan, plan.Parameters.ValueString(), timeout); err != nil {
-		resp.Diagnostics.AddError("Unable to Update Resource Instance Parameters", err.Error())
+		resp.Diagnostics.AddError("Unable to Update Resource Instance Parameters", fmt.Sprintf("resource instance %s: %s", plan.ResourceInstanceID.ValueString(), err))
 		return
 	}
 	plan.ID = plan.ResourceInstanceID
@@ -248,11 +264,28 @@ func (r *resourceInstanceParametersResource) Delete(ctx context.Context, req res
 	}
 	// The instance may be deleted in the same destroy; there is nothing left to reset.
 	if err := r.patch(ctx, &state, state.DestroyParameters.ValueString(), timeout); err != nil && !errors.Is(err, errInstanceGone) {
-		resp.Diagnostics.AddError("Unable to Reset Resource Instance Parameters", err.Error())
+		resp.Diagnostics.AddError("Unable to Reset Resource Instance Parameters", fmt.Sprintf("resource instance %s: %s", state.ResourceInstanceID.ValueString(), err))
 	}
 }
 
 var errInstanceGone = errors.New("resource instance not found")
+
+// instanceGUID returns the GUID of a resource instance given its GUID or CRN
+// (crn:v1:<cname>:<ctype>:<service>:<region>:a/<account>:<guid>::).
+func instanceGUID(id string) string {
+	if strings.HasPrefix(id, "crn:") {
+		if parts := strings.Split(id, ":"); len(parts) > 7 && parts[7] != "" {
+			return parts[7]
+		}
+	}
+	return id
+}
+
+// sameResourceInstance reports whether two IDs, each a GUID or a CRN, point to the
+// same resource instance.
+func sameResourceInstance(a, b string) bool {
+	return a == b || (a != "" && b != "" && instanceGUID(a) == instanceGUID(b))
+}
 
 // isInstanceGone reports a deleted instance: 404 Not Found or 410 Gone.
 func isInstanceGone(response *core.DetailedResponse) bool {
