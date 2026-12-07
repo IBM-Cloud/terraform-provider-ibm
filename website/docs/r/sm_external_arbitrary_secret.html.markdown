@@ -14,23 +14,11 @@ Use this resource when the secret is created and owned outside your Terraform co
 
 Supported secret types: `arbitrary`.
 
-~> **Warning:** Do not use this resource on a secret that is also managed by `ibm_sm_arbitrary_secret` in Terraform. Every new version created by this resource changes the secret's current version, so `ibm_sm_arbitrary_secret` shows a change on the next plan for `payload` and `version_custom_metadata` (and `custom_metadata`, if set here). Applying that plan writes the old values back as another new version, and the two resources keep overwriting each other.
-
-## Using with ibm_sm_arbitrary_secret
-
-If you must use both resources on the same secret, add `ignore_changes` to the `ibm_sm_arbitrary_secret` resource so it does not revert the versions created by this resource:
-
-```hcl
-resource "ibm_sm_arbitrary_secret" "secret" {
-  # ...
-
-  lifecycle {
-    ignore_changes = [payload, version_custom_metadata, custom_metadata]
-  }
-}
-```
+!> **Warning:** Do not use this resource on a secret that is also managed by `ibm_sm_arbitrary_secret`. Every new version created by this resource changes the secret's current version, so `ibm_sm_arbitrary_secret` shows a change on the next plan for `payload` and `version_custom_metadata` (and `custom_metadata`, if set here). Applying that plan writes the old values back as another new version, and the two resources keep overwriting each other. If you must use both, see [Using with ibm_sm_arbitrary_secret](#using-with-ibm_sm_arbitrary_secret).
 
 ## Example Usage
+
+### Basic Usage
 
 ```hcl
 resource "ibm_sm_external_arbitrary_secret" "api_key" {
@@ -42,6 +30,30 @@ resource "ibm_sm_external_arbitrary_secret" "api_key" {
   version_custom_metadata = {
     source = "terraform"
   }
+}
+```
+
+### Using with ibm_sm_arbitrary_secret
+
+When the same secret is also managed by `ibm_sm_arbitrary_secret`, add `ignore_changes` to it so it does not revert the versions created by this resource.
+
+```hcl
+resource "ibm_sm_arbitrary_secret" "secret" {
+  instance_id = ibm_resource_instance.sm_instance.guid
+  region      = "us-south"
+  name        = "example-secret"
+  payload     = "initial-payload"
+
+  lifecycle {
+    ignore_changes = [payload, version_custom_metadata, custom_metadata]
+  }
+}
+
+resource "ibm_sm_external_arbitrary_secret" "api_key" {
+  instance_id = ibm_resource_instance.sm_instance.guid
+  region      = "us-south"
+  secret_id   = ibm_sm_arbitrary_secret.secret.secret_id
+  payload     = var.api_key
 }
 ```
 
