@@ -13,3 +13,41 @@ func TestBytesToMegabytes(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeCrEndpoint(t *testing.T) {
+	cases := map[string]string{
+		"us.icr.io":                 "https://us.icr.io",
+		"//us.icr.io":               "https://us.icr.io",
+		"https://us.icr.io/":        "https://us.icr.io",
+		"https://private.de.icr.io": "https://private.de.icr.io",
+		"http://localhost:8080":     "http://localhost:8080",
+	}
+	for in, want := range cases {
+		if got := normalizeCrEndpoint(in); got != want {
+			t.Errorf("normalizeCrEndpoint(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestParseCrQuotaImportID(t *testing.T) {
+	cases := []struct {
+		id               string
+		endpoint         string
+		storage, traffic bool
+	}{
+		{"us.icr.io", "https://us.icr.io", true, true},
+		{"https://de.icr.io,storage", "https://de.icr.io", true, false},
+		{"jp.icr.io, Traffic", "https://jp.icr.io", false, true},
+	}
+	for _, c := range cases {
+		e, s, tr, err := parseCrQuotaImportID(c.id)
+		if err != nil || e != c.endpoint || s != c.storage || tr != c.traffic {
+			t.Errorf("parseCrQuotaImportID(%q) = %q %v %v %v", c.id, e, s, tr, err)
+		}
+	}
+	for _, bad := range []string{"", ",storage", "us.icr.io,plan", "us.icr.io,storage,traffic"} {
+		if _, _, _, err := parseCrQuotaImportID(bad); err == nil {
+			t.Errorf("parseCrQuotaImportID(%q): expected an error", bad)
+		}
+	}
+}

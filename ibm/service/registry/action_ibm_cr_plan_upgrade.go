@@ -10,8 +10,10 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM/container-registry-go-sdk/containerregistryv1"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/action/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -19,6 +21,9 @@ var (
 	_ action.Action              = &crPlanUpgradeAction{}
 	_ action.ActionWithConfigure = &crPlanUpgradeAction{}
 )
+
+// crSupportedPlans lists the plan values the Container Registry API accepts.
+var crSupportedPlans = []string{"Standard"}
 
 // NewCrPlanUpgradeAction is a one-way,
 // account-level operation with nothing to destroy, so it is modelled as an action.
@@ -46,6 +51,11 @@ func (a *crPlanUpgradeAction) Schema(ctx context.Context, req action.SchemaReque
 			"plan": schema.StringAttribute{
 				Optional:    true,
 				Description: "The target plan. Only 'Standard' is accepted by the API today. Default: Standard.",
+				Validators: []validator.String{
+					// The API only accepts Standard today. Failing here stops a bad
+					// value at plan time instead of at the PATCH call.
+					stringvalidator.OneOf(crSupportedPlans...),
+				},
 			},
 			"endpoint": schema.StringAttribute{
 				Optional:    true,
@@ -126,10 +136,7 @@ func crClientForEndpoint(client *containerregistryv1.ContainerRegistryV1, endpoi
 	if endpoint.IsNull() || endpoint.IsUnknown() || endpoint.ValueString() == "" {
 		return client, nil
 	}
-	url := endpoint.ValueString()
-	if !strings.HasPrefix(url, "https://") {
-		url = "https://" + strings.TrimPrefix(url, "//")
-	}
+	url := normalizeCrEndpoint(endpoint.ValueString())
 	clone := client.Clone()
 	if err := clone.SetServiceURL(url); err != nil {
 		return nil, err

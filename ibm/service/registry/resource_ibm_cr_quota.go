@@ -6,14 +6,19 @@ package registry
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/IBM/container-registry-go-sdk/containerregistryv1"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -23,8 +28,10 @@ const (
 )
 
 var (
-	_ resource.Resource              = &crQuotaResource{}
-	_ resource.ResourceWithConfigure = &crQuotaResource{}
+	_ resource.Resource                     = &crQuotaResource{}
+	_ resource.ResourceWithConfigure        = &crQuotaResource{}
+	_ resource.ResourceWithConfigValidators = &crQuotaResource{}
+	_ resource.ResourceWithImportState      = &crQuotaResource{}
 )
 
 // NewCrQuotaResource manages only the quotas set in config and
@@ -61,16 +68,22 @@ func (r *crQuotaResource) Schema(ctx context.Context, req resource.SchemaRequest
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"endpoint": schema.StringAttribute{
-				Optional:      true,
-				Description:   "Regional Container Registry API endpoint, for example 'https://us.icr.io'. Defaults to the endpoint the provider is configured with.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Optional:    true,
+				Description: "Regional Container Registry API endpoint, for example 'https://us.icr.io'. Defaults to the endpoint the provider is configured with.",
+				PlanModifiers: []planmodifier.String{
+					// Runs first, so "us.icr.io" and "https://us.icr.io" never force a replace.
+					endpointEquivalentModifier{},
+					stringplanmodifier.RequiresReplace(),
+				},
 			},
 			"storage_megabytes": schema.Int64Attribute{
 				Optional:    true,
+				Validators:  []validator.Int64{int64validator.AtLeast(-1)},
 				Description: "Storage quota in megabytes. -1 means unlimited. Not managed when omitted.",
 			},
 			"traffic_megabytes": schema.Int64Attribute{
 				Optional:    true,
+				Validators:  []validator.Int64{int64validator.AtLeast(-1)},
 				Description: "Pull traffic quota in megabytes per month. -1 means unlimited. Not managed when omitted.",
 			},
 			"reset_on_destroy": schema.BoolAttribute{
@@ -90,6 +103,17 @@ func (r *crQuotaResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Description:   "Current pull traffic usage in bytes, as reported at the last refresh.",
 			},
 		},
+	}
+}
+
+// ConfigValidators makes a config with neither quota fail at plan time, instead of
+// passing plan and then resetting both quotas during apply.
+func (r *crQuotaResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
+	return []resource.ConfigValidator{
+		resourcevalidator.AtLeastOneOf(
+			path.MatchRoot("storage_megabytes"),
+			path.MatchRoot("traffic_megabytes"),
+		),
 	}
 }
 
@@ -272,4 +296,103 @@ func bytesToMegabytes(b int64) int64 {
 		return b
 	}
 	return b / (1024 * 1024)
+}
+
+// ImportState adopts quotas that already exist on the account.
+//
+// Import ID formats:
+//
+//	<endpoint>                 manage both storage and traffic
+//	<endpoint>,storage         manage only storage
+//	<endpoint>,traffic         manage only traffic
+//
+// The endpoint may be given with or without the scheme, for example
+// "us.icr.io" or "https://us.icr.io". The quota values are read from the API.
+func (r *crQuotaResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	endpoint, storage, traffic, err := parseCrQuotaImportID(req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid Import ID", err.Error())
+		return
+	}
+
+	model := crQuotaModel{
+		Endpoint:         types.StringValue(endpoint),
+		StorageMegabytes: types.Int64Null(),
+		TrafficMegabytes: types.Int64Null(),
+		ResetOnDestroy:   types.BoolValue(true),
+		StorageUsage:     types.Int64Value(0),
+		TrafficUsage:     types.Int64Value(0),
+		ID:               types.StringValue(endpoint),
+	}
+	// Read only refreshes quotas that are not null, so mark the imported ones
+	// with a placeholder and let the Read that follows import fill in the real value.
+	if storage {
+		model.StorageMegabytes = types.Int64Value(0)
+	}
+	if traffic {
+		model.TrafficMegabytes = types.Int64Value(0)
+	}
+
+	if client, cerr := crClientForEndpoint(r.client, model.Endpoint); cerr == nil {
+		account := ""
+		if client.Account != nil {
+			account = *client.Account
+		}
+		model.ID = types.StringValue(fmt.Sprintf("%s/%s", account, client.Service.GetServiceURL()))
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &model)...)
+}
+
+// parseCrQuotaImportID splits an import ID into the normalized endpoint and the
+// quotas to manage. See ImportState for the accepted formats.
+func parseCrQuotaImportID(id string) (endpoint string, storage, traffic bool, err error) {
+	parts := strings.Split(strings.TrimSpace(id), ",")
+	if len(parts) > 2 || strings.TrimSpace(parts[0]) == "" {
+		return "", false, false, fmt.Errorf("expected <endpoint>, <endpoint>,storage or <endpoint>,traffic, got %q", id)
+	}
+	endpoint = normalizeCrEndpoint(strings.TrimSpace(parts[0]))
+	if len(parts) == 1 {
+		return endpoint, true, true, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(parts[1])) {
+	case "storage":
+		return endpoint, true, false, nil
+	case "traffic":
+		return endpoint, false, true, nil
+	default:
+		return "", false, false, fmt.Errorf("quota selector must be storage or traffic, got %q", parts[1])
+	}
+}
+
+// normalizeCrEndpoint adds https:// when no scheme is given and removes a trailing slash.
+func normalizeCrEndpoint(endpoint string) string {
+	e := strings.TrimSuffix(endpoint, "/")
+	if strings.HasPrefix(e, "http://") || strings.HasPrefix(e, "https://") {
+		return e
+	}
+	return "https://" + strings.TrimPrefix(e, "//")
+}
+
+// endpointEquivalentModifier keeps the state value when the configured endpoint
+// points at the same URL in a different spelling. Without it, a config value of
+// "us.icr.io" against a state value of "https://us.icr.io" (written by import)
+// would force a replace, and the destroy half of that replace would reset the
+// quota to the defaults.
+type endpointEquivalentModifier struct{}
+
+func (m endpointEquivalentModifier) Description(ctx context.Context) string {
+	return "Treats endpoints that differ only in scheme or trailing slash as equal."
+}
+
+func (m endpointEquivalentModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m endpointEquivalentModifier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	if normalizeCrEndpoint(req.PlanValue.ValueString()) == normalizeCrEndpoint(req.StateValue.ValueString()) {
+		resp.PlanValue = req.StateValue
+	}
 }

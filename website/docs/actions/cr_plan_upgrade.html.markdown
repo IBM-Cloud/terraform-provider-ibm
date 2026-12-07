@@ -31,5 +31,5 @@ action "ibm_cr_plan_upgrade" "standard" {
 
 ## Argument reference
 
-- `plan` - (Optional, String) Target plan. Default `Standard`, the only value the API accepts today.
-- `endpoint` - (Optional, String) Regional Container Registry endpoint, for example `https://de.icr.io`. Defaults to the provider endpoint.
+- `plan` - (Optional, String) Target plan. Allowed value: `Standard`, the only value the API accepts today. Default `Standard`. Other values fail at plan time.
+- `endpoint` - (Optional, String) Regional Container Registry endpoint, for example `de.icr.io` or `https://de.icr.io`. A value without a scheme gets `https://`. Defaults to the provider endpoint.
