@@ -501,8 +501,8 @@ func ResourceIbmSmDestinationMapToCreateDestinationRequest(modelMap map[string]i
 	}
 }
 
-func ResourceIbmSmDestinationMapToCreateDestinationRequestIbmCloudDatabaseDestinationPrototype(modelMap map[string]interface{}) (*secretsmanagerinstancemanagementv2.CreateDestinationRequestIbmCloudDatabaseDestinationPrototype, error) {
-	model := &secretsmanagerinstancemanagementv2.CreateDestinationRequestIbmCloudDatabaseDestinationPrototype{}
+func ResourceIbmSmDestinationMapToCreateDestinationRequestIbmCloudDatabaseDestinationPrototype(modelMap map[string]interface{}) (*secretsmanagerinstancemanagementv2.CreateDestinationRequestIBMCloudDatabaseDestinationPrototype, error) {
+	model := &secretsmanagerinstancemanagementv2.CreateDestinationRequestIBMCloudDatabaseDestinationPrototype{}
 	model.Name = core.StringPtr(modelMap["name"].(string))
 	model.Type = core.StringPtr(modelMap["type"].(string))
 	if modelMap["description"] != nil && modelMap["description"].(string) != "" {
