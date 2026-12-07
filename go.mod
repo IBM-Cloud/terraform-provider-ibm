@@ -1,6 +1,6 @@
 module github.com/IBM-Cloud/terraform-provider-ibm
 
-go 1.26.8
+go 1.27.1
 
 require (
 	github.com/IBM-Cloud/bluemix-go v0.0.0-20261118105617-97a3d058599c
