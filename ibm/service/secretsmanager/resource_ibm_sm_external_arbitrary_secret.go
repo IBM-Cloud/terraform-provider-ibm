@@ -18,7 +18,7 @@ import (
 	"github.com/IBM/secrets-manager-go-sdk/v2/secretsmanagerv2"
 )
 
-// ResourceIbmSmSecretVersion creates a new version of an existing secret that is not
+// ResourceIbmSmExternalArbitrarySecret creates a new version of an existing secret that is not
 // managed by Terraform. Supported secret types: arbitrary.
 //
 // Lifecycle:
@@ -28,12 +28,12 @@ import (
 //     is ForceNew, so a change creates a new version
 //   - Delete: removes the resource from state only. Secret versions cannot be deleted
 //     individually, and the parent secret is not owned by this resource.
-func ResourceIbmSmSecretVersion() *schema.Resource {
+func ResourceIbmSmExternalArbitrarySecret() *schema.Resource {
 	return &schema.Resource{
-		CreateContext: resourceIbmSmSecretVersionCreate,
-		ReadContext:   resourceIbmSmSecretVersionRead,
-		UpdateContext: resourceIbmSmSecretVersionUpdate,
-		DeleteContext: resourceIbmSmSecretVersionDelete,
+		CreateContext: resourceIbmSmExternalArbitrarySecretCreate,
+		ReadContext:   resourceIbmSmExternalArbitrarySecretRead,
+		UpdateContext: resourceIbmSmExternalArbitrarySecretUpdate,
+		DeleteContext: resourceIbmSmExternalArbitrarySecretDelete,
 
 		Schema: map[string]*schema.Schema{
 			"secret_id": &schema.Schema{
@@ -62,11 +62,6 @@ func ResourceIbmSmSecretVersion() *schema.Resource {
 				ForceNew:    true,
 				Description: "The secret version metadata that a user can customize.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
-			"version_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "The ID of the secret version.",
 			},
 			"secret_type": &schema.Schema{
 				Type:        schema.TypeString,
@@ -102,10 +97,10 @@ func ResourceIbmSmSecretVersion() *schema.Resource {
 	}
 }
 
-func resourceIbmSmSecretVersionCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceIbmSmExternalArbitrarySecretCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	secretsManagerClient, endpointsFile, err := getSecretsManagerSession(meta.(conns.ClientSession))
 	if err != nil {
-		tfErr := flex.TerraformErrorf(err, "", SecretVersionResourceName, "create")
+		tfErr := flex.TerraformErrorf(err, "", ExternalArbitrarySecretResourceName, "create")
 		return tfErr.GetDiag()
 	}
 
@@ -121,11 +116,11 @@ func resourceIbmSmSecretVersionCreate(context context.Context, d *schema.Resourc
 	secretMetadataIntf, response, err := secretsManagerClient.GetSecretMetadataWithContext(context, getSecretMetadataOptions)
 	if err != nil {
 		log.Printf("[DEBUG] GetSecretMetadataWithContext failed %s\n%s", err, response)
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetSecretMetadataWithContext failed %s\n%s", err, response), SecretVersionResourceName, "create")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetSecretMetadataWithContext failed %s\n%s", err, response), ExternalArbitrarySecretResourceName, "create")
 		return tfErr.GetDiag()
 	}
 	if _, ok := secretMetadataIntf.(*secretsmanagerv2.ArbitrarySecretMetadata); !ok {
-		tfErr := flex.TerraformErrorf(nil, fmt.Sprintf("Unsupported secret type for secret %s. Only %s secrets are supported.", secretId, ArbitrarySecretType), SecretVersionResourceName, "create")
+		tfErr := flex.TerraformErrorf(nil, fmt.Sprintf("Unsupported secret type for secret %s. Only %s secrets are supported.", secretId, ArbitrarySecretType), ExternalArbitrarySecretResourceName, "create")
 		return tfErr.GetDiag()
 	}
 
@@ -145,31 +140,31 @@ func resourceIbmSmSecretVersionCreate(context context.Context, d *schema.Resourc
 	versionIntf, response, err := secretsManagerClient.CreateSecretVersionWithContext(context, createSecretVersionOptions)
 	if err != nil {
 		log.Printf("[DEBUG] CreateSecretVersionWithContext failed %s\n%s", err, response)
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("CreateSecretVersionWithContext failed %s\n%s", err, response), SecretVersionResourceName, "create")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("CreateSecretVersionWithContext failed %s\n%s", err, response), ExternalArbitrarySecretResourceName, "create")
 		return tfErr.GetDiag()
 	}
 
 	version, ok := versionIntf.(*secretsmanagerv2.ArbitrarySecretVersion)
 	if !ok || version.ID == nil {
-		tfErr := flex.TerraformErrorf(nil, "Unexpected response from CreateSecretVersion: missing arbitrary secret version ID", SecretVersionResourceName, "create")
+		tfErr := flex.TerraformErrorf(nil, "Unexpected response from CreateSecretVersion: missing arbitrary secret version ID", ExternalArbitrarySecretResourceName, "create")
 		return tfErr.GetDiag()
 	}
 
 	d.SetId(fmt.Sprintf("%s/%s/%s/%s", region, instanceId, secretId, *version.ID))
 
-	return resourceIbmSmSecretVersionRead(context, d, meta)
+	return resourceIbmSmExternalArbitrarySecretRead(context, d, meta)
 }
 
-func resourceIbmSmSecretVersionRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func resourceIbmSmExternalArbitrarySecretRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	secretsManagerClient, endpointsFile, err := getSecretsManagerSession(meta.(conns.ClientSession))
 	if err != nil {
-		tfErr := flex.TerraformErrorf(err, "", SecretVersionResourceName, "read")
+		tfErr := flex.TerraformErrorf(err, "", ExternalArbitrarySecretResourceName, "read")
 		return tfErr.GetDiag()
 	}
 
 	id := strings.Split(d.Id(), "/")
 	if len(id) != 4 {
-		tfErr := flex.TerraformErrorf(nil, "Wrong format of resource ID. Expected format `<region>/<instance_id>/<secret_id>/<version_id>`", SecretVersionResourceName, "read")
+		tfErr := flex.TerraformErrorf(nil, "Wrong format of resource ID. Expected format `<region>/<instance_id>/<secret_id>/<version_id>`", ExternalArbitrarySecretResourceName, "read")
 		return tfErr.GetDiag()
 	}
 	region := id[0]
@@ -191,19 +186,19 @@ func resourceIbmSmSecretVersionRead(context context.Context, d *schema.ResourceD
 			return nil
 		}
 		log.Printf("[DEBUG] GetSecretVersionMetadataWithContext failed %s\n%s", err, response)
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetSecretVersionMetadataWithContext failed %s\n%s", err, response), SecretVersionResourceName, "read")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetSecretVersionMetadataWithContext failed %s\n%s", err, response), ExternalArbitrarySecretResourceName, "read")
 		return tfErr.GetDiag()
 	}
 
 	metadata, ok := metadataIntf.(*secretsmanagerv2.ArbitrarySecretVersionMetadata)
 	if !ok {
-		tfErr := flex.TerraformErrorf(nil, fmt.Sprintf("Unsupported secret type for secret %s. Only %s secrets are supported.", secretId, ArbitrarySecretType), SecretVersionResourceName, "read")
+		tfErr := flex.TerraformErrorf(nil, fmt.Sprintf("Unsupported secret type for secret %s. Only %s secrets are supported.", secretId, ArbitrarySecretType), ExternalArbitrarySecretResourceName, "read")
 		return tfErr.GetDiag()
 	}
 
 	set := func(key string, value interface{}) diag.Diagnostics {
 		if err := d.Set(key, value); err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting %s", key), SecretVersionResourceName, "read")
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting %s", key), ExternalArbitrarySecretResourceName, "read")
 			return tfErr.GetDiag()
 		}
 		return nil
@@ -212,8 +207,6 @@ func resourceIbmSmSecretVersionRead(context context.Context, d *schema.ResourceD
 	values := map[string]interface{}{
 		"region":            region,
 		"instance_id":       instanceId,
-		"secret_id":         secretId,
-		"version_id":        versionId,
 		"secret_type":       flex.StringValue(metadata.SecretType),
 		"secret_name":       flex.StringValue(metadata.SecretName),
 		"secret_group_id":   flex.StringValue(metadata.SecretGroupID),
@@ -235,16 +228,16 @@ func resourceIbmSmSecretVersionRead(context context.Context, d *schema.ResourceD
 	return nil
 }
 
-// resourceIbmSmSecretVersionDelete only removes the resource from state. Secrets Manager
+// resourceIbmSmExternalArbitrarySecretDelete only removes the resource from state. Secrets Manager
 // has no API to delete a single secret version, and the parent secret is owned elsewhere.
-func resourceIbmSmSecretVersionDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	log.Printf("[INFO] Removing %s %s from state. The secret version is kept in Secrets Manager.", SecretVersionResourceName, d.Id())
+func resourceIbmSmExternalArbitrarySecretDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	log.Printf("[INFO] Removing %s %s from state. The secret version is kept in Secrets Manager.", ExternalArbitrarySecretResourceName, d.Id())
 	d.SetId("")
 	return nil
 }
 
-// resourceIbmSmSecretVersionUpdate handles in-place changes. Only endpoint_type is not
+// resourceIbmSmExternalArbitrarySecretUpdate handles in-place changes. Only endpoint_type is not
 // ForceNew, and it only changes how the API is reached, so a re-read is enough.
-func resourceIbmSmSecretVersionUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	return resourceIbmSmSecretVersionRead(context, d, meta)
+func resourceIbmSmExternalArbitrarySecretUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	return resourceIbmSmExternalArbitrarySecretRead(context, d, meta)
 }

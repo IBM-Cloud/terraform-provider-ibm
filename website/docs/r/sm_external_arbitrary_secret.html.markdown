@@ -1,14 +1,14 @@
 ---
 layout: "ibm"
-page_title: "IBM : ibm_sm_secret_version"
+page_title: "IBM : ibm_sm_external_arbitrary_secret"
 description: |-
-  Creates a new version of an existing Secrets Manager secret.
+  Creates a new version of an existing Secrets Manager arbitrary secret that is not managed by Terraform.
 subcategory: "Secrets Manager"
 ---
 
-# ibm_sm_secret_version
+# ibm_sm_external_arbitrary_secret
 
-Creates a new version of an existing secret in Secrets Manager, without managing the secret itself.
+Creates a new version of an existing arbitrary secret in Secrets Manager, without managing the secret itself.
 
 Use this resource when the secret is created and owned outside your Terraform configuration (for example by another module, another team, or the console), and you only need to put a new payload into it. It calls `POST /api/v2/secrets/{secret_id}/versions`.
 
@@ -29,7 +29,7 @@ resource "ibm_sm_arbitrary_secret" "secret" {
 ## Example Usage
 
 ```hcl
-resource "ibm_sm_secret_version" "api_key" {
+resource "ibm_sm_external_arbitrary_secret" "api_key" {
   instance_id = ibm_resource_instance.sm_instance.guid
   region      = "us-south"
   secret_id   = var.secret_id
@@ -66,7 +66,6 @@ You can specify the following arguments for this resource.
 After your resource is created, you can read values from the listed arguments and the following attributes.
 
 * `id` - The unique identifier of the secret version, in the format `<region>/<instance_id>/<secret_id>/<version_id>`.
-* `version_id` - (String) The ID of the secret version.
 * `secret_type` - (String) The secret type.
 * `secret_name` - (String) The human-readable name of the secret.
 * `secret_group_id` - (String) The ID of the secret group the secret belongs to.
