@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/accountmanagement"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/codeengine"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/kubernetes"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/registry"
@@ -508,6 +509,7 @@ func (p *frameworkProvider) Resources(ctx context.Context) []func() resource.Res
 		// Red Hat AI Inference
 		rhaii.NewRhaiiProjectResource,
 		registry.NewCrQuotaResource,
+		accountmanagement.NewAccountTraitsResource,
 	}
 }
 
@@ -520,6 +522,7 @@ func (p *frameworkProvider) DataSources(ctx context.Context) []func() datasource
 		rhaii.NewRhaiiProjectDataSource,
 		rhaii.NewRhaiiInferenceModelsDataSource,
 		rhaii.NewRhaiiInferenceModelDataSource,
+		accountmanagement.NewAccountTraitsDataSource,
 	}
 }
 
