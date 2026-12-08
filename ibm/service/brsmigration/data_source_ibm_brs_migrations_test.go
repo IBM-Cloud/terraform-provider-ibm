@@ -82,7 +82,7 @@ func testAccCheckIbmBrsMigrationsDataSourceConfigBasic(migrationName string, mig
 		}
 
 		data "ibm_brs_migrations" "brs_migrations_instance" {
-			brs_crn = ibm_brs_migration.brs_migration_instance.brs_crn
+			brs_instance = "00000000-0000-4000-8000-000000000001"
 			state = ibm_brs_migration.brs_migration_instance.state
 		}
 	`, migrationName, migrationBrsCrn)
@@ -97,7 +97,7 @@ func testAccCheckIbmBrsMigrationsDataSourceConfig(migrationName string, migratio
 		}
 
 		data "ibm_brs_migrations" "brs_migrations_instance" {
-			brs_crn = ibm_brs_migration.brs_migration_instance.brs_crn
+			brs_instance = "00000000-0000-4000-8000-000000000001"
 			state = ibm_brs_migration.brs_migration_instance.state
 		}
 	`, migrationName, migrationBrsCrn, migrationDescription)

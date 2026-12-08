@@ -205,10 +205,8 @@ func dataSourceIbmBrsMigrationWorkloadRunRead(context context.Context, d *schema
 		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting run_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-run_type").GetDiag()
 	}
 
-	if !core.IsNil(workloadRun.BackupType) {
-		if err = d.Set("backup_type", workloadRun.BackupType); err != nil {
-			return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting backup_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-backup_type").GetDiag()
-		}
+	if err = d.Set("backup_type", workloadRun.BackupType); err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting backup_type: %s", err), "(Data) ibm_brs_migration_workload_run", "read", "set-backup_type").GetDiag()
 	}
 
 	if err = d.Set("status", workloadRun.Status); err != nil {

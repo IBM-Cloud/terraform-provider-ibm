@@ -66,7 +66,7 @@ data "ibm_brs_migration" "brs_migration_instance" {
 /*
 // Create brs_migrations data source
 data "ibm_brs_migrations" "brs_migrations_instance" {
-  brs_crn = var.brs_migrations_brs_crn
+  brs_instance = var.brs_migrations_brs_instance
   state = var.brs_migrations_state
 }
 */

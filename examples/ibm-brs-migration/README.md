@@ -202,7 +202,7 @@ data "ibm_brs_migration" "brs_migration_instance" {
 
 ```hcl
 data "ibm_brs_migrations" "brs_migrations_instance" {
-  brs_crn = var.brs_migrations_brs_crn
+  brs_instance = var.brs_migrations_brs_instance
   state = var.brs_migrations_state
 }
 ```
@@ -211,7 +211,7 @@ data "ibm_brs_migrations" "brs_migrations_instance" {
 
 | Name | Description | Type | Required |
 |------|-------------|------|---------|
-| brs_crn | The BRS service instance CRN to filter migrations by. | `string` | true |
+| brs_instance | The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN. | `string` | true |
 | state | Filter by migration state. | `string` | false |
 
 #### Outputs

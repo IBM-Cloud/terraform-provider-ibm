@@ -99,10 +99,10 @@ variable "data_brs_migration_migration_id" {
 }
 
 // Data source arguments for brs_migrations
-variable "brs_migrations_brs_crn" {
-  description = "The BRS service instance CRN to filter migrations by."
+variable "brs_migrations_brs_instance" {
+  description = "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN."
   type        = string
-  default     = "brs_crn"
+  default     = "00000000-0000-4000-8000-000000000001"
 }
 variable "brs_migrations_state" {
   description = "Filter by migration state."

@@ -26,10 +26,10 @@ func DataSourceIbmBrsMigrations() *schema.Resource {
 		ReadContext: dataSourceIbmBrsMigrationsRead,
 
 		Schema: map[string]*schema.Schema{
-			"brs_crn": &schema.Schema{
+			"brs_instance": &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "The BRS service instance CRN to filter migrations by.",
+				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"state": &schema.Schema{
 				Type:        schema.TypeString,
@@ -97,15 +97,15 @@ func dataSourceIbmBrsMigrationsRead(context context.Context, d *schema.ResourceD
 		return tfErr.GetDiag()
 	}
 
-	listMigrationsOptions := &brsmigrationv1.ListMigrationsOptions{}
+	listInstanceMigrationsOptions := &brsmigrationv1.ListInstanceMigrationsOptions{}
 
-	listMigrationsOptions.SetBrsCrn(d.Get("brs_crn").(string))
+	listInstanceMigrationsOptions.SetBrsInstance(d.Get("brs_instance").(string))
 	if _, ok := d.GetOk("state"); ok {
-		listMigrationsOptions.SetState(d.Get("state").(string))
+		listInstanceMigrationsOptions.SetState(d.Get("state").(string))
 	}
 
-	var pager *brsmigrationv1.MigrationsPager
-	pager, err = brsMigrationClient.NewMigrationsPager(listMigrationsOptions)
+	var pager *brsmigrationv1.InstanceMigrationsPager
+	pager, err = brsMigrationClient.NewInstanceMigrationsPager(listInstanceMigrationsOptions)
 	if err != nil {
 		tfErr := flex.TerraformErrorf(err, err.Error(), "(Data) ibm_brs_migrations", "read")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
@@ -114,7 +114,7 @@ func dataSourceIbmBrsMigrationsRead(context context.Context, d *schema.ResourceD
 
 	allItems, err := pager.GetAll()
 	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("MigrationsPager.GetAll() failed %s", err), "(Data) ibm_brs_migrations", "read")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("InstanceMigrationsPager.GetAll() failed %s", err), "(Data) ibm_brs_migrations", "read")
 		log.Printf("[DEBUG] %s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
