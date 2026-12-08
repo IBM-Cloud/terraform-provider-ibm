@@ -3,6 +3,9 @@ package kms
 import (
 	"context"
 	"encoding/json"
+	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
@@ -41,6 +44,35 @@ func errorBody(resp *core.DetailedResponse) string {
 	return ": " + string(body)
 }
 
+const (
+	endpointTypePrivate = "private"
+	kmsHostLabel        = "kms"
+)
+
+// privateKMSURL inserts the "private" label before the region label of a KMS URL.
+//
+//	https://qa.us-south.kms.test.cloud.ibm.com -> https://qa.private.us-south.kms.test.cloud.ibm.com
+//
+// URLs that are already private, or have no "kms" host label, are returned unchanged.
+func privateKMSURL(rawURL string) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+	labels := strings.Split(u.Hostname(), ".")
+	kmsIdx := slices.Index(labels, kmsHostLabel)
+	if kmsIdx < 1 || slices.Contains(labels, endpointTypePrivate) {
+		return rawURL, nil
+	}
+	labels = slices.Insert(labels, kmsIdx-1, endpointTypePrivate)
+	host := strings.Join(labels, ".")
+	if port := u.Port(); port != "" {
+		host += ":" + port
+	}
+	u.Host = host
+	return u.String(), nil
+}
+
 // Populate KP Client using info from schema
 //
 // returns the KP Client, instanceCRN, and err
@@ -49,11 +81,18 @@ func initKPClient(d *schema.ResourceData, meta interface{}, instanceID string) (
 	if err != nil {
 		return nil, nil, err
 	}
-	// var endpointType string
 
-	// if v, ok := d.GetOk("endpoint_type"); ok {
-	// 	endpointType = v.(string)
-	// }
+	if v, ok := d.GetOk("endpoint_type"); ok && v.(string) == endpointTypePrivate {
+		privateURL, err := privateKMSURL(kpAPI.GetServiceURL())
+		if err != nil {
+			return nil, nil, wrapError(err, "invalid KMS service URL")
+		}
+		// Clone so the shared session client keeps its original URL.
+		kpAPI = kpAPI.Clone()
+		if err := kpAPI.SetServiceURL(privateURL); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	rsConClient, err := meta.(conns.ClientSession).ResourceControllerV2API()
 	if err != nil {

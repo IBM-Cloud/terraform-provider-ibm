@@ -56,27 +56,27 @@ func TestAccIBMKMSKeyPolicy_basic_check_enable(t *testing.T) {
 				Config: testAccCheckIBMKmsKeyPolicyStandardConfigCheckEnable(instanceName, keyName, rotationEnable, rotation_interval, dual_auth_delete),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.enabled", "true"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.interval_month", "3"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.enabled", "true"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.interval_month", "3"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.dual_auth_delete.0.enabled", "false"),
 				),
 			},
 			{
 				Config: testAccCheckIBMKmsKeyPolicyStandardConfigCheckEnable(instanceName, keyName, rotationBool, rotation_interval, dual_auth_delete),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.enabled", "false"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.interval_month", "3"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.interval_month", "3"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.dual_auth_delete.0.enabled", "false"),
 				),
 			},
 			{
 				Config: testAccCheckIBMKmsKeyPolicyStandardConfigCheckEnable(instanceName, keyName, rotationBool, rotation_interval_new, dual_auth_delete),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.enabled", "false"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.interval_month", "5"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.interval_month", "5"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.dual_auth_delete.0.enabled", "false"),
 				),
 			},
 		},
@@ -95,7 +95,7 @@ func TestAccIBMKMSKeyPolicy_rotation_check(t *testing.T) {
 				Config: testAccCheckIBMKmsKeyPolicyRotationCheck(instanceName, keyName, rotation_interval),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.rotation.0.interval_month", "3"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.rotation.0.interval_month", "3"),
 				),
 			},
 		},
@@ -114,7 +114,7 @@ func TestAccIBMKMSKeyPolicy_dualAuth_check(t *testing.T) {
 				Config: testAccCheckIBMKmsKeyPolicyDualAuthCheck(instanceName, keyName, dual_auth_delete),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.dual_auth_delete.0.enabled", "false"),
 				),
 			},
 		},
@@ -135,7 +135,7 @@ func TestAccIBMKMSKeyPolicy_dualAuth_check_with_Alias(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.alias_test", "alias", aliasName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "keys.0.policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test2", "policies.0.dual_auth_delete.0.enabled", "false"),
 				),
 			},
 		},

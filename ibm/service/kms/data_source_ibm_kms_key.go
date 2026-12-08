@@ -82,38 +82,46 @@ func DataSourceIBMKMSkey() *schema.Resource {
 				Optional:    true,
 				Description: "The ID that identifies the key ring.",
 			},
-			"rotation": {
+			"policies": {
 				Type:     schema.TypeList,
 				Computed: true,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						"interval_month": {
-							Type:     schema.TypeInt,
+						"rotation": {
+							Type:     schema.TypeList,
 							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"interval_month": {
+										Type:     schema.TypeInt,
+										Computed: true,
+									},
+									"enabled": {
+										Type:     schema.TypeBool,
+										Computed: true,
+									},
+								},
+							},
 						},
-						"enabled": {
-							Type:     schema.TypeBool,
+						"dual_auth_delete": {
+							Type:     schema.TypeList,
 							Computed: true,
-						},
-					},
-				},
-			},
-			"dual_auth_delete": {
-				Type:     schema.TypeList,
-				Computed: true,
-				Elem: &schema.Resource{
-					Schema: map[string]*schema.Schema{
-						"auth_expiration": {
-							Type:     schema.TypeString,
-							Computed: true,
-						},
-						"enabled": {
-							Type:     schema.TypeBool,
-							Computed: true,
-						},
-						"set_key_deletion": {
-							Type:     schema.TypeBool,
-							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"auth_expiration": {
+										Type:     schema.TypeString,
+										Computed: true,
+									},
+									"enabled": {
+										Type:     schema.TypeBool,
+										Computed: true,
+									},
+									"set_key_deletion": {
+										Type:     schema.TypeBool,
+										Computed: true,
+									},
+								},
+							},
 						},
 					},
 				},
@@ -189,6 +197,7 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 	if r.KeyRingID != nil {
 		m["key_ring_id"] = *r.KeyRingID
 	}
+	pm := map[string]interface{}{}
 	if r.Rotation != nil {
 		rm := map[string]interface{}{}
 		rp := r.Rotation
@@ -198,7 +207,7 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 		if rp.IntervalMonth != nil {
 			rm["interval_month"] = int(*rp.IntervalMonth)
 		}
-		m["rotation"] = []map[string]interface{}{rm}
+		pm["rotation"] = []map[string]interface{}{rm}
 	}
 	if r.DualAuthDelete != nil {
 		dm := map[string]interface{}{}
@@ -212,7 +221,10 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 		if dp.KeySetForDeletion != nil {
 			dm["set_key_deletion"] = bool(*dp.KeySetForDeletion)
 		}
-		m["dual_auth_delete"] = []map[string]interface{}{dm}
+		pm["dual_auth_delete"] = []map[string]interface{}{dm}
+	}
+	if len(pm) > 0 {
+		m["policies"] = []map[string]interface{}{pm}
 	}
 	d.SetId(fmt.Sprintf("%s/%s", instanceID, keyID))
 	if err := d.Set("instance_id", instanceID); err != nil {
