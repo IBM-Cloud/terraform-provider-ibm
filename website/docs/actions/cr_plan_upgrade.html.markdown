@@ -32,4 +32,4 @@ action "ibm_cr_plan_upgrade" "standard" {
 ## Argument reference
 
 - `plan` - (Optional, String) Target plan. Allowed value: `Standard`, the only value the API accepts today. Default `Standard`. Other values fail at plan time.
-- `endpoint` - (Optional, String) Regional Container Registry endpoint, for example `de.icr.io` or `https://de.icr.io`. A value without a scheme gets `https://`. Defaults to the provider endpoint.
+- `endpoint` - (Optional, String) Regional Container Registry endpoint, for example `de.icr.io` or `https://de.icr.io`. A value without a scheme gets `https://`. Only `https` Container Registry hosts are accepted, because the request carries your IAM token. For a test or mock endpoint, set the `IBMCLOUD_CR_API_ENDPOINT` environment variable instead. Defaults to the provider endpoint.

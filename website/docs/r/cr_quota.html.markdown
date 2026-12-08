@@ -22,7 +22,7 @@ resource "ibm_cr_quota" "quota" {
 
 ## Argument reference
 
-- `endpoint` - (Optional, Forces new resource, String) Regional Container Registry endpoint, for example `us.icr.io` or `https://us.icr.io`. A value without a scheme gets `https://`. Spellings of the same URL do not force a new resource. Defaults to the provider endpoint.
+- `endpoint` - (Optional, Forces new resource, String) Regional Container Registry endpoint, for example `us.icr.io` or `https://private.de.icr.io`. A value without a scheme gets `https://`. Only `https` Container Registry hosts (`icr.io`, `<region>.icr.io`, `private.<region>.icr.io`) are accepted, because the request carries your IAM token. For a test or mock endpoint, set the `IBMCLOUD_CR_API_ENDPOINT` environment variable instead. Spellings of the same URL do not force a new resource. Defaults to the provider endpoint.
 - `storage_megabytes` - (Optional, Integer) Storage quota in MB. `-1` means unlimited.
 - `traffic_megabytes` - (Optional, Integer) Pull traffic quota in MB. `-1` means unlimited.
 - `reset_on_destroy` - (Optional, Boolean) Reset managed quotas to the defaults (500 MB storage, 5120 MB traffic) on destroy. Default `true`.

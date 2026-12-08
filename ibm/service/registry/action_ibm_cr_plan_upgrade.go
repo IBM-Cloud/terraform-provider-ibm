@@ -59,7 +59,8 @@ func (a *crPlanUpgradeAction) Schema(ctx context.Context, req action.SchemaReque
 			},
 			"endpoint": schema.StringAttribute{
 				Optional:    true,
-				Description: "Regional Container Registry API endpoint, for example 'https://us.icr.io' or 'https://private.de.icr.io'. Defaults to the endpoint the provider is configured with.",
+				Description: "Regional Container Registry API endpoint, for example 'us.icr.io' or 'https://private.de.icr.io'. Must be an https Container Registry host. Defaults to the endpoint the provider is configured with.",
+				Validators:  []validator.String{crEndpointValidator{}},
 			},
 		},
 	}
@@ -135,6 +136,11 @@ func crClientForEndpoint(client *containerregistryv1.ContainerRegistryV1, endpoi
 	}
 	if endpoint.IsNull() || endpoint.IsUnknown() || endpoint.ValueString() == "" {
 		return client, nil
+	}
+	// Checked again here, not only at plan time, because a value that was
+	// unknown during plan skips the schema validator.
+	if err := validateCrEndpoint(endpoint.ValueString()); err != nil {
+		return nil, err
 	}
 	url := normalizeCrEndpoint(endpoint.ValueString())
 	clone := client.Clone()

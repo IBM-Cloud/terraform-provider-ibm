@@ -6,6 +6,8 @@ package registry
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/IBM/container-registry-go-sdk/containerregistryv1"
@@ -69,7 +71,8 @@ func (r *crQuotaResource) Schema(ctx context.Context, req resource.SchemaRequest
 			},
 			"endpoint": schema.StringAttribute{
 				Optional:    true,
-				Description: "Regional Container Registry API endpoint, for example 'https://us.icr.io'. Defaults to the endpoint the provider is configured with.",
+				Description: "Regional Container Registry API endpoint, for example 'us.icr.io' or 'https://private.de.icr.io'. Must be an https Container Registry host. Defaults to the endpoint the provider is configured with.",
+				Validators:  []validator.String{crEndpointValidator{}},
 				PlanModifiers: []planmodifier.String{
 					// Runs first, so "us.icr.io" and "https://us.icr.io" never force a replace.
 					endpointEquivalentModifier{},
@@ -314,6 +317,10 @@ func (r *crQuotaResource) ImportState(ctx context.Context, req resource.ImportSt
 		resp.Diagnostics.AddError("Invalid Import ID", err.Error())
 		return
 	}
+	if err := validateCrEndpoint(endpoint); err != nil {
+		resp.Diagnostics.AddError("Invalid Import ID", err.Error())
+		return
+	}
 
 	model := crQuotaModel{
 		Endpoint:         types.StringValue(endpoint),
@@ -371,6 +378,54 @@ func normalizeCrEndpoint(endpoint string) string {
 		return e
 	}
 	return "https://" + strings.TrimPrefix(e, "//")
+}
+
+// crEndpointHostPattern matches the public and private IBM Cloud Container
+// Registry API hosts, for example icr.io, us.icr.io, jp2.icr.io and
+// private.de.icr.io. It is the same pattern the terraform-ibm-container-registry
+// module uses, so new regions do not need a provider change.
+var crEndpointHostPattern = regexp.MustCompile(`^(private\.)?([a-z]{2}[0-9]?\.)?icr\.io$`)
+
+// validateCrEndpoint rejects endpoints that are not an https Container Registry
+// host. The SDK client sends the IAM bearer token with every request, so an
+// endpoint set to any other host would hand that token to it, and http would
+// send it in clear text. Test or mock endpoints are set with the
+// IBMCLOUD_CR_API_ENDPOINT environment variable, which bypasses this attribute.
+func validateCrEndpoint(endpoint string) error {
+	u, err := url.Parse(normalizeCrEndpoint(endpoint))
+	if err != nil {
+		return fmt.Errorf("endpoint %q is not a valid URL: %w", endpoint, err)
+	}
+	if u.Scheme != "https" {
+		return fmt.Errorf("endpoint %q must use https, because the request carries an IAM token", endpoint)
+	}
+	if u.User != nil || u.Port() != "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("endpoint %q must be a bare host such as us.icr.io, with no user, port, path or query", endpoint)
+	}
+	if !crEndpointHostPattern.MatchString(strings.ToLower(u.Hostname())) {
+		return fmt.Errorf("endpoint %q is not a Container Registry host; expected a host such as icr.io, us.icr.io or private.de.icr.io", endpoint)
+	}
+	return nil
+}
+
+// crEndpointValidator applies validateCrEndpoint at plan time.
+type crEndpointValidator struct{}
+
+func (v crEndpointValidator) Description(ctx context.Context) string {
+	return "must be an https IBM Cloud Container Registry host, for example us.icr.io or private.de.icr.io"
+}
+
+func (v crEndpointValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v crEndpointValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if err := validateCrEndpoint(req.ConfigValue.ValueString()); err != nil {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid Container Registry Endpoint", err.Error())
+	}
 }
 
 // endpointEquivalentModifier keeps the state value when the configured endpoint

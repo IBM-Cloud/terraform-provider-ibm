@@ -51,3 +51,38 @@ func TestParseCrQuotaImportID(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateCrEndpoint(t *testing.T) {
+	valid := []string{
+		"icr.io",
+		"us.icr.io",
+		"jp2.icr.io",
+		"private.de.icr.io",
+		"private.icr.io",
+		"https://us.icr.io",
+		"https://us.icr.io/",
+		"US.ICR.IO",
+	}
+	for _, e := range valid {
+		if err := validateCrEndpoint(e); err != nil {
+			t.Errorf("validateCrEndpoint(%q) = %v, want nil", e, err)
+		}
+	}
+	invalid := []string{
+		"http://us.icr.io",
+		"https://collector.example.com",
+		"us.icr.io.example.com",
+		"example.com/us.icr.io",
+		"https://us.icr.io:8443",
+		"https://user@us.icr.io",
+		"https://us.icr.io/api",
+		"https://us.icr.io?x=1",
+		"https://evilicr.io",
+		"https://us.icr.io#frag",
+	}
+	for _, e := range invalid {
+		if err := validateCrEndpoint(e); err == nil {
+			t.Errorf("validateCrEndpoint(%q) = nil, want an error", e)
+		}
+	}
+}
