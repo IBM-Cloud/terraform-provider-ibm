@@ -1235,6 +1235,7 @@ func Provider() *schema.Provider {
 			"ibm_backup_recovery_manager_update_cluster_upgrades":                backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryManagerUpdateClusterUpgrades()),
 			"ibm_backup_recovery_manager_cancel_cluster_upgrades":                backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryManagerCancelClusterUpgrades()),
 			"ibm_backup_recovery_protection_source_refresh":                      backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryProtectionSourceRefresh()),
+			"ibm_backup_recovery_kubernetes_component_upgrade_action":            backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryKubernetesComponentUpgradeAction()),
 			"ibm_backup_recovery_vault_recovery_scan":                            backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryVaultRecoveryScan()),
 			"ibm_backup_recovery_vault_failover":                                 backuprecovery.AddInstanceFields(backuprecovery.ResourceIbmBackupRecoveryVaultFailover()),
 

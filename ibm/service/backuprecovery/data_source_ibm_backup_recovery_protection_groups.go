@@ -4748,6 +4748,11 @@ func DataSourceIbmBackupRecoveryProtectionGroups() *schema.Resource {
 							Description: "Specifies the parameters which are related to Kubernetes Protection Groups.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
+									"cluster_scoped_resource_inclusion_policy": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies how cluster scoped resource types are handled alongside the namespace scoped resources in the Protection Group. 'kIncludeAll' includes all cluster scoped resource types. 'kExcludeAll' excludes all cluster scoped resource types. 'kDependentOnly' includes only the cluster scoped resources associated with the namespace scoped resources in the backup. 'kGranularSelection' applies the resource type include or exclude list supplied in 'includeParams' or 'excludeParams' (a non-empty list is required, and the two lists are mutually exclusive). Each selected resource requires 'name' (plural lowercase Kubernetes API resource name) and optionally 'apiGroup' (without version). Cluster scoped selection cannot be combined with PVC only backup or with label based selection of virtual machines.",
+									},
 									"enable_indexing": &schema.Schema{
 										Type:        schema.TypeBool,
 										Computed:    true,
@@ -7832,6 +7837,9 @@ func DataSourceIbmBackupRecoveryProtectionGroupsMSSQLVolumeProtectionGroupObject
 
 func DataSourceIbmBackupRecoveryProtectionGroupsKubernetesProtectionGroupParamsToMap(model *backuprecoveryv1.KubernetesProtectionGroupParams) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
+	if model.ClusterScopedResourceInclusionPolicy != nil {
+		modelMap["cluster_scoped_resource_inclusion_policy"] = *model.ClusterScopedResourceInclusionPolicy
+	}
 	if model.EnableIndexing != nil {
 		modelMap["enable_indexing"] = *model.EnableIndexing
 	}

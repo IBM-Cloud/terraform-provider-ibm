@@ -3898,6 +3898,126 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																Optional:    true,
 																Description: "Specifies whether to recover PVCs only during recovery. Default: false.",
 															},
+															"restore_hooks": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Description: "Specifies the restore hooks to run while the namespace is being recovered. Each hook rule is applied to the restored pods whose labels match every key-value pair in the rule's 'labelSelector'. Not supported when 'recoverPvcsOnly' is true, when pods are excluded or not part of the selected resources, or when virtual machines are included or excluded. Hooks are skipped for pods that already exist in the destination namespace or that carry Velero restore hook annotations.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"label_selector": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Required:    true,
+																			Description: "Specifies a non-empty list of pod label key-value pairs. A pod is selected only if every pair matches. Keys and values must be non-empty and use valid Kubernetes label syntax.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"key": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: "Specifies the label key.",
+																					},
+																					"value": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Description: "Specifies the label value.",
+																					},
+																				},
+																			},
+																		},
+																		"name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Description: "Specifies a descriptive name for the hook rule. A name is generated if omitted.",
+																		},
+																		"post_hook_error_policy": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Required:    true,
+																			Description: "Specifies the failure policy for all post recovery hooks in this rule. 'kFail' marks the recovery as failed and stops executing subsequent restore hooks. 'kContinue' records a warning and continues the recovery and the remaining hooks.",
+																		},
+																		"post_recovery_hooks": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Description: "Specifies the commands to execute in the matching restored pods. Required if no pre recovery hooks are specified.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"command": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: "Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example \"/bin/sh -c '...'\", for pipelines, redirection or multiple commands.",
+																					},
+																					"command_timeout_secs": &schema.Schema{
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: "Specifies the maximum command execution time in seconds. Default: 60. Valid range: 1 through 10800.",
+																					},
+																					"container_name": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Description: "Specifies the existing application container in which to run the command. The first container is used if omitted.",
+																					},
+																					"wait_for_ready": &schema.Schema{
+																						Type:        schema.TypeBool,
+																						Optional:    true,
+																						Description: "Specifies whether to wait for the target container to become Ready before running the command. Default: true.",
+																					},
+																					"wait_timeout_secs": &schema.Schema{
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: "Specifies the maximum readiness wait in seconds. Default: 600. Valid range: 1 through 10800. Must not be specified when waitForReady is false.",
+																					},
+																				},
+																			},
+																		},
+																		"pre_recovery_hook_timeout_secs": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Description: "Specifies the maximum initialization time in seconds for each matching pod, including image pulls and volume setup. Default: 600. Valid range: 31 through 10800.",
+																		},
+																		"pre_recovery_hooks": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Description: "Specifies the init containers to inject into the matching restored pods. Required if no post recovery hooks are specified. A pre recovery hook failure always fails the namespace recovery.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"command": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: "Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example \"/bin/sh -c '...'\", for pipelines, redirection or multiple commands.",
+																					},
+																					"container_image": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: "Specifies the image of the injected init container. The target cluster must be able to pull this image.",
+																					},
+																					"container_name": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Description: "Specifies the name of the injected init container. It must be unique within the hook rule. A name is generated if omitted.",
+																					},
+																					"volume_mounts": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Optional:    true,
+																						Description: "Specifies the existing pod volumes to mount in the init container. A volume name or mount path must not be repeated within one init container.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"mount_path": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Required:    true,
+																									Description: "Specifies the absolute path within the init container at which the volume is mounted.",
+																								},
+																								"name": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Required:    true,
+																									Description: "Specifies the name of the volume. It must match a volume defined in the restored pod specification.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
 															"storage_class": &schema.Schema{
 																Type:        schema.TypeList,
 																MaxItems:    1,
@@ -3964,6 +4084,8 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																Optional:    true,
 																Description: "Specifies the snapshot id of the namespace from where the cluster scoped resources are to be recovered.",
 															},
+															"included_cluster_scoped_resources": resourceIbmBackupRecoveryClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to recover. Only 'selected_resources' is used. Entries must be chosen from the 'backedUpResources' returned by the snapshot meta-info API and passed exactly as returned. Mutually exclusive with 'excluded_cluster_scoped_resources'."),
+															"excluded_cluster_scoped_resources": resourceIbmBackupRecoveryClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to exclude from recovery. All other available cluster scoped resource types are recovered. Only 'selected_resources' is used. Mutually exclusive with 'included_cluster_scoped_resources'."),
 														},
 													},
 												},
@@ -6219,6 +6341,17 @@ func ResourceIbmBackupRecoveryMapToKubernetesRecoveryObjectParams(modelMap map[s
 	if modelMap["recover_pvcs_only"] != nil {
 		model.RecoverPvcsOnly = core.BoolPtr(modelMap["recover_pvcs_only"].(bool))
 	}
+	if modelMap["restore_hooks"] != nil {
+		restoreHooks := []backuprecoveryv1.RestoreHookParams{}
+		for _, restoreHooksItem := range modelMap["restore_hooks"].([]interface{}) {
+			restoreHooksItemModel, err := ResourceIbmBackupRecoveryMapToRestoreHookParams(restoreHooksItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			restoreHooks = append(restoreHooks, *restoreHooksItemModel)
+		}
+		model.RestoreHooks = restoreHooks
+	}
 	if modelMap["storage_class"] != nil && len(modelMap["storage_class"].([]interface{})) > 0 {
 		StorageClassModel, err := ResourceIbmBackupRecoveryMapToKubernetesStorageClassParams(modelMap["storage_class"].([]interface{})[0].(map[string]interface{}))
 		if err != nil {
@@ -6239,6 +6372,24 @@ func ResourceIbmBackupRecoveryMapToRecoverClusterScopedResourcesParams(modelMap 
 	model := &backuprecoveryv1.RecoverClusterScopedResourcesParams{}
 	if modelMap["snapshot_id"] != nil && modelMap["snapshot_id"].(string) != "" {
 		model.SnapshotID = core.StringPtr(modelMap["snapshot_id"].(string))
+	}
+	if modelMap["included_cluster_scoped_resources"] != nil && len(modelMap["included_cluster_scoped_resources"].([]interface{})) > 0 {
+		if filter, ok := modelMap["included_cluster_scoped_resources"].([]interface{})[0].(map[string]interface{}); ok {
+			includedModel, err := ResourceIbmBackupRecoveryMapToKubernetesFilterParams(filter)
+			if err != nil {
+				return model, err
+			}
+			model.IncludedClusterScopedResources = includedModel
+		}
+	}
+	if modelMap["excluded_cluster_scoped_resources"] != nil && len(modelMap["excluded_cluster_scoped_resources"].([]interface{})) > 0 {
+		if filter, ok := modelMap["excluded_cluster_scoped_resources"].([]interface{})[0].(map[string]interface{}); ok {
+			excludedModel, err := ResourceIbmBackupRecoveryMapToKubernetesFilterParams(filter)
+			if err != nil {
+				return model, err
+			}
+			model.ExcludedClusterScopedResources = excludedModel
+		}
 	}
 	return model, nil
 }
@@ -7970,6 +8121,17 @@ func ResourceIbmBackupRecoveryKubernetesRecoveryObjectParamsToMap(model *backupr
 	if model.RecoverPvcsOnly != nil {
 		modelMap["recover_pvcs_only"] = *model.RecoverPvcsOnly
 	}
+	if model.RestoreHooks != nil {
+		restoreHooks := []map[string]interface{}{}
+		for _, restoreHooksItem := range model.RestoreHooks {
+			restoreHooksItemMap, err := ResourceIbmBackupRecoveryRestoreHookParamsToMap(&restoreHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			restoreHooks = append(restoreHooks, restoreHooksItemMap)
+		}
+		modelMap["restore_hooks"] = restoreHooks
+	}
 	if model.StorageClass != nil {
 		storageClassMap, err := ResourceIbmBackupRecoveryKubernetesStorageClassParamsToMap(model.StorageClass)
 		if err != nil {
@@ -7990,6 +8152,87 @@ func ResourceIbmBackupRecoveryRecoverClusterScopedResourcesParamsToMap(model *ba
 	modelMap := make(map[string]interface{})
 	if model.SnapshotID != nil {
 		modelMap["snapshot_id"] = *model.SnapshotID
+	}
+	if model.IncludedClusterScopedResources != nil {
+		includedMap, err := ResourceIbmBackupRecoveryClusterScopedResourceFilterToMap(model.IncludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["included_cluster_scoped_resources"] = []map[string]interface{}{includedMap}
+	}
+	if model.ExcludedClusterScopedResources != nil {
+		excludedMap, err := ResourceIbmBackupRecoveryClusterScopedResourceFilterToMap(model.ExcludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["excluded_cluster_scoped_resources"] = []map[string]interface{}{excludedMap}
+	}
+	return modelMap, nil
+}
+
+// resourceIbmBackupRecoveryClusterScopedResourceFilterSchema is the schema of the include and exclude lists of
+// recover_cluster_scoped_resources. Only selected_resources is used by the API for these lists.
+func resourceIbmBackupRecoveryClusterScopedResourceFilterSchema(description string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		MaxItems:    1,
+		Optional:    true,
+		Description: description,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"selected_resources": &schema.Schema{
+					Type:        schema.TypeList,
+					Optional:    true,
+					Description: "Array of cluster scoped resource types. Pass each entry exactly as returned in backedUpResources by the snapshot meta-info API.",
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"api_group": &schema.Schema{
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "API group name of the resource (excluding the version). Omit for the core API group.",
+							},
+							"is_cluster_scoped": &schema.Schema{
+								Type:        schema.TypeBool,
+								Optional:    true,
+								Description: "Boolean indicating whether the resource is cluster scoped or not. Ignored for resource selection during recovery.",
+							},
+							"kind": &schema.Schema{
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "The kind of the resource type, for example ClusterRole. Must start with an uppercase letter and contain only alphanumeric characters.",
+							},
+							"name": &schema.Schema{
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "The plural lowercase name of the resource type, for example clusterroles.",
+							},
+							"version": &schema.Schema{
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: "The version under the API group for the resource. Ignored for resource selection during recovery.",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// ResourceIbmBackupRecoveryClusterScopedResourceFilterToMap flattens the include and exclude lists of recover_cluster_scoped_resources.
+// Only selected_resources is used by the API for these lists, so no other filter field is set in state.
+func ResourceIbmBackupRecoveryClusterScopedResourceFilterToMap(model *backuprecoveryv1.KubernetesFilterParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SelectedResources != nil {
+		selectedResources := []map[string]interface{}{}
+		for _, item := range model.SelectedResources {
+			itemMap, err := ResourceIbmBackupRecoveryResourceInfoToMap(&item) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			selectedResources = append(selectedResources, itemMap)
+		}
+		modelMap["selected_resources"] = selectedResources
 	}
 	return modelMap, nil
 }
@@ -8594,5 +8837,183 @@ func ResourceIbmBackupRecoveryRetrieveArchiveTaskToMap(model *backuprecoveryv1.R
 	if model.UptierExpiryTimes != nil {
 		modelMap["uptier_expiry_times"] = model.UptierExpiryTimes
 	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRestoreHookParams(modelMap map[string]interface{}) (*backuprecoveryv1.RestoreHookParams, error) {
+	model := &backuprecoveryv1.RestoreHookParams{}
+	labelSelector := []backuprecoveryv1.KubernetesLabel{}
+	for _, labelSelectorItem := range modelMap["label_selector"].([]interface{}) {
+		labelSelectorItemModel, err := ResourceIbmBackupRecoveryMapToKubernetesLabel(labelSelectorItem.(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		labelSelector = append(labelSelector, *labelSelectorItemModel)
+	}
+	model.LabelSelector = labelSelector
+	if modelMap["name"] != nil && modelMap["name"].(string) != "" {
+		model.Name = core.StringPtr(modelMap["name"].(string))
+	}
+	model.PostHookErrorPolicy = core.StringPtr(modelMap["post_hook_error_policy"].(string))
+	if modelMap["post_recovery_hooks"] != nil {
+		postRecoveryHooks := []backuprecoveryv1.PostRecoveryHookParams{}
+		for _, postRecoveryHooksItem := range modelMap["post_recovery_hooks"].([]interface{}) {
+			postRecoveryHooksItemModel, err := ResourceIbmBackupRecoveryMapToPostRecoveryHookParams(postRecoveryHooksItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			postRecoveryHooks = append(postRecoveryHooks, *postRecoveryHooksItemModel)
+		}
+		model.PostRecoveryHooks = postRecoveryHooks
+	}
+	if modelMap["pre_recovery_hook_timeout_secs"] != nil {
+		model.PreRecoveryHookTimeoutSecs = core.Int64Ptr(int64(modelMap["pre_recovery_hook_timeout_secs"].(int)))
+	}
+	if modelMap["pre_recovery_hooks"] != nil {
+		preRecoveryHooks := []backuprecoveryv1.PreRecoveryHookParams{}
+		for _, preRecoveryHooksItem := range modelMap["pre_recovery_hooks"].([]interface{}) {
+			preRecoveryHooksItemModel, err := ResourceIbmBackupRecoveryMapToPreRecoveryHookParams(preRecoveryHooksItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			preRecoveryHooks = append(preRecoveryHooks, *preRecoveryHooksItemModel)
+		}
+		model.PreRecoveryHooks = preRecoveryHooks
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToPostRecoveryHookParams(modelMap map[string]interface{}) (*backuprecoveryv1.PostRecoveryHookParams, error) {
+	model := &backuprecoveryv1.PostRecoveryHookParams{}
+	model.Command = core.StringPtr(modelMap["command"].(string))
+	if modelMap["command_timeout_secs"] != nil {
+		model.CommandTimeoutSecs = core.Int64Ptr(int64(modelMap["command_timeout_secs"].(int)))
+	}
+	if modelMap["container_name"] != nil && modelMap["container_name"].(string) != "" {
+		model.ContainerName = core.StringPtr(modelMap["container_name"].(string))
+	}
+	if modelMap["wait_for_ready"] != nil {
+		model.WaitForReady = core.BoolPtr(modelMap["wait_for_ready"].(bool))
+	}
+	if modelMap["wait_timeout_secs"] != nil {
+		model.WaitTimeoutSecs = core.Int64Ptr(int64(modelMap["wait_timeout_secs"].(int)))
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToPreRecoveryHookParams(modelMap map[string]interface{}) (*backuprecoveryv1.PreRecoveryHookParams, error) {
+	model := &backuprecoveryv1.PreRecoveryHookParams{}
+	model.Command = core.StringPtr(modelMap["command"].(string))
+	model.ContainerImage = core.StringPtr(modelMap["container_image"].(string))
+	if modelMap["container_name"] != nil && modelMap["container_name"].(string) != "" {
+		model.ContainerName = core.StringPtr(modelMap["container_name"].(string))
+	}
+	if modelMap["volume_mounts"] != nil {
+		volumeMounts := []backuprecoveryv1.RestoreHookVolumeMountParams{}
+		for _, volumeMountsItem := range modelMap["volume_mounts"].([]interface{}) {
+			volumeMountsItemModel, err := ResourceIbmBackupRecoveryMapToRestoreHookVolumeMountParams(volumeMountsItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			volumeMounts = append(volumeMounts, *volumeMountsItemModel)
+		}
+		model.VolumeMounts = volumeMounts
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRestoreHookVolumeMountParams(modelMap map[string]interface{}) (*backuprecoveryv1.RestoreHookVolumeMountParams, error) {
+	model := &backuprecoveryv1.RestoreHookVolumeMountParams{}
+	model.MountPath = core.StringPtr(modelMap["mount_path"].(string))
+	model.Name = core.StringPtr(modelMap["name"].(string))
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryRestoreHookParamsToMap(model *backuprecoveryv1.RestoreHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	labelSelector := []map[string]interface{}{}
+	for _, labelSelectorItem := range model.LabelSelector {
+		labelSelectorItemMap, err := ResourceIbmBackupRecoveryKubernetesLabelToMap(&labelSelectorItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		labelSelector = append(labelSelector, labelSelectorItemMap)
+	}
+	modelMap["label_selector"] = labelSelector
+	if model.Name != nil {
+		modelMap["name"] = *model.Name
+	}
+	modelMap["post_hook_error_policy"] = *model.PostHookErrorPolicy
+	if model.PostRecoveryHooks != nil {
+		postRecoveryHooks := []map[string]interface{}{}
+		for _, postRecoveryHooksItem := range model.PostRecoveryHooks {
+			postRecoveryHooksItemMap, err := ResourceIbmBackupRecoveryPostRecoveryHookParamsToMap(&postRecoveryHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			postRecoveryHooks = append(postRecoveryHooks, postRecoveryHooksItemMap)
+		}
+		modelMap["post_recovery_hooks"] = postRecoveryHooks
+	}
+	if model.PreRecoveryHookTimeoutSecs != nil {
+		modelMap["pre_recovery_hook_timeout_secs"] = flex.IntValue(model.PreRecoveryHookTimeoutSecs)
+	}
+	if model.PreRecoveryHooks != nil {
+		preRecoveryHooks := []map[string]interface{}{}
+		for _, preRecoveryHooksItem := range model.PreRecoveryHooks {
+			preRecoveryHooksItemMap, err := ResourceIbmBackupRecoveryPreRecoveryHookParamsToMap(&preRecoveryHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			preRecoveryHooks = append(preRecoveryHooks, preRecoveryHooksItemMap)
+		}
+		modelMap["pre_recovery_hooks"] = preRecoveryHooks
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryPostRecoveryHookParamsToMap(model *backuprecoveryv1.PostRecoveryHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["command"] = *model.Command
+	if model.CommandTimeoutSecs != nil {
+		modelMap["command_timeout_secs"] = flex.IntValue(model.CommandTimeoutSecs)
+	}
+	if model.ContainerName != nil {
+		modelMap["container_name"] = *model.ContainerName
+	}
+	if model.WaitForReady != nil {
+		modelMap["wait_for_ready"] = *model.WaitForReady
+	}
+	if model.WaitTimeoutSecs != nil {
+		modelMap["wait_timeout_secs"] = flex.IntValue(model.WaitTimeoutSecs)
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryPreRecoveryHookParamsToMap(model *backuprecoveryv1.PreRecoveryHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["command"] = *model.Command
+	modelMap["container_image"] = *model.ContainerImage
+	if model.ContainerName != nil {
+		modelMap["container_name"] = *model.ContainerName
+	}
+	if model.VolumeMounts != nil {
+		volumeMounts := []map[string]interface{}{}
+		for _, volumeMountsItem := range model.VolumeMounts {
+			volumeMountsItemMap, err := ResourceIbmBackupRecoveryRestoreHookVolumeMountParamsToMap(&volumeMountsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			volumeMounts = append(volumeMounts, volumeMountsItemMap)
+		}
+		modelMap["volume_mounts"] = volumeMounts
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRestoreHookVolumeMountParamsToMap(model *backuprecoveryv1.RestoreHookVolumeMountParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["mount_path"] = *model.MountPath
+	modelMap["name"] = *model.Name
 	return modelMap, nil
 }
