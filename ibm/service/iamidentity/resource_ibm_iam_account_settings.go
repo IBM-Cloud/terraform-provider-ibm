@@ -127,20 +127,17 @@ func ResourceIBMIamAccountSettings() *schema.Resource {
 			"user_mfa": {
 				Type:        schema.TypeList,
 				Optional:    true,
-				Computed:    true,
 				Description: "List of users that are exempted from the MFA requirement of the account.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"iam_id": {
 							Type:        schema.TypeString,
 							Optional:    true,
-							Computed:    true,
 							Description: "The iam_id of the user.",
 						},
 						"mfa": {
 							Type:        schema.TypeString,
 							Optional:    true,
-							Computed:    true,
 							Description: "Defines the MFA requirement for the user. Valid values:  * NONE - No MFA trait set  * TOTP - For all non-federated IBMId users  * TOTP4ALL - For all users  * LEVEL1 - Email-based MFA for all users  * LEVEL2 - TOTP-based MFA for all users  * LEVEL3 - U2F MFA for all users.",
 						},
 						"name": {
@@ -382,6 +379,24 @@ func resourceIBMIamAccountSettingsRead(context context.Context, d *schema.Resour
 		}
 		restrictUserDomains = append(restrictUserDomains, restrictUserDomainsItemMap)
 	}
+
+	// Edge case: The API treats a restrict_user_domains entry with only realm_id as a "clear" command
+	// and returns an empty list afterwards. Re-inject any such "sentinel" entries from prior state so
+	// Terraform does not plan a perpetual addition diff on subsequent applies.
+	if len(restrictUserDomains) == 0 {
+		for _, prior := range d.Get("restrict_user_domains").([]interface{}) {
+			priorEntry := prior.(map[string]interface{})
+			realmID, _ := priorEntry["realm_id"].(string)
+			restrictInvitation, _ := priorEntry["restrict_invitation"].(bool)
+			patterns, _ := priorEntry["invitation_email_allow_patterns"].([]interface{})
+			if realmID != "" && !restrictInvitation && len(patterns) == 0 {
+				// re-inject realm_id so that the plan matches the "sentinel" format
+				restrictUserDomains = append(restrictUserDomains, map[string]interface{}{
+					"realm_id": realmID,
+				})
+			}
+		}
+	}
 	if err = d.Set("restrict_user_domains", restrictUserDomains); err != nil {
 		err = fmt.Errorf("Error setting restrict_user_domains: %s", err)
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_iam_account_settings", "read", "set-restrict_user_domains").GetDiag()
@@ -476,19 +491,23 @@ func resourceIBMIamAccountSettingsUpdate(context context.Context, d *schema.Reso
 	}
 
 	if d.HasChange("user_mfa") {
-		if _, ok := d.GetOk("user_mfa"); ok {
-			var userMfa []iamidentityv1.UserMfa
-			for _, v := range d.Get("user_mfa").([]interface{}) {
-				value := v.(map[string]interface{})
-				userMfaItem, err := ResourceIBMIamAccountSettingsMapToUserMfa(value)
-				if err != nil {
-					return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_iam_account_settings", "update", "parse-user_mfa").GetDiag()
-				}
-				userMfa = append(userMfa, *userMfaItem)
+		// Create userMfa as a non-nil empty array
+		userMfa := make([]iamidentityv1.UserMfa, 0)
+		for _, v := range d.Get("user_mfa").([]interface{}) {
+			value := v.(map[string]interface{})
+			if value["iam_id"] == nil || value["iam_id"].(string) == "" {
+				// Ignore empty entries, to allow for use case of clearing the userMfa
+				continue
 			}
-			updateAccountSettingsOptions.SetUserMfa(userMfa)
+			userMfaItem, err := ResourceIBMIamAccountSettingsMapToUserMfa(value)
+			if err != nil {
+				return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_iam_account_settings", "update", "parse-user_mfa").GetDiag()
+			}
+			// Add the userMfa entry to the array
+			userMfa = append(userMfa, *userMfaItem)
 		}
-
+		// When no entries have been added to userMfa arrary we still want to set it here even though the array is empty, to handle use case of clearing userMfa
+		updateAccountSettingsOptions.SetUserMfa(userMfa)
 		hasChange = true
 	}
 

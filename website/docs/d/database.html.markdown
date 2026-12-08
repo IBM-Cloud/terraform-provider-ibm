@@ -23,6 +23,21 @@ data "ibm_database" "database" {
 }
 ```
 
+### MongoDB Enterprise Sharding Gen2 example
+The following example retrieves information about a MongoDB Enterprise Sharding Gen2 instance and outputs its shard count.
+
+```terraform
+data "ibm_database" "mongo_sharded" {
+  name     = "my-mongo-sharded"
+  location = "ca-mon"
+  service  = "databases-for-mongodb"
+}
+
+output "shard_count" {
+  value = data.ibm_database.mongo_sharded.shards
+}
+```
+
 ## Argument reference
 Review the argument reference that you can specify for your data source. 
 
@@ -39,6 +54,17 @@ In addition to all argument references list, you can access the following attrib
 - `id` - (String) The CRN of the IBM Cloud Databases instance.
 - `guid` - (String) The unique identifier of the IBM Cloud Databases instance.
 - `plan` - (String)  The service plan of the IBM Cloud Databases instance.
+- `shards` - (Integer) The number of shards for a MongoDB Enterprise Edition Sharding Gen2 instance. Only populated for `databases-for-mongodb` with plan `enterprise-sharding-gen2`. Not set for all other services and plans.
+- `maintenance` - (List) Maintenance window configuration. Applicable to Gen2 plans only.
+
+  Nested scheme for `maintenance`:
+  - `window` - (List) Maintenance window schedule.
+
+    Nested scheme for `window`:
+    - `start_time` - (String) Earliest time at which maintenance can begin (`hh:mmZ`).
+    - `days` - (Set of String) Day(s) of the week on which maintenance can run.
+    - `system_assigned` - (Boolean) True when IBM Cloud controls the maintenance schedule.
+
 - `location` - (String)  The location where the IBM Cloud Databases instance is deployed into.
 - `status` - (String)  The status of the IBM Cloud Databases instance.
 - `version` - (String) The database version.
@@ -47,7 +73,24 @@ In addition to all argument references list, you can access the following attrib
    Nested scheme for `platform_options`:
    - `disk_encryption_key_crn`-  (String) The CRN of disk encryption key.
    - `backup_encryption_key_crn`-  (String) The CRN of backup encryption key.
-   
+- `backups` - (List) The backup configuration of the instance. Only populated for Gen2 plans; empty for Classic instances.
+
+  Nested scheme for `backups`:
+  - `preserve` - (Boolean) Whether independent backups, except for on-demand backup copies, persist after the database instance is hard deleted.
+  - `automatic_backups` - (List) Settings for automatic backups.
+
+    Nested scheme for `automatic_backups`:
+    - `copy` - (List) Settings for cross-regional copies of automatic backups.
+
+      Nested scheme for `copy`:
+      - `enabled` - (Boolean) Whether cross-regional copies of automatic backups are created.
+      - `target` - (List) The regions that automatic backup copies are created in.
+
+        Nested scheme for `target`:
+        - `region` - (String) The region the automatic backup copy is created in.     
+        Supported regions and usecases  Please refer [API docs](https://cloud.ibm.com/docs/cloud-databases-gen2?topic=cloud-databases-gen2-independent-backups&interface=terraform#independent-backups-crc).
+
+
 - `auto_scaling` (List)Configure rules to allow your database to automatically increase its resources. Single block of autoscaling is allowed at once.
 
   Nested scheme for `auto_scaling`:
@@ -94,6 +137,34 @@ The following attributes are not supported for Gen2 databases:
 - `auto_scaling` - Auto-scaling configuration is not currently supported for Gen2 databases.
 - `configuration_schema` - Configuration schema is not available for Gen2 databases.
 - `platform_options.backup_encryption_key_crn` - Backup encryption key is not supported for Gen2 databases (only `disk_encryption_key_crn` is supported).
+
+### Gen2 Independent Backups and S2S Authorization
+
+Gen2 database instances support **Independent Backups** — automated backups managed independently of the database instance lifecycle. When a Gen2 instance is configured to use Independent Backups, it requires a service-to-service (S2S) IAM authorization between the database service and the backup storage.
+
+If this authorization is missing or incomplete, Terraform emits a **non-blocking warning** during `plan` or `apply`:
+
+```
+╷
+│ Warning: Database backup authorization required
+│
+│   with data.ibm_database.<name>,
+│
+│ This database uses Independent Backups.
+│ Existing backups remain available for 30 days from their creation date.
+│ Backup creation and management are unavailable until the required service authorization is completed.
+│
+│ Complete the required service authorization to enable backup operations.
+╵
+```
+
+The warning appears only when the instance has Independent Backups configured **and** the required S2S authorizations (`independent_backups` and `resource_group`) are not both `true`. It is suppressed for Classic plans and Gen2 instances not enrolled in Independent Backups.
+
+To resolve the warning, create the required IAM service-to-service authorization between the database service and `databases-independent-backups`. Once both authorizations are in place, the warning will no longer appear.
+### Gen2 Specific Attributes
+The following attributes are only populated for Gen2 instances:
+- `shards` - The live shard count, populated only for `databases-for-mongodb` with plan `enterprise-sharding-gen2`. Returns `1` for a single-shard instance. Not set for any other service or plan.
+- `maintenance` - Maintenance window configuration from instance extensions (only populated for Gen2 instances).
 
 ### Gen2 Example
 ```terraform

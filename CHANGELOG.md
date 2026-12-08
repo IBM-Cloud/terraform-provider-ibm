@@ -1,3 +1,449 @@
+# 2.11.0 (December 8, 2026)
+
+## Bug Fixes
+
+### Cloud Internet Services
+* ibm_cis_mtls multi-zone hostnames, refresh and delete ([7090](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7090))
+
+## Enhancements
+
+### Account Management
+* added ibm_account_traits resource and datasource ([7074](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7074))
+
+### Container Registry
+* added ibm_cr_quota resource, ibm_cr_plan_upgrade action ([7063](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7063))
+
+### General
+* removed stale keys ([7146](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7146))
+
+### Power Systems
+* Update region availability ([7145](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7145))
+
+### Resource Management
+* add ibm_resource_instance_parameters resource ([7069](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7069))
+
+
+# 2.10.1 (November 30, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* Fix failing UT TestDbConfigToMap_membersExcludedAndShardsIncludedForMongodbees ([7122](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7122))
+* `ibm_database_backups` data source: return an empty list ([]) when no database backups are found (Classic and Gen2) ([7123](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7123))
+* [Terraform] Automatic backups configuration ([7057](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7057))
+
+## Enhancements
+
+### General
+* bump actions/setup-python from 5 to 7 ([7097](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7097))
+* bump actions/setup-go from 5 to 7 ([6904](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6904))
+* bump actions/checkout from 5.0.1 to 7.0.1 ([6908](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6908))
+
+## Documentation
+
+### Cloud Databases
+* Update doc links ([7125](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7125))
+
+## Build System
+
+### General
+* use Go version from go.mod in workflows ([7131](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7131))
+
+
+# 2.10.0 (November 19, 2026)
+
+## Bug Fixes
+
+### Backup/Recovery
+* omit datamover_hostport_number when unset for kubernetes source registration ([7118](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7118))
+
+## Enhancements
+
+### CD Toolchain
+* add support for github app auth ([7113](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7113))
+
+### Kubernetes
+* Add a new `delete-openshift-registry-cos-bucket` attribute to cluster deletion ([7101](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7101))
+
+
+# 2.10.0-beta0 (November 16, 2026)
+
+## Bug Fixes
+
+### Backup/Recovery
+* add correctly spelled auto_protection_group_id on backup recovery source registration ([7105](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7105))
+
+### VPC Infrastructure
+* stable network_attachments on ibm_is_bare_metal_server ([7100](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7100))
+
+## Enhancements
+
+### Backup/Recovery
+* enable TLS verification for connector client by default ([7098](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7098))
+
+### General
+* bump go.opentelemetry.io/otel/trace from 1.44.0 to 1.47.0 ([7111](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7111))
+
+
+# 2.9.0 (November 5, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* Fix unit tests related to remote_leader_id and shards ([7059](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7059))
+* Doc Update: Fixed classic db examples and replaced etcd database ([7045](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7045))
+
+### DNS Services
+* added support for new enum combination in GLB monitoring expected codes ([6926](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6926))
+
+### Global Tagging
+* Remove deletion of tags after detaching tags operation ([7075](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7075))
+
+### IAM
+* apply authorization policy description ([7067](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7067))
+
+### Power Systems
+* Ibmi pha fsm license ([7084](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7084))
+
+## Enhancements
+
+### Activity Tracker
+* make targets and routes data sources tolerate missing API fields ([7094](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7094))
+
+### Cloud Databases
+* support point-in-time restore and retention for Gen2 ibm_database ([7031](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7031))
+* Revert "feat(database): support point-in-time restore and retention for Gen2 ibm_database (#7031)" ([7088](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7088))
+* Adding support for Customer maintenance window for Gen2 instances ([7016](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7016))
+* support MongoSync migration to Gen2 via remote_leader_id ([7080](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7080))
+* Feat 3709: [Terraform] Support for single member databases ([6985](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6985))
+
+### Configuration Aggregator
+* added regions support in config_aggregator_settings datasource ([7087](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7087))
+* Config Aggregator: add Update support for realtime_config_enabled ([7093](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7093))
+
+### Context Based Restrictions
+* added a cbr rule etag refresh acceptance test ([7021](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7021))
+
+### Direct Link
+* support BGP MD5 authentication keys ([7076](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7076))
+
+### General
+* bump github.com/go-jose/go-jose/v4 from 4.1.4 to 4.1.6 ([7082](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7082))
+* bump github/issue-labeler from 3.4 to 3.5 ([6983](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6983))
+
+### Kubernetes
+* reload action fro VSIs and Baremetals reload ([7072](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7072))
+
+### Secrets Manager
+* Update Admin token ([7085](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7085))
+* add destinations feature ([7089](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7089))
+
+### Transit Gateway
+* tgw188 - drsaas changes ([6946](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6946))
+
+## Documentation
+
+### Cloud Databases
+* Remove enterprisedb reference from Terraform doc ([7092](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7092))
+
+## Build System
+
+### General
+* run IBM detect-secrets on pull requests and master builds ([7037](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7037))
+
+
+# 2.8.2 (October 30, 2026)
+
+## Bug Fixes
+
+### General
+* ignore case when dropping IC_ENV_TAGS tags on read ([7079](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7079))
+
+## Enhancements
+
+### Configuration Aggregator
+* configuration aggregator update for settings and resource_collection_status apis ([7081](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7081))
+
+
+
+# 2.8.1 (October 28, 2026)
+
+## Bug Fixes
+
+### Red Hat AI Inference
+* do not add IC_ENV_TAGS tags to the plan of ibm_rhaii_project ([7077](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7077))
+
+### VPC Infrastructure
+* fix is_share source delete failing after replica delete ([7064](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7064))
+
+## Enhancements
+
+### Cloud Monitoring
+* added ibm_cloud_monitoring_api_token data source ([7065](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7065))
+
+## Documentation
+
+### General
+* update service endpoint environment variables ([7068](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7068))
+
+
+
+# 2.8.0 (October 15, 2026)
+
+## Bug Fixes
+
+### IAM
+* IAM Identity: create IAM key files with 0600 permissions ([7053](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7053))
+
+## Enhancements
+
+### Red Hat AI Inference
+* added support for Red Hat AI Inference ([7051](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7051))
+
+### VPC Infrastructure
+* added id in vpc vpn gateways data source ([7056](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7056))
+* added support for vpc regional vpn ([6940](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6940))
+
+
+# 2.7.0 (October 7, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* resolve enterprise-sharding-gen2 read returning empty version and groups ([7032](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7032))
+* pass plan argument to getDatabaseTypeFromResourceID in Gen2 replica promotion ([7039](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7039))
+* stop ICD readiness poll on a persistent 404 ([7047](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7047))
+* skip Gen1 SDK-based configuration validation for Gen2 plans ([7008](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7008))
+* Use standard-gen2 plan for gen2 test case, fix the build ([7041](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7041))
+* poll ICD readiness after active state and bound by timeout ([7035](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7035))
+
+### Event Notifications
+* fix for sms and email subscriptions to manage invitee via invited parameter ([7013](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7013))
+* Fix for Subscription resources provider regression issue ([7048](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7048))
+
+### Event Streams
+* Add Gen2 support to Event Streams topic data source/resource ([7026](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7026))
+
+### General
+* fixed contributing, security and custom service endpoints documents ([7019](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7019))
+
+### Power Systems
+* Bug pi dhcp enable ([7028](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7028))
+
+### VPC Infrastructure
+* fixed vpc instance profile(s) test ([7018](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7018))
+* fix prevent incremental_rule_update false to null drift in ibm_is_network_acl ([7036](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7036))
+* remove forcenew from vpc subnet routing table schema ([7046](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7046))
+* added support for vpc volume, snapshots software attachments ([6675](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6675))
+
+
+## Enhancements
+
+### Backup/Recovery
+* fix and validate 3-2-1 vault failover and recovery scan resources ([7006](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7006))
+
+### Cloud Databases
+* Support scale beyond one shard for MongoDB EES Gen2 ([7004](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7004))
+* add read-only replica support for Gen2 instances (Gen1 and Gen2 sources) ([7017](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7017))
+* Implement Gen2 Support for `ibm_database_task/tasks` datasource ([6821](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6821))
+* Adding support for elasticsearch standard plan in Gen2 ([7015](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7015))
+* Added the Documentation for Available Gen2 datasources ([7005](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7005))
+* Doc Update: Add plan by service table and mongodb gen2 example ([7022](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7022))
+
+### Code Engine
+* bump SDK, suppress quantity diffs, add persistent data store fields, and update docs ([6994](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6994))
+
+### General
+* bump google.golang.org/grpc from 1.83.1 to 1.83.2 ([6991](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6991))
+* update purego version ([7009](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7009))
+
+### Power Systems
+* Enable NSG In Private ([7027](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7027))
+* add force_enable to pi_metadata_service ([7029](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7029))
+
+### Secrets Manager
+* Handle blank line in certificate chain ([7034](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7034))
+
+### Transit Gateway
+* Add support for redundant global TGWs in TransitGateway ([6959](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6959))
+
+# 2.6.2 (September 16, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* resolve backend plan during import for Gen2 instances ([7000](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7000))
+
+
+## Enhancements
+
+### Context Based Restrictions
+* add instance address type ([6990](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6990))
+
+### VPC Infrastructure
+* added custom diff for tags in ibm_is_private_path_service_gateway ([6999](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6999))
+* added custom diff on vpc resources for env tags ([7001](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7001))
+
+# 2.6.1 (September 10, 2026)
+
+## Bug Fixes
+
+### IAM
+* IAM Identity - Fix empty user_mfa when updating account settings ([6818](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6818))
+
+
+## Enhancements
+
+### Cloud Databases
+* Revert "Support scale beyond one shard for MongoDB EES Gen2 (#6978)" ([6978](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6978))
+
+### Kubernetes
+* added cluster name support in vpc container cluster ([6992](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6992))
+
+# 2.6.0 (September 8, 2026)
+
+## Bug Fixes
+
+### Backup/Recovery
+* correct subcategory from 'IBM Backup Recovery API' to 'IBM Backup Recovery' in docs ([6971](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6971))
+
+### Cloud Databases
+* use placeholder constants for passwords in tests and docs ([6965](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6965))
+* Feat 2857:Implement Gen2 Support for `ibm_database_backup` and `ibm_database_backups` Data Sources ([6951](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6951))
+* Support scale beyond one shard for MongoDB EES Gen2 ([6978](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6978))
+* Feat 3817: Validate S2S authorization for Gen2 Services ([6980](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6980))
+
+### Cloud Internet Services
+* resolve perpetual diff, apply crash, and schema mismatches ([6958](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6958))
+
+### General
+* fixed go.sum entries ([6987](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6987))
+
+### IAM
+* Removed the Error return if an user is found as an ACTIVE member ([6962](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6962))
+* update API key code ([6836](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6836))
+
+### VPC Infrastructure
+* treat unhealthy as a pending state when waiting for instance group health ([6936](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6936))
+* added support for vpc instance reinitialization ([6938](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6938))
+
+
+## Enhancements
+
+### Cloud Databases
+* allow Classic backup restore into Gen2 instances ([6974](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6974))
+* support 'configuration' attribute in Gen2 ([6954](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6954))
+
+### Privileged Access Gateway
+* Increased provisioning timout ([6968](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6968))
+
+### General
+* bump google.golang.org/grpc from 1.79.3 to 1.83.1 ([6981](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6981))
+
+### Kubernetes
+* added cluster name support in container cluster ([6988](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6988))
+
+### Partner Center Sell
+* add new parameters to Global Catalog metada ([6957](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6957))
+
+### Secrets Manager
+* SM instance management service ([6966](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6966))
+
+### VPC Infrastructure
+* BM-capacity, zones in profiles ([6961](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6961))
+* add minimum_provisioned_size to ibm_is_image ([6972](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6972))
+* added tag support for private path services gateway ([6948](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6948))
+* added asymmetric routing for nlb ([6977](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6977))
+* remove supported vcpu count with backward support ([6986](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6986))
+* prevent ibm_is_share data source panic on missing share id ([6984](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6984))
+
+
+## Tests
+
+### Cloudant
+* add acceptance tests for cloudant gen2 ([6964](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6964))
+
+# 2.5.0 (August 5, 2026)
+
+## Bug Fixes
+
+### Cloud Databases
+* Adding the flex host_flavors ([6900](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6900))
+* support enterprise-sharding-gen2 plan for mongodb ([6933](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6933))
+
+### Cloud Object Storage
+* fix COS bucket replacement on import with key_protect ([6901](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6901))
+
+### Cloudant
+* Add IBM Cloudant Gen 2 plan support ([6916](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6916))
+
+### IAM
+* IAM Identity: Fix restrict user domains ([6853](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6853))
+* validate invited users ([6902](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6902))
+
+### Power Systems
+* Fix Allow Remote Restart ([6896](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6896))
+
+
+## Enhancements
+
+### Cloud Databases
+* Allow enterprise-gen2 plan for provisioning databases in gen2 using Terraform ([6913](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6913))
+* expand the host_flavor validation and docs for Gen2 flavors ([6932](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6932))
+
+### IAM
+* Ensure an assignment is retryable when ends in a failed state. A destroy/create is unnecessary ([6911](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6911))
+
+
+## Code Refactoring
+
+### Power Systems
+* Refactor Network interface ([6929](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6929))
+
+
+
+# 2.5.0-beta0 (July 23, 2026)
+
+## Bug Fixes
+
+### Backup/Recovery
+* add api support for connector agent ([6778](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6778))
+
+### IAM
+* IAM Identity preferences support ([6803](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6803))
+
+### Partner Center Sell
+* deployment-metadata-other-bug-fix ([6894](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6894))
+
+### Secrets Manager
+* Fix SM tests after server validation changes ([6887](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6887))
+
+### VPC Infrastructure
+* Add checks before setting availability policy attributes  instance data source ([6889](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6889))
+* update inline rule logic to avoid rule deletion in case of patch ([6899](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6899))
+
+
+## Enhancements
+
+### Backup/Recovery
+* added new ocp changes ([6897](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6897))
+
+### General
+* bump golang.org/x/crypto from 0.51.0 to 0.52.0 ([6893](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6893))
+
+### IAM
+* enable idp sharing ([6878](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6878))
+
+### Kubernetes
+* handle ROKS BM VNI floating, and attachment list order changes properly ([6891](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6891))
+
+### VPC Infrastructure
+* added support for instance software attachments ([6895](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6895))
+* AMD Turin Based Profiles ([6883](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6883))
+* support mTLS for ALB ([6882](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6882))
+* support for vpc application Load Balancer (ALB) http bundle ([6859](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/6859))
+
+
 # 2.4.0 (July 1, 2026)
 
 ## Bug Fixes
