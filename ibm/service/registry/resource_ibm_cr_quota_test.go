@@ -48,7 +48,7 @@ func TestAccIBMCrQuotaRequiresOneQuota(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccCrQuotaConfig(""),
-				ExpectError: regexp.MustCompile("Set at least one of storage_megabytes or traffic_megabytes"),
+				ExpectError: regexp.MustCompile(`At least one attribute out of`),
 			},
 		},
 	})
