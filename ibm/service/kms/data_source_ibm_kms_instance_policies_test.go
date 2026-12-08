@@ -35,7 +35,7 @@ func TestAccIBMKmsDataSourceInstancePolicy_basicNew(t *testing.T) {
 
 func testAccCheckIBMKmsDataSourceInstancePolicyConfigNew(instanceName string, interval_month int, dadenabled, metricEnable, kciaEnable bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
@@ -43,7 +43,7 @@ func testAccCheckIBMKmsDataSourceInstancePolicyConfigNew(instanceName string, in
 	}
 
 	resource "ibm_kms_instance_policies" "test2" {
-		instance_id = "${ibm_resource_instance.kp_instance.guid}"
+		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 			rotation {
 				enabled = true
 				interval_month = %d
@@ -94,7 +94,7 @@ func testAccCheckIBMKmsDataSourceInstancePolicyWithPolicyType(instanceName strin
 		default = "rotation"
 	}
 
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
@@ -102,7 +102,7 @@ func testAccCheckIBMKmsDataSourceInstancePolicyWithPolicyType(instanceName strin
 	}
 
 	resource "ibm_kms_instance_policies" "test2" {
-		instance_id = "${ibm_resource_instance.kp_instance.guid}"
+		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 			rotation {
 				enabled = %t
 				interval_month = %d

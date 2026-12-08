@@ -229,9 +229,12 @@ func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 	if keyRingID := d.Get("key_ring_id").(string); keyRingID != "" {
 		opts.XKmsKeyRing = &keyRingID
 	}
-	key, _, err := kpAPI.CreateKeyWithContext(ctx, opts)
+	key, resp, err := kpAPI.CreateKeyWithContext(ctx, opts)
 	if err != nil {
-		return diag.FromErr(flex.FmtErrorf("[ERROR] Error while creating key: %s", err))
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error creating key %s: %q", keyData["name"].(string), reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error creating key: %s", err)
 	}
 
 	d.SetId(*key.Resources[0].Crn)

@@ -394,3 +394,33 @@ func FlattenInstancePolicies(policies *kp.GetInstancePoliciesOneOfGetMultipleIns
 	}
 	return out
 }
+
+// getKMSReasonCode extracts the first reason code from the KMS error response body if present.
+func getKMSReasonCode(resp *core.DetailedResponse) string {
+	if resp == nil {
+		return ""
+	}
+	var errResp struct {
+		Resources []struct {
+			Reasons []struct {
+				Code string `json:"code"`
+			} `json:"reasons"`
+		} `json:"resources"`
+	}
+
+	var data []byte
+	if len(resp.RawResult) > 0 {
+		data = resp.RawResult
+	} else if resp.Result != nil {
+		data, _ = json.Marshal(resp.Result)
+	}
+
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &errResp); err == nil {
+			if len(errResp.Resources) > 0 && len(errResp.Resources[0].Reasons) > 0 {
+				return errResp.Resources[0].Reasons[0].Code
+			}
+		}
+	}
+	return ""
+}

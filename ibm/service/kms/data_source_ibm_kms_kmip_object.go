@@ -151,10 +151,14 @@ func dataSourceIBMKmsKMIPObjectRead(ctx context.Context, d *schema.ResourceData,
 	}
 
 	oOpts := kpAPI.NewGetKmipObjectOptions(adapterNameOrID, instanceID, objectID)
-	oResp, _, err := kpAPI.GetKmipObjectWithContext(ctx, oOpts)
+	oResp, resp, err := kpAPI.GetKmipObjectWithContext(ctx, oOpts)
 	if err != nil {
-		return diag.FromErr(err)
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error obtaining kmip object %s: %q", objectID, reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error obtaining kmip object: %s", err)
 	}
+
 	object := oResp.Resources[0]
 
 	err = populateKMIPObjectSchemaDataFromStruct(d, object)

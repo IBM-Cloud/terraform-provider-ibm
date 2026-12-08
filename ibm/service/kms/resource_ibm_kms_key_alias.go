@@ -5,17 +5,18 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func ResourceIBMKmskeyAlias() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKmsKeyAliasCreate,
-		Delete:   resourceIBMKmsKeyAliasDelete,
-		Read:     resourceIBMKmsKeyAliasRead,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIBMKmsKeyAliasCreate,
+		DeleteContext: resourceIBMKmsKeyAliasDelete,
+		ReadContext:   resourceIBMKmsKeyAliasRead,
+		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"instance_id": {
@@ -57,51 +58,64 @@ func ResourceIBMKmskeyAlias() *schema.Resource {
 	}
 }
 
-func resourceIBMKmsKeyAliasCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKeyAliasCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
 	aliasName := d.Get("alias").(string)
 	var id string
+	// if key_id was used, use the key get call
 	if v, ok := d.GetOk("key_id"); ok {
 		id = v.(string)
-		d.Set("key_id", id)
+	}
+
+	// if existing alias was used, use key search call
+	if v, ok := d.GetOk("existing_alias"); ok {
+		alias := v.(string)
+		if keyID, err := getKeyIdFromAlias(ctx, kpAPI, instanceID, alias); err != nil {
+			return diag.FromErr(err)
+		} else {
+			id = keyID
+		}
+	}
+
+	keyResp, _, err := kpAPI.GetKeyWithContext(ctx, kpAPI.NewGetKeyOptions(id, instanceID))
+	if err != nil {
+		diag.Errorf("[ERROR] Get Key failed with error: %s", err)
+	} else if len(keyResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Create alias returned %d resources, expected 1", len(keyResp.Resources))
+	}
+
+	_, resp, err := kpAPI.CreateKeyAliasWithContext(ctx, kpAPI.NewCreateKeyAliasOptions(id, aliasName, instanceID))
+	if err != nil {
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error while creating alias %s for key %s: %q", aliasName, id, reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error while creating alias %s for key %s: %s", aliasName, id, err)
+	}
+
+	d.SetId(fmt.Sprintf("%s:alias:%s", aliasName, *keyResp.Resources[0].Crn))
+	if v, ok := d.GetOk("key_id"); ok {
+		d.Set("key_id", v.(string))
 	}
 	if v, ok := d.GetOk("existing_alias"); ok {
-		id = v.(string)
+		d.Set("existing_alias", v.(string))
 	}
-	aliasResp, _, err := kpAPI.CreateKeyAliasWithContext(context.Background(), kpAPI.NewCreateKeyAliasOptions(id, aliasName, instanceID))
-	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while creating alias name for the key: %s", err)
-	}
-	if len(aliasResp.Resources) != 1 {
-		return flex.FmtErrorf("[ERROR] Create alias returned %d resources, expected 1", len(aliasResp.Resources))
-	}
-	stkey := aliasResp.Resources[0]
-	keyResp, _, err := kpAPI.GetKeyWithContext(context.Background(), kpAPI.NewGetKeyOptions(*stkey.KeyID, instanceID))
-	if err != nil {
-		return flex.FmtErrorf("[ERROR] Get Key failed with error: %s", err)
-	}
-	if len(keyResp.Resources) != 1 {
-		return flex.FmtErrorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
-	}
-	d.SetId(fmt.Sprintf("%s:alias:%s", *stkey.Alias, *keyResp.Resources[0].Crn))
-
-	return resourceIBMKmsKeyAliasRead(d, meta)
+	return resourceIBMKmsKeyAliasRead(ctx, d, meta)
 }
 
-func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKeyAliasRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	id := strings.Split(d.Id(), ":alias:")
 	if len(id) < 2 {
-		return flex.FmtErrorf("[ERROR] Incorrect ID %s: Id should be a combination of keyAlias:alias:keyCRN", d.Id())
+		return diag.Errorf("[ERROR] Incorrect ID %s: Id should be a combination of keyAlias:alias:keyCRN", d.Id())
 	}
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(id[1])
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	keyResp, resp, err := kpAPI.GetKeyWithContext(context.Background(), kpAPI.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
@@ -109,10 +123,10 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 			d.SetId("")
 			return nil
 		}
-		return flex.FmtErrorf("[ERROR] Get Key failed with error while reading policies: %s", err)
+		return diag.Errorf("[ERROR] Get Key failed with error while reading policies: %s", err)
 	}
 	if len(keyResp.Resources) != 1 {
-		return flex.FmtErrorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
+		return diag.Errorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
 	}
 	key := keyResp.Resources[0]
 	if key.State != nil && *key.State == 5 { // Refers to Deleted state of the Key
@@ -131,19 +145,36 @@ func resourceIBMKmsKeyAliasRead(d *schema.ResourceData, meta interface{}) error 
 	return nil
 }
 
-func resourceIBMKmsKeyAliasDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKeyAliasDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	id := strings.Split(d.Id(), ":alias:")
 	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(id[1])
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	resp, err1 := kpAPI.DeleteKeyAliasWithContext(context.Background(), kpAPI.NewDeleteKeyAliasOptions(keyid, id[0], instanceID))
 	if err1 != nil {
 		if resp != nil && resp.StatusCode == 404 {
 			return nil
 		}
-		return flex.FmtErrorf(" failed to Destroy alias with error: %s", err1)
+		return diag.Errorf("[ERROR] Delete Key alias failed to Destroy with error: %s", err1)
 	}
 	return nil
+}
+
+func getKeyIdFromAlias(ctx context.Context, kpAPI *kp.IbmKeyProtectApiV2, instanceID, alias string) (string, error) {
+	ko := &kp.GetKeysOptions{
+		BluemixInstance: &instanceID,
+	}
+	searchTerm := fmt.Sprintf("alias:%s", alias)
+	ko.Search = &searchTerm
+	keys, _, err := kpAPI.GetKeysWithContext(ctx, ko)
+	if err != nil {
+		return "", err
+	}
+	if len(keys.Resources) != 1 {
+		return "", fmt.Errorf("[ERROR] Create alias returned %d resources, expected 1", len(keys.Resources))
+	}
+	key := keys.Resources[0]
+	return *key.ID, nil
 }

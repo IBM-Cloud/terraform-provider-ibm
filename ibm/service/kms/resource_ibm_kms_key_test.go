@@ -8,7 +8,6 @@ import (
 	"math/rand"
 	"regexp"
 	"testing"
-
 	"time"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
@@ -74,6 +73,7 @@ func TestAccIBMKMSResource_basic(t *testing.T) {
 		},
 	})
 }
+
 func TestAccIBMKMSHPCSResource_basic(t *testing.T) {
 	t.Skip()
 	hpcskeyName := fmt.Sprintf("hpcs_%d", acctest.RandIntRange(10, 100))
@@ -94,7 +94,6 @@ func TestAccIBMKMSHPCSResource_basic(t *testing.T) {
 
 // Test for valid expiration date for create key operation
 func TestAccIBMKMSResource_ValidExpDate(t *testing.T) {
-
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 

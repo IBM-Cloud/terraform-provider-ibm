@@ -18,12 +18,13 @@ import (
 
 func ResourceIBMkey() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKeyCreate,
-		Read:     resourceIBMKeyRead,
-		Update:   resourceIBMKeyUpdate,
-		Delete:   resourceIBMKeyDelete,
-		Exists:   resourceIBMKeyExists,
-		Importer: &schema.ResourceImporter{},
+		Create:             resourceIBMKeyCreate,
+		Read:               resourceIBMKeyRead,
+		Update:             resourceIBMKeyUpdate,
+		Delete:             resourceIBMKeyDelete,
+		Exists:             resourceIBMKeyExists,
+		DeprecationMessage: "Use resource.ibm_kms_key instead.",
+		Importer:           &schema.ResourceImporter{},
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(60 * time.Minute),
 			Update: schema.DefaultTimeout(60 * time.Minute),

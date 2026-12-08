@@ -13,6 +13,7 @@ import (
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -20,11 +21,11 @@ var resourceIBMKmsKMIPAdapterValidProfiles = []string{"native_1.0"}
 
 func ResourceIBMKmsKMIPAdapter() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKmsKMIPAdapterCreate,
-		Read:     resourceIBMKmsKMIPAdapterRead,
-		Delete:   resourceIBMKmsKMIPAdapterDelete,
-		Exists:   resourceIBMKmsKMIPAdapterExists,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIBMKmsKMIPAdapterCreate,
+		ReadContext:   resourceIBMKmsKMIPAdapterRead,
+		DeleteContext: resourceIBMKmsKMIPAdapterDelete,
+		Exists:        resourceIBMKmsKMIPAdapterExists,
+		Importer:      &schema.ResourceImporter{},
 		Schema: map[string]*schema.Schema{
 			"endpoint_type": {
 				Type:         schema.TypeString,
@@ -104,18 +105,18 @@ func resourceIBMKmsKMIPAdapterProfileToProfileFunc(client *kp.IbmKeyProtectApiV2
 	return nil, errors.New("problem creating Profile Data")
 }
 
-func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKMIPAdapterCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	data, instanceID, err := ExtractAndValidateKMIPAdapterDataFromSchema(d, meta)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	kmipObject, err := kpAPI.NewCreateKMIPAdapterObject(*data.Profile)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	kmipObject.Name = data.Name
 	kmipObject.Description = data.Description
@@ -124,59 +125,61 @@ func resourceIBMKmsKMIPAdapterCreate(d *schema.ResourceData, meta interface{}) e
 
 	md, err := kpAPI.NewCollectionMetadata("application/vnd.ibm.kms.kmip_adapter+json", 1)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	opts := kpAPI.NewCreateKmipAdapterOptions(instanceID, md, resources)
 
-	collection, _, err := kpAPI.CreateKmipAdapter(opts)
+	_, resp, err := kpAPI.CreateKmipAdapter(opts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while creating KMIP adapter: %s", err)
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error creating kmip adapter %s: %q", *data.Name, reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error creating kmip adapter: %s", err)
 	}
-	kmipAdapter := collection.Resources[0]
-	return populateKMIPAdapterSchemaDataFromStruct(d, &kmipAdapter, instanceID)
+	return resourceIBMKmsKMIPAdapterRead(ctx, d, meta)
 }
 
 // TODO: Change this to a ReadCOntext func
-func resourceIBMKmsKMIPAdapterRead(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKMIPAdapterRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID, adapterID, err := splitAdapterID(d.Id())
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	if strings.Contains(kpAPI.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
 	}
-	// TODO: Change this to use context
-	ctx := context.Background()
 	opts := kpAPI.NewGetKmipAdapterOptions(adapterID, instanceID)
 	collection, _, err := kpAPI.GetKmipAdapterWithContext(ctx, opts)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	adapter := collection.Resources[0]
-	return populateKMIPAdapterSchemaDataFromStruct(d, &adapter, instanceID)
+	if err := populateKMIPAdapterSchemaDataFromStruct(d, &adapter, instanceID); err != nil {
+		return diag.FromErr(err)
+	}
+	return nil
 }
 
-func resourceIBMKmsKMIPAdapterDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKMIPAdapterDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := d.Get("instance_id").(string)
 	_, adapterID, err := splitAdapterID(d.Id())
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	ctx := context.Background()
 	opts := kpAPI.NewGetKmipObjectsOptions(adapterID, instanceID)
 	objects, _, err := kpAPI.GetKmipObjectsWithContext(ctx, opts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Failed to fetch KMIP objects associated with adapter '%s' for deletion: %v", adapterID, err)
+		return diag.Errorf("[ERROR] Failed to fetch KMIP objects associated with adapter '%s' for deletion: %v", adapterID, err)
 	}
 
 	for _, object := range objects.Resources {
@@ -189,7 +192,7 @@ func resourceIBMKmsKMIPAdapterDelete(d *schema.ResourceData, meta interface{}) e
 				continue
 			}
 
-			return flex.FmtErrorf(
+			return diag.Errorf(
 				"[ERROR] Failed to delete KMIP object associated with adapter (%s): %s",
 				adapterID,
 				err,
@@ -197,9 +200,10 @@ func resourceIBMKmsKMIPAdapterDelete(d *schema.ResourceData, meta interface{}) e
 		}
 	}
 	delAptOpts := kpAPI.NewDeleteKmipAdapterOptions(adapterID, instanceID)
-	_, err = kpAPI.DeleteKmipAdapterWithContext(ctx, delAptOpts)
-
-	return err
+	if _, err = kpAPI.DeleteKmipAdapterWithContext(ctx, delAptOpts); err != nil {
+		return diag.FromErr(err)
+	}
+	return nil
 }
 
 func resourceIBMKmsKMIPAdapterExists(d *schema.ResourceData, meta interface{}) (bool, error) {

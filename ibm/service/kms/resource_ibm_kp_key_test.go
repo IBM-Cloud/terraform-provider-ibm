@@ -5,9 +5,11 @@ package kms_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/kms"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
@@ -16,7 +18,10 @@ func TestAccIBMKpResource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
-
+	r := kms.ResourceIBMkey()
+	if !strings.Contains(r.DeprecationMessage, "Use resource.ibm_kms_key instead.") {
+		t.Errorf("unexpected resource deprecation message: %q", r.DeprecationMessage)
+	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -32,18 +37,13 @@ func TestAccIBMKpResource_basic(t *testing.T) {
 }
 
 func testAccCheckIBMKpResourceConfig(instanceName, KeyName string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+	%s
 	  resource "ibm_kp_key" "test" {
-		key_protect_id = "${ibm_resource_instance.kp_instance.guid}"
+		key_protect_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
 	}
 	
-`, addPrefixToResourceName(instanceName), KeyName)
+`, kmsInstanceConfig(instanceName), KeyName))
 }

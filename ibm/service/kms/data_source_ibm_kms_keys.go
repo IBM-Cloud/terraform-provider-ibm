@@ -60,7 +60,6 @@ func DataSourceIBMKMSkeys() *schema.Resource {
 				Type:          schema.TypeString,
 				Optional:      true,
 				Description:   "The name of the key to be fetched",
-				AtLeastOneOf:  []string{"alias", "key_id", "key_name"},
 				ConflictsWith: []string{"key_id"},
 			},
 			"limit": {
@@ -84,14 +83,12 @@ func DataSourceIBMKMSkeys() *schema.Resource {
 				Type:          schema.TypeString,
 				Optional:      true,
 				Description:   "The name of the key to be fetched",
-				AtLeastOneOf:  []string{"key_name", "key_id", "alias"},
 				ConflictsWith: []string{"key_id"},
 			},
 			"key_id": {
 				Type:          schema.TypeString,
 				Optional:      true,
 				Description:   "The ID of the key to look for",
-				AtLeastOneOf:  []string{"alias", "key_id", "key_name"},
 				ConflictsWith: []string{"key_name", "alias"},
 			},
 			"endpoint_type": {

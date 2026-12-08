@@ -25,6 +25,7 @@ import (
 
 func TestAccIBMKMSKMIPClientCertResource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
 	myCert, err := generateSelfSignedCertificate()
 	if err != nil {
 		t.Error(err)
@@ -37,7 +38,7 @@ func TestAccIBMKMSKMIPClientCertResource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",
@@ -61,6 +62,7 @@ func TestAccIBMKMSKMIPClientCertResource_basic(t *testing.T) {
 
 func TestAccIBMKMSKMIPClientCertResource_DuplicateCertError(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
 	myCert, err := generateSelfSignedCertificate()
 	if err != nil {
 		t.Error(err)
@@ -73,7 +75,7 @@ func TestAccIBMKMSKMIPClientCertResource_DuplicateCertError(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",
@@ -104,6 +106,7 @@ func TestAccIBMKMSKMIPClientCertResource_DuplicateCertError(t *testing.T) {
 
 func TestAccIBMKMSKMIPClientCertResource_InvalidCert(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -112,7 +115,7 @@ func TestAccIBMKMSKMIPClientCertResource_InvalidCert(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",
@@ -137,6 +140,7 @@ func TestAccIBMKMSKMIPClientCertResource_InvalidCert(t *testing.T) {
 
 func TestAccIBMKMSKMIPClientCertResource_DuplicateNameError(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
 	myCert, err := generateSelfSignedCertificate()
 	if err != nil {
 		t.Error(err)
@@ -153,7 +157,7 @@ func TestAccIBMKMSKMIPClientCertResource_DuplicateNameError(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",

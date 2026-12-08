@@ -173,14 +173,14 @@ func TestAccIBMKMSInstancePolicy_invalid_interval_check(t *testing.T) {
 
 func testAccCheckIBMKmsInstancePolicyStandardConfigCheck(instanceName string, rotation_interval int, dual_auth_delete bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
 	  }
 	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		rotation {
 			enabled = true
 			interval_month = %d
@@ -194,115 +194,114 @@ func testAccCheckIBMKmsInstancePolicyStandardConfigCheck(instanceName string, ro
 
 func testAccCheckIBMKmsInstancePolicyDualAuthCheck(instanceName string, dual_auth_delete bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
 	  }
-	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+	resource "ibm_kms_instance_policies" "test" {
+		instance_id = ibm_resource_instance.kms_instance.guid
 		  dual_auth_delete {
 			enabled = %t
 		  }
-	  }
+	}
 `, addPrefixToResourceName(instanceName), dual_auth_delete)
 }
 
 func testAccCheckIBMKmsInstancePolicyWithKey(instanceName string, metrics bool, rotation int, keyName string) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
-	  }
-	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
-		  metrics {
-			  enabled = %t
-		  }
+	}
+	resource "ibm_kms_instance_policies" "test" {
+		instance_id = ibm_resource_instance.kms_instance.guid
+			metrics {
+				enabled = %t
+			}
 		  rotation {
 			enabled = true
 			interval_month = %d
 		  }
-		}
-		resource "ibm_kms_key" "test" {
+	}
+	resource "ibm_kms_key" "test" {
 			instance_id = ibm_kms_instance_policies.test.instance_id
 			key_name       = "%s"
 			standard_key   = false
-		}
-		data "ibm_kms_key_policies" "test2" {
+	}
+	data "ibm_kms_key_policies" "test2" {
 			instance_id = ibm_kms_key.test.instance_id
 			key_id = ibm_kms_key.test.key_id
-		}
+	}
 `, addPrefixToResourceName(instanceName), metrics, rotation, keyName)
-
 }
 
 func testAccCheckIBMKmsInstancePolicyRotationCheck(instanceName string, rotation_interval int) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
 	  }
-	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+	resource "ibm_kms_instance_policies" "test" {
+		instance_id = ibm_resource_instance.kms_instance.guid
 		  rotation {
 			enabled = true
 			interval_month = %d
 		  }
-	  }
+	}
 
 `, addPrefixToResourceName(instanceName), rotation_interval)
 }
 
 func testAccCheckIBMKmsInstancePolicyMetricCheck(instanceName string, metric bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
-	  }
-	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+	}
+	resource "ibm_kms_instance_policies" "test" {
+		instance_id = ibm_resource_instance.kms_instance.guid
 		  metrics {
 			enabled = %t
 		  }
-	  }
+	}
 `, addPrefixToResourceName(instanceName), metric)
 }
 
 func testAccCheckIBMKmsInstancePolicyKciaCheck(instanceName string, kcia bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
-	  }
-	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+	}
+	resource "ibm_kms_instance_policies" "test" {
+		instance_id = ibm_resource_instance.kms_instance.guid
 		  key_create_import_access {
 			enabled = %t
 		  }
-	  }
+	}
 `, addPrefixToResourceName(instanceName), kcia)
 }
 
 func testAccCheckIBMKmsInstancePolicyKciaWithAtttributesCheck(instanceName string, kcia bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
 		location = "us-south"
 	  }
 	  resource "ibm_kms_instance_policies" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		  key_create_import_access {
 			enabled = %t
 			create_root_key     = true

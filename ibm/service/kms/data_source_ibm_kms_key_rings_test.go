@@ -33,13 +33,8 @@ func TestAccIBMKMSKeyRingDataSource_basic(t *testing.T) {
 }
 
 func testAccCheckIBMKmsKeyRingDataSourceConfig(instanceName, keyRing string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 	  resource "ibm_kms_key_rings" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_ring_id = "%s"
@@ -47,5 +42,5 @@ func testAccCheckIBMKmsKeyRingDataSourceConfig(instanceName, keyRing string) str
 	data "ibm_kms_key_rings" "test2" {
 		instance_id = "${ibm_kms_key_rings.test.instance_id}"
 	}
-`, addPrefixToResourceName(instanceName), keyRing)
+`, kmsInstanceConfig(instanceName), keyRing))
 }

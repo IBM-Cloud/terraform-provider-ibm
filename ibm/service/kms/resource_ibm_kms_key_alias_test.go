@@ -17,13 +17,13 @@ func TestAccIBMKMSResource_Key_Alias_Name(t *testing.T) {
 	// bucketName := fmt.Sprintf("bucket-test77")
 	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
-
+	_, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIBMKmsResourceAliasConfig(instanceName, keyName, aliasName),
+				Config: testAccCheckIBMKmsResourceAliasConfig(instanceName, keyID, aliasName),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
 					resource.TestCheckResourceAttr("data.ibm_kms_keys.AliasTest", "alias", aliasName),
@@ -32,6 +32,7 @@ func TestAccIBMKMSResource_Key_Alias_Name(t *testing.T) {
 		},
 	})
 }
+
 func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
@@ -46,7 +47,7 @@ func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      testAccCheckIBMKmsResourceAliasDuplicateConfig(instanceName, keyName, aliasName),
-				ExpectError: regexp.MustCompile("(KEY_ALIAS_NOT_UNIQUE_ERR)"),
+				ExpectError: regexp.MustCompile("KEY_ALIAS_NOT_UNIQUE_ERR"),
 			},
 		},
 	})
@@ -78,35 +79,33 @@ func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 
 func TestAccIBMKMSResource_Key_Alias_Key_Check(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
-	// bucketName := fmt.Sprintf("bucket-test77")
 	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
-	keyName2 := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
+	_, keyID := createPreTestKey(t, keyName)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIBMKmsResourceAliasTwo(instanceName, keyName, aliasName, aliasName2),
+				Config: testAccCheckIBMKmsResourceAliasTwo(instanceName, keyID, aliasName, aliasName2),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
 				),
 			},
 			{
-				Config: testAccCheckIBMKmsResourceAliasOne(instanceName, keyName, aliasName),
+				Config: testAccCheckIBMKmsResourceAliasOne(instanceName, keyID, aliasName),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
 				),
 			},
 			{
-				Config: testAccCheckIBMKmsResourceAliasOne(instanceName, keyName2, aliasName2),
+				Config: testAccCheckIBMKmsResourceAliasOne(instanceName, keyID, aliasName2),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName2),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName2),
 				),
 			},
@@ -134,22 +133,22 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 	aliasName4 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	aliasName5 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	aliasName6 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-
+	instanceID, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
 				Config: buildResourceSet(WithResourceKMSInstance(instanceName),
-					WithResourceKMSKey(keyName, "default"),
-					WithResourceKMSKeyAlias(aliasName, aliasName, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName2, aliasName2, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName3, aliasName3, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName4, aliasName4, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName5, aliasName5, "ibm_kms_key.test.key_id"),
+					WithDataKMSKey(keyID, instanceID),
+					WithResourceKMSKeyAlias(aliasName, aliasName, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName2, aliasName2, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName3, aliasName3, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName4, aliasName4, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName5, aliasName5, "data.ibm_kms_key.test_key.key_id"),
 				),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test_key", "key_name", keyName),
 					resource.TestCheckResourceAttr(fmt.Sprintf("ibm_kms_key_alias.%s", aliasName), "alias", aliasName),
 					resource.TestCheckResourceAttr(fmt.Sprintf("ibm_kms_key_alias.%s", aliasName2), "alias", aliasName2),
 					resource.TestCheckResourceAttr(fmt.Sprintf("ibm_kms_key_alias.%s", aliasName3), "alias", aliasName3),
@@ -159,13 +158,13 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 			},
 			{
 				Config: buildResourceSet(WithResourceKMSInstance(instanceName),
-					WithResourceKMSKey(keyName, "default"),
-					WithResourceKMSKeyAlias(aliasName, aliasName, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName2, aliasName2, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName3, aliasName3, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName4, aliasName4, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName5, aliasName5, "ibm_kms_key.test.key_id"),
-					WithResourceKMSKeyAlias(aliasName6, aliasName6, "ibm_kms_key.test.key_id"),
+					WithDataKMSKey(keyID, instanceID),
+					WithResourceKMSKeyAlias(aliasName, aliasName, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName2, aliasName2, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName3, aliasName3, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName4, aliasName4, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName5, aliasName5, "data.ibm_kms_key.test_key.key_id"),
+					WithResourceKMSKeyAlias(aliasName6, aliasName6, "data.ibm_kms_key.test_key.key_id"),
 				),
 				ExpectError: regexp.MustCompile("(KEY_ALIAS_QUOTA_ERR)"),
 			},
@@ -173,41 +172,30 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 	})
 }
 
-func testAccCheckIBMKmsResourceAliasConfig(instanceName, KeyName, aliasName string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+func testAccCheckIBMKmsResourceAliasConfig(instanceName, keyID, aliasName string) string {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
+
+	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
-		key_name = "%s"
-		standard_key =  true
-		force_delete = true
+		key_id = "%s"
 	}
 	resource "ibm_kms_key_alias" "testAlias" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		alias = "%s"
-		key_id = "${ibm_kms_key.test.key_id}"
+		key_id = "${data.ibm_kms_key.test.key_id}"
 	}
 	data "ibm_kms_keys" "AliasTest" {
 		instance_id = ibm_kms_key_alias.testAlias.instance_id
 		alias = "${ibm_kms_key_alias.testAlias.alias}"
 	}
-`, addPrefixToResourceName(instanceName), KeyName, aliasName)
+`, kmsInstanceConfig(instanceName), keyID, aliasName))
 }
 
 func testAccCheckIBMKmsResourceAliasDuplicateConfig(instanceName, KeyName, aliasName string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
+	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
@@ -226,50 +214,38 @@ func testAccCheckIBMKmsResourceAliasDuplicateConfig(instanceName, KeyName, alias
 	}
 	resource "ibm_kms_key_alias" "testAlias2" {
 		instance_id = "${ibm_kms_key.test2.instance_id}"
-		alias = ibm_kms_key_alias.testAlias.alias
+		alias = "%s"
 		key_id = "${ibm_kms_key.test2.key_id}"
 	}
 
-`, addPrefixToResourceName(instanceName), KeyName, aliasName)
+`, kmsInstanceConfig(instanceName), KeyName, aliasName, aliasName))
 }
 
-func testAccCheckIBMKmsResourceAliasTwo(instanceName, KeyName, aliasName, aliasName2 string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+func testAccCheckIBMKmsResourceAliasTwo(instanceName, keyID, aliasName, aliasName2 string) string {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
+	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
-		key_name = "%s"
-		standard_key =  true
-		force_delete = true
+		key_id = "%s"
 	}
 	resource "ibm_kms_key_alias" "testAlias" {
-		instance_id = "${ibm_kms_key.test.instance_id}"
+		instance_id = "${data.ibm_kms_key.test.instance_id}"
 		alias = "%s"
-		key_id = "${ibm_kms_key.test.key_id}"
+		key_id = "${data.ibm_kms_key.test.key_id}"
 	}
 	resource "ibm_kms_key_alias" "testAlias2" {
 		instance_id = "${ibm_kms_key_alias.testAlias.instance_id}"
 		alias = "%s"
-		key_id = "${ibm_kms_key.test.key_id}"
+		key_id = "${data.ibm_kms_key.test.key_id}"
 	}
 
-`, addPrefixToResourceName(instanceName), KeyName, aliasName, aliasName2)
+`, kmsInstanceConfig(instanceName), keyID, aliasName, aliasName2))
 }
 
 func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, KeyName, aliasName, aliasName2 string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+	%s
+	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
@@ -286,28 +262,21 @@ func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, KeyName, ali
 		existing_alias = "${ibm_kms_key_alias.testAlias.alias}"
 	}
 
-`, addPrefixToResourceName(instanceName), KeyName, aliasName, aliasName2)
+`, kmsInstanceConfig(instanceName), KeyName, aliasName, aliasName2))
 }
 
-func testAccCheckIBMKmsResourceAliasOne(instanceName, KeyName, aliasName string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
-	  resource "ibm_kms_key" "test" {
+func testAccCheckIBMKmsResourceAliasOne(instanceName, keyID, aliasName string) string {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+	%s
+	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
-		key_name = "%s"
-		standard_key =  true
-		force_delete = true
+		key_id = "%s"
 	}
 	resource "ibm_kms_key_alias" "testAlias" {
-		instance_id = "${ibm_kms_key.test.instance_id}"
+		instance_id = "${data.ibm_kms_key.test.instance_id}"
 		alias = "%s"
-		key_id = "${ibm_kms_key.test.key_id}"
+		key_id = "${data.ibm_kms_key.test.key_id}"
 	}
 
-`, addPrefixToResourceName(instanceName), KeyName, aliasName)
+`, kmsInstanceConfig(instanceName), keyID, aliasName))
 }

@@ -162,21 +162,16 @@ func TestAccIBMKMSKeyPolicy_dualAuth_check_with_Alias(t *testing.T) {
 // }
 
 func testAccCheckIBMKmsKeyPolicyStandardConfigCheckEnable(instanceName, KeyName string, rotationEnable bool, rotation_interval int, dual_auth_delete bool) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 	  }
 	  resource "ibm_kms_key_policies" "Policy" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_id = ibm_kms_key.test.key_id
 		rotation {
 			enabled = %t
@@ -190,25 +185,20 @@ func testAccCheckIBMKmsKeyPolicyStandardConfigCheckEnable(instanceName, KeyName 
 		instance_id = ibm_kms_key_policies.Policy.instance_id
 		key_id = ibm_kms_key.test.key_id
 	  }
-`, instanceName, KeyName, rotationEnable, rotation_interval, dual_auth_delete)
+`, kmsInstanceConfig(instanceName), KeyName, rotationEnable, rotation_interval, dual_auth_delete))
 }
 
 func testAccCheckIBMKmsKeyPolicyStandardConfigCheck(instanceName, KeyName string, rotation_interval int, dual_auth_delete bool) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 	  }
 	  resource "ibm_kms_key_policies" "Policy" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_id = ibm_kms_key.test.key_id
 		rotation {
 			interval_month = %d
@@ -217,25 +207,20 @@ func testAccCheckIBMKmsKeyPolicyStandardConfigCheck(instanceName, KeyName string
 			enabled = %t
 		  }
 	  }
-`, addPrefixToResourceName(instanceName), KeyName, rotation_interval, dual_auth_delete)
+`, kmsInstanceConfig(instanceName), KeyName, rotation_interval, dual_auth_delete))
 }
 
 func testAccCheckIBMKmsKeyPolicyDualAuthCheck(instanceName, KeyName string, dual_auth_delete bool) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 	  }
 	  resource "ibm_kms_key_policies" "Policy" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_id = ibm_kms_key.test.key_id
 		  dual_auth_delete {
 			enabled = %t
@@ -245,32 +230,27 @@ func testAccCheckIBMKmsKeyPolicyDualAuthCheck(instanceName, KeyName string, dual
 		instance_id = ibm_kms_key_policies.Policy.instance_id
 		key_id = ibm_kms_key_policies.Policy.key_id
 	  }
-`, addPrefixToResourceName(instanceName), KeyName, dual_auth_delete)
+`, kmsInstanceConfig(instanceName), KeyName, dual_auth_delete))
 }
 
 func testAccCheckIBMKmsKeyPolicyDualAuthCheckWithAlias(instanceName, KeyName string, alias string, dual_auth_delete bool) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 	  }
 
 	  resource "ibm_kms_key_alias" "alias_test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		alias = "%s"
 		key_id = ibm_kms_key.test.key_id
 	  }
 
 	  resource "ibm_kms_key_policies" "Policy" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_id = ibm_kms_key.test.key_id
 		  dual_auth_delete {
 			enabled = %t
@@ -280,25 +260,20 @@ func testAccCheckIBMKmsKeyPolicyDualAuthCheckWithAlias(instanceName, KeyName str
 		instance_id = ibm_kms_key_policies.Policy.instance_id
 		key_id = ibm_kms_key_policies.Policy.key_id
 	  }
-`, addPrefixToResourceName(instanceName), KeyName, alias, dual_auth_delete)
+`, kmsInstanceConfig(instanceName), KeyName, alias, dual_auth_delete))
 }
 
 func testAccCheckIBMKmsKeyPolicyRotationCheck(instanceName, KeyName string, rotation_interval int) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 	  }
 	  resource "ibm_kms_key_policies" "Policy" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_id = ibm_kms_key.test.key_id
 		  rotation {
 			interval_month = %d
@@ -309,5 +284,5 @@ func testAccCheckIBMKmsKeyPolicyRotationCheck(instanceName, KeyName string, rota
 		key_id = ibm_kms_key_policies.Policy.key_id
 	  }
 
-`, addPrefixToResourceName(instanceName), KeyName, rotation_interval)
+`, kmsInstanceConfig(instanceName), KeyName, rotation_interval))
 }

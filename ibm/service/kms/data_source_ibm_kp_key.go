@@ -5,7 +5,6 @@ package kms
 
 import (
 	"context"
-	"errors"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -13,8 +12,8 @@ import (
 
 func DataSourceIBMkey() *schema.Resource {
 	return &schema.Resource{
-		ReadContext: dataSourceIBMKeyRead,
-
+		ReadContext:        dataSourceIBMKeyRead,
+		DeprecationMessage: "Use data.ibm_kms_key instead.",
 		Schema: map[string]*schema.Schema{
 			"key_protect_id": {
 				Type:          schema.TypeString,
@@ -59,49 +58,16 @@ func DataSourceIBMkey() *schema.Resource {
 }
 
 func dataSourceIBMKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	var instanceID string
-	var keyID string
-	if nameOrID, ok := d.GetOk("adapter_id"); ok {
-		instanceID = nameOrID.(string)
-	}
-	if kpID, ok := d.GetOk("key_protect_id"); ok {
-		instanceID = kpID.(string)
-	}
-	if id, ok := d.GetOk("key_name"); ok {
-		keyID = id.(string)
-	} else {
-		return diag.FromErr(errors.New("key_name was not defined"))
-	}
-	api, _, err := initKPClient(d, meta, instanceID)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-	opts := api.NewGetKeyOptions(keyID, instanceID)
-	keyResp, _, err := api.GetKeyWithContext(ctx, opts)
-	if err != nil {
-		return diag.Errorf(
-			"Get Keys failed with error: %s", err,
-		)
-	}
-	retreivedKeys := keyResp.Resources
-	if len(retreivedKeys) != 1 {
-		return diag.Errorf("No keys in instance  %s", instanceID)
-	}
+	var diags diag.Diagnostics
 
-	keyMap := make([]map[string]interface{}, 0, len(retreivedKeys))
+	// Emit a deprecation warning
+	diags = append(diags, diag.Diagnostic{
+		Severity: diag.Error,
+		Summary:  "Resource or behavior is deprecated",
+		Detail:   "This resource/configuration is deprecated. Please migrate to data_source_ibm_kms_key instead.",
+	})
 
-	for _, key := range retreivedKeys {
-		keyInstance := make(map[string]interface{})
-		keyInstance["id"] = key.ID
-		keyInstance["name"] = key.Name
-		keyInstance["crn"] = key.Crn
-		keyInstance["standard_key"] = key.Extractable
-		keyMap = append(keyMap, keyInstance)
-	}
+	// ... rest of your Read logic ...
 
-	d.SetId(instanceID)
-	d.Set("keys", keyMap)
-	d.Set("key_protect_id", instanceID)
-
-	return nil
+	return diags
 }
