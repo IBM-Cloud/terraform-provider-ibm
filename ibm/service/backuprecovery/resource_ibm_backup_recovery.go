@@ -2046,6 +2046,1343 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 					},
 				},
 			},
+			"db2_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Computed:    true,
+				Description: "Specifies the recovery options specific to DB2 environment.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"recover_db2_params": &schema.Schema{
+							Type:        schema.TypeList,
+							MinItems:    1,
+							MaxItems:    1,
+							Required:    true,
+							Description: "Specifies the parameters to recover DB2 objects.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"concurrency": &schema.Schema{
+										Type:        schema.TypeInt,
+										Optional:    true,
+										Default:     1,
+										Description: "Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.",
+									},
+									"mounts": &schema.Schema{
+										Type:        schema.TypeInt,
+										Optional:    true,
+										Default:     1,
+										Description: "Specifies the maximum number of view mounts per host. If not specified, the default value is taken as 1.",
+									},
+									"recover_to_new_source": &schema.Schema{
+										Type:        schema.TypeBool,
+										Required:    true,
+										Description: "Specifies the parameter whether the recovery should be performed to a new or an existing Source Target.",
+									},
+									"recovery_job_arguments": &schema.Schema{
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										Description: "Specifies the map of custom arguments to be supplied to the restore job script.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"key": &schema.Schema{
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "key.",
+												},
+												"value": &schema.Schema{
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "value.",
+												},
+											},
+										},
+									},
+									"recovery_target_config": &schema.Schema{
+										Type:        schema.TypeList,
+										MaxItems:    1,
+										Optional:    true,
+										Computed:    true,
+										Description: "Specifies the target object parameters to recover DB2.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"source": &schema.Schema{
+													Type:        schema.TypeList,
+													MinItems:    1,
+													MaxItems:    1,
+													Required:    true,
+													Description: "Specifies the 'Source Registration ID' of the source where the objects are to be recovered.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Required:    true,
+																Description: "Specifies the id of the object.",
+															},
+															"name": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the name of the object.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+									"rollforward_database": &schema.Schema{
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Default:     true,
+										Description: "Roll forward the database after the recovery is complete. Enabled by default.",
+									},
+									"snapshots": &schema.Schema{
+										Type:        schema.TypeList,
+										Required:    true,
+										Description: "Specifies the local snapshot ids and other details of the objects to be recovered.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"snapshot_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "Specifies the snapshot id.",
+												},
+												"point_in_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.",
+												},
+												"protection_group_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the protection group id of the object snapshot.",
+												},
+												"protection_group_name": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the protection group name of the object snapshot.",
+												},
+												"snapshot_creation_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.",
+												},
+												"object_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the information about the object for which the snapshot is taken.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies object id.",
+															},
+															"name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the name of the object.",
+															},
+															"source_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies registered source id to which object belongs.",
+															},
+															"source_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies registered source name to which object belongs.",
+															},
+															"environment": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the environment of the object.",
+															},
+															"object_hash": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the hash identifier of the object.",
+															},
+															"object_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the type of the object.",
+															},
+															"logical_size_bytes": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the logical size of object in bytes.",
+															},
+															"uuid": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the uuid which is a unique identifier of the object.",
+															},
+															"global_id": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the global id which is a unique identifier of the object.",
+															},
+															"protection_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the protection type of the object if any.",
+															},
+															"sharepoint_site_summary": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the common parameters for Sharepoint site objects.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"site_web_url": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the web url for the Sharepoint site.",
+																		},
+																	},
+																},
+															},
+															"os_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the operating system type of the object.",
+															},
+															"child_objects": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies child object details.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"id": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies object id.",
+																		},
+																		"name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the name of the object.",
+																		},
+																		"source_id": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies registered source id to which object belongs.",
+																		},
+																		"source_name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies registered source name to which object belongs.",
+																		},
+																		"environment": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the environment of the object.",
+																		},
+																		"object_hash": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the hash identifier of the object.",
+																		},
+																		"object_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of the object.",
+																		},
+																		"logical_size_bytes": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the logical size of object in bytes.",
+																		},
+																		"uuid": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the uuid which is a unique identifier of the object.",
+																		},
+																		"global_id": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the global id which is a unique identifier of the object.",
+																		},
+																		"protection_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the protection type of the object if any.",
+																		},
+																		"sharepoint_site_summary": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the common parameters for Sharepoint site objects.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"site_web_url": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the web url for the Sharepoint site.",
+																					},
+																				},
+																			},
+																		},
+																		"os_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the operating system type of the object.",
+																		},
+																		"child_objects": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies child object details.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{},
+																			},
+																		},
+																		"v_center_summary": &schema.Schema{
+																			Type:     schema.TypeList,
+																			Optional: true,
+																			Computed: true,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"is_cloud_env": &schema.Schema{
+																						Type:        schema.TypeBool,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.",
+																					},
+																				},
+																			},
+																		},
+																		"windows_cluster_summary": &schema.Schema{
+																			Type:     schema.TypeList,
+																			Optional: true,
+																			Computed: true,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"cluster_source_type": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the type of cluster resource this source represents.",
+																					},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
+															"v_center_summary": &schema.Schema{
+																Type:     schema.TypeList,
+																Optional: true,
+																Computed: true,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"is_cloud_env": &schema.Schema{
+																			Type:        schema.TypeBool,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.",
+																		},
+																	},
+																},
+															},
+															"windows_cluster_summary": &schema.Schema{
+																Type:     schema.TypeList,
+																Optional: true,
+																Computed: true,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"cluster_source_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of cluster resource this source represents.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"snapshot_target_type": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the snapshot target type.",
+												},
+												"archival_target_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the archival target information if the snapshot is an archival snapshot.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"target_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target ID.",
+															},
+															"archival_task_id": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.",
+															},
+															"target_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target name.",
+															},
+															"target_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target type.",
+															},
+															"usage_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the usage type for the target.",
+															},
+															"ownership_context": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the ownership context for the target.",
+															},
+															"tier_settings": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the tier info for archival.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"aws_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies aws tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the AWS tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"azure_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Azure tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Azure tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"cloud_platform": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the cloud platform to enable tiering.",
+																		},
+																		"google_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Google tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Google tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"oracle_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Oracle tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Oracle tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"current_tier_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"progress_task_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Progress monitor task id for Recovery of VM.",
+												},
+												"recover_from_standby": &schema.Schema{
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies that user wants to perform standby restore if it is enabled for this object.",
+												},
+												"status": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.",
+												},
+												"start_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.",
+												},
+												"end_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.",
+												},
+												"messages": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specify error messages about the object.",
+													Elem:        &schema.Schema{Type: schema.TypeString},
+												},
+												"bytes_restored": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specify the total bytes restored.",
+												},
+												"objects": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the local snapshot ids and other details of the objects to be recovered.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"object_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the ID of the object.",
+															},
+															"object_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the fully qualified name of the object to be restored.",
+															},
+															"overwrite": &schema.Schema{
+																Type:        schema.TypeBool,
+																Optional:    true,
+																Computed:    true,
+																Description: "Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.",
+															},
+															"rename_to": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the new name to which the object should be renamed to after the recovery.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+									"warnings": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "This field will hold the warnings in cases where the job status is SucceededWithWarnings.",
+										Elem:        &schema.Schema{Type: schema.TypeString},
+									},
+								},
+							},
+						},
+						"recovery_action": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies the type of recover action to be performed.",
+						},
+					},
+				},
+			},
+			"sap_hana_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Computed:    true,
+				Description: "Specifies the recovery options specific to SAP HANA environment.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"recover_sap_hana_params": &schema.Schema{
+							Type:        schema.TypeList,
+							MinItems:    1,
+							MaxItems:    1,
+							Required:    true,
+							Description: "Specifies the parameters to recover SAP HANA objects.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"concurrency": &schema.Schema{
+										Type:        schema.TypeInt,
+										Optional:    true,
+										Default:     1,
+										Description: "Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.",
+									},
+									"recover_to": &schema.Schema{
+										Type:        schema.TypeInt,
+										Optional:    true,
+										Computed:    true,
+										Description: "Specifies the 'Source Registration ID' of the source where the objects are to be recovered. If this is not specified, the recovery job will recover to the original location.",
+									},
+									"snapshots": &schema.Schema{
+										Type:        schema.TypeList,
+										Required:    true,
+										Description: "Specifies the local snapshot ids and other details of the objects to be recovered.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"snapshot_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Required:    true,
+													Description: "Specifies the snapshot id.",
+												},
+												"point_in_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.",
+												},
+												"protection_group_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the protection group id of the object snapshot.",
+												},
+												"protection_group_name": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the protection group name of the object snapshot.",
+												},
+												"snapshot_creation_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.",
+												},
+												"object_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the information about the object for which the snapshot is taken.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies object id.",
+															},
+															"name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the name of the object.",
+															},
+															"source_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies registered source id to which object belongs.",
+															},
+															"source_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies registered source name to which object belongs.",
+															},
+															"environment": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the environment of the object.",
+															},
+															"object_hash": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the hash identifier of the object.",
+															},
+															"object_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the type of the object.",
+															},
+															"logical_size_bytes": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the logical size of object in bytes.",
+															},
+															"uuid": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the uuid which is a unique identifier of the object.",
+															},
+															"global_id": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the global id which is a unique identifier of the object.",
+															},
+															"protection_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the protection type of the object if any.",
+															},
+															"sharepoint_site_summary": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the common parameters for Sharepoint site objects.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"site_web_url": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the web url for the Sharepoint site.",
+																		},
+																	},
+																},
+															},
+															"os_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the operating system type of the object.",
+															},
+															"child_objects": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies child object details.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"id": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies object id.",
+																		},
+																		"name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the name of the object.",
+																		},
+																		"source_id": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies registered source id to which object belongs.",
+																		},
+																		"source_name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies registered source name to which object belongs.",
+																		},
+																		"environment": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the environment of the object.",
+																		},
+																		"object_hash": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the hash identifier of the object.",
+																		},
+																		"object_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of the object.",
+																		},
+																		"logical_size_bytes": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the logical size of object in bytes.",
+																		},
+																		"uuid": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the uuid which is a unique identifier of the object.",
+																		},
+																		"global_id": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the global id which is a unique identifier of the object.",
+																		},
+																		"protection_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the protection type of the object if any.",
+																		},
+																		"sharepoint_site_summary": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the common parameters for Sharepoint site objects.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"site_web_url": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the web url for the Sharepoint site.",
+																					},
+																				},
+																			},
+																		},
+																		"os_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the operating system type of the object.",
+																		},
+																		"child_objects": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies child object details.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{},
+																			},
+																		},
+																		"v_center_summary": &schema.Schema{
+																			Type:     schema.TypeList,
+																			Optional: true,
+																			Computed: true,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"is_cloud_env": &schema.Schema{
+																						Type:        schema.TypeBool,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.",
+																					},
+																				},
+																			},
+																		},
+																		"windows_cluster_summary": &schema.Schema{
+																			Type:     schema.TypeList,
+																			Optional: true,
+																			Computed: true,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"cluster_source_type": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the type of cluster resource this source represents.",
+																					},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
+															"v_center_summary": &schema.Schema{
+																Type:     schema.TypeList,
+																Optional: true,
+																Computed: true,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"is_cloud_env": &schema.Schema{
+																			Type:        schema.TypeBool,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.",
+																		},
+																	},
+																},
+															},
+															"windows_cluster_summary": &schema.Schema{
+																Type:     schema.TypeList,
+																Optional: true,
+																Computed: true,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"cluster_source_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of cluster resource this source represents.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"snapshot_target_type": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the snapshot target type.",
+												},
+												"archival_target_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the archival target information if the snapshot is an archival snapshot.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"target_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target ID.",
+															},
+															"archival_task_id": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.",
+															},
+															"target_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target name.",
+															},
+															"target_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the archival target type.",
+															},
+															"usage_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the usage type for the target.",
+															},
+															"ownership_context": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the ownership context for the target.",
+															},
+															"tier_settings": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the tier info for archival.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"aws_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies aws tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the AWS tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"azure_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Azure tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Optional:    true,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Azure tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"cloud_platform": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the cloud platform to enable tiering.",
+																		},
+																		"google_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Google tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Google tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"oracle_tiering": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies Oracle tiers.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"tiers": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"move_after_unit": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.",
+																								},
+																								"move_after": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									Computed:    true,
+																									Description: "Specifies the time period after which the backup will be moved from current tier to next tier.",
+																								},
+																								"tier_type": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the Oracle tier types.",
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"current_tier_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"progress_task_id": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Progress monitor task id for Recovery of VM.",
+												},
+												"recover_from_standby": &schema.Schema{
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies that user wants to perform standby restore if it is enabled for this object.",
+												},
+												"status": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.",
+												},
+												"start_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.",
+												},
+												"end_time_usecs": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.",
+												},
+												"messages": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specify error messages about the object.",
+													Elem:        &schema.Schema{Type: schema.TypeString},
+												},
+												"bytes_restored": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specify the total bytes restored.",
+												},
+												"objects": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the local snapshot ids and other details of the objects to be recovered.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"object_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the ID of the object.",
+															},
+															"object_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the fully qualified name of the object to be restored.",
+															},
+															"overwrite": &schema.Schema{
+																Type:        schema.TypeBool,
+																Optional:    true,
+																Computed:    true,
+																Description: "Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.",
+															},
+															"rename_to": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the new name to which the object should be renamed to after the recovery.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+									"start_database": &schema.Schema{
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Default:     true,
+										Description: "Start the database after the recovery is complete.",
+									},
+									"warnings": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "This field will hold the warnings in cases where the job status is SucceededWithWarnings.",
+										Elem:        &schema.Schema{Type: schema.TypeString},
+									},
+								},
+							},
+						},
+						"recovery_action": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies the type of recover action to be performed.",
+						},
+					},
+				},
+			},
 			"kubernetes_params": &schema.Schema{
 				Type:     schema.TypeList,
 				MaxItems: 1,
@@ -4610,6 +5947,20 @@ func resourceIbmBackupRecoveryCreate(context context.Context, d *schema.Resource
 		}
 		createRecoveryOptions.SetMssqlParams(mssqlParamsModel)
 	}
+	if _, ok := d.GetOk("db2_params"); ok {
+		db2ParamsModel, err := ResourceIbmBackupRecoveryMapToRecoveryRequestParamsDb2Params(d.Get("db2_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "create", "parse-db2_params").GetDiag()
+		}
+		createRecoveryOptions.SetDb2Params(db2ParamsModel)
+	}
+	if _, ok := d.GetOk("sap_hana_params"); ok {
+		sapHanaParamsModel, err := ResourceIbmBackupRecoveryMapToRecoveryRequestParamsSapHanaParams(d.Get("sap_hana_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "create", "parse-sap_hana_params").GetDiag()
+		}
+		createRecoveryOptions.SetSapHanaParams(sapHanaParamsModel)
+	}
 	if _, ok := d.GetOk("request_initiator_type"); ok {
 		createRecoveryOptions.SetRequestInitiatorType(d.Get("request_initiator_type").(string))
 	}
@@ -4727,6 +6078,30 @@ func resourceIbmBackupRecoveryRead(context context.Context, d *schema.ResourceDa
 		if err = d.Set("mssql_params", []map[string]interface{}{mssqlParamsMap}); err != nil {
 			err = fmt.Errorf("Error setting mssql_params: %s", err)
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_recovery", "read", "set-mssql_params").GetDiag()
+		}
+	}
+	if !core.IsNil(recovery.Db2Params) {
+		db2ParamsMap, err := ResourceIbmBackupRecoveryRecoveryDb2ParamsToMap(recovery.Db2Params)
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "read", "db2_params-to-map").GetDiag()
+		}
+		if db2ParamsMap != nil {
+			if err = d.Set("db2_params", []map[string]interface{}{db2ParamsMap}); err != nil {
+				err = fmt.Errorf("Error setting db2_params: %s", err)
+				return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "read", "set-db2_params").GetDiag()
+			}
+		}
+	}
+	if !core.IsNil(recovery.SapHanaParams) {
+		sapHanaParamsMap, err := ResourceIbmBackupRecoveryRecoverySapHanaParamsToMap(recovery.SapHanaParams)
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "read", "sap_hana_params-to-map").GetDiag()
+		}
+		if sapHanaParamsMap != nil {
+			if err = d.Set("sap_hana_params", []map[string]interface{}{sapHanaParamsMap}); err != nil {
+				err = fmt.Errorf("Error setting sap_hana_params: %s", err)
+				return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery", "read", "set-sap_hana_params").GetDiag()
+			}
 		}
 	}
 	if !core.IsNil(recovery.StartTimeUsecs) {
@@ -8593,6 +9968,450 @@ func ResourceIbmBackupRecoveryRetrieveArchiveTaskToMap(model *backuprecoveryv1.R
 	}
 	if model.UptierExpiryTimes != nil {
 		modelMap["uptier_expiry_times"] = model.UptierExpiryTimes
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsDb2Params(modelMap map[string]interface{}) (*backuprecoveryv1.RecoveryRequestParamsDb2Params, error) {
+	model := &backuprecoveryv1.RecoveryRequestParamsDb2Params{}
+	if modelMap["recover_db2_params"] != nil && len(modelMap["recover_db2_params"].([]interface{})) > 0 && modelMap["recover_db2_params"].([]interface{})[0] != nil {
+		RecoverDB2ParamsModel, err := ResourceIbmBackupRecoveryMapToDB2ParamsRecoverDB2Params(modelMap["recover_db2_params"].([]interface{})[0].(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		model.RecoverDB2Params = RecoverDB2ParamsModel
+	}
+	if modelMap["recovery_action"] != nil && modelMap["recovery_action"].(string) != "" {
+		model.RecoveryAction = core.StringPtr(modelMap["recovery_action"].(string))
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToDB2ParamsRecoverDB2Params(modelMap map[string]interface{}) (*backuprecoveryv1.DB2ParamsRecoverDB2Params, error) {
+	model := &backuprecoveryv1.DB2ParamsRecoverDB2Params{}
+	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
+		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
+	}
+	if modelMap["mounts"] != nil && modelMap["mounts"].(int) != 0 {
+		model.Mounts = core.Int64Ptr(int64(modelMap["mounts"].(int)))
+	}
+	if modelMap["recover_to_new_source"] != nil {
+		model.RecoverToNewSource = core.BoolPtr(modelMap["recover_to_new_source"].(bool))
+	}
+	if modelMap["recovery_job_arguments"] != nil {
+		recoveryJobArguments := []backuprecoveryv1.KeyValuePair{}
+		for _, recoveryJobArgumentsItem := range modelMap["recovery_job_arguments"].([]interface{}) {
+			recoveryJobArgumentsItemModel, err := ResourceIbmBackupRecoveryMapToKeyValuePair(recoveryJobArgumentsItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			recoveryJobArguments = append(recoveryJobArguments, *recoveryJobArgumentsItemModel)
+		}
+		if len(recoveryJobArguments) > 0 {
+			model.RecoveryJobArguments = recoveryJobArguments
+		}
+	}
+	if modelMap["recovery_target_config"] != nil && len(modelMap["recovery_target_config"].([]interface{})) > 0 && modelMap["recovery_target_config"].([]interface{})[0] != nil {
+		RecoveryTargetConfigModel, err := ResourceIbmBackupRecoveryMapToRecoverDB2ParamsRecoveryTargetConfig(modelMap["recovery_target_config"].([]interface{})[0].(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		model.RecoveryTargetConfig = RecoveryTargetConfigModel
+	}
+	if modelMap["rollforward_database"] != nil {
+		model.RollforwardDatabase = core.BoolPtr(modelMap["rollforward_database"].(bool))
+	}
+	snapshots := []backuprecoveryv1.RecoverUdaSnapshotParams{}
+	for _, snapshotsItem := range modelMap["snapshots"].([]interface{}) {
+		snapshotsItemModel, err := ResourceIbmBackupRecoveryMapToRecoverUdaSnapshotParams(snapshotsItem.(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		snapshots = append(snapshots, *snapshotsItemModel)
+	}
+	model.Snapshots = snapshots
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToKeyValuePair(modelMap map[string]interface{}) (*backuprecoveryv1.KeyValuePair, error) {
+	model := &backuprecoveryv1.KeyValuePair{}
+	model.Key = core.StringPtr(modelMap["key"].(string))
+	model.Value = core.StringPtr(modelMap["value"].(string))
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRecoverDB2ParamsRecoveryTargetConfig(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig, error) {
+	model := &backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig{}
+	SourceModel, err := ResourceIbmBackupRecoveryMapToRecoveryObjectIdentifier(modelMap["source"].([]interface{})[0].(map[string]interface{}))
+	if err != nil {
+		return model, err
+	}
+	model.Source = SourceModel
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRecoverUdaSnapshotParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverUdaSnapshotParams, error) {
+	model := &backuprecoveryv1.RecoverUdaSnapshotParams{}
+	model.SnapshotID = core.StringPtr(modelMap["snapshot_id"].(string))
+	if modelMap["point_in_time_usecs"] != nil && modelMap["point_in_time_usecs"].(int) != 0 {
+		model.PointInTimeUsecs = core.Int64Ptr(int64(modelMap["point_in_time_usecs"].(int)))
+	}
+	if modelMap["protection_group_id"] != nil && modelMap["protection_group_id"].(string) != "" {
+		model.ProtectionGroupID = core.StringPtr(modelMap["protection_group_id"].(string))
+	}
+	if modelMap["protection_group_name"] != nil && modelMap["protection_group_name"].(string) != "" {
+		model.ProtectionGroupName = core.StringPtr(modelMap["protection_group_name"].(string))
+	}
+	if modelMap["recover_from_standby"] != nil {
+		model.RecoverFromStandby = core.BoolPtr(modelMap["recover_from_standby"].(bool))
+	}
+	if modelMap["objects"] != nil {
+		objects := []backuprecoveryv1.RecoverUdaObjectParams{}
+		for _, objectsItem := range modelMap["objects"].([]interface{}) {
+			objectsItemModel, err := ResourceIbmBackupRecoveryMapToRecoverUdaObjectParams(objectsItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			objects = append(objects, *objectsItemModel)
+		}
+		if len(objects) > 0 {
+			model.Objects = objects
+		}
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRecoverUdaObjectParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverUdaObjectParams, error) {
+	model := &backuprecoveryv1.RecoverUdaObjectParams{}
+	if modelMap["object_id"] != nil && modelMap["object_id"].(int) != 0 {
+		model.ObjectID = core.Int64Ptr(int64(modelMap["object_id"].(int)))
+	}
+	if modelMap["object_name"] != nil && modelMap["object_name"].(string) != "" {
+		model.ObjectName = core.StringPtr(modelMap["object_name"].(string))
+	}
+	if modelMap["overwrite"] != nil {
+		model.Overwrite = core.BoolPtr(modelMap["overwrite"].(bool))
+	}
+	if modelMap["rename_to"] != nil && modelMap["rename_to"].(string) != "" {
+		model.RenameTo = core.StringPtr(modelMap["rename_to"].(string))
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoveryRequestParamsSapHanaParams, error) {
+	model := &backuprecoveryv1.RecoveryRequestParamsSapHanaParams{}
+	if modelMap["recover_sap_hana_params"] != nil && len(modelMap["recover_sap_hana_params"].([]interface{})) > 0 && modelMap["recover_sap_hana_params"].([]interface{})[0] != nil {
+		RecoverSapHanaParamsModel, err := ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap["recover_sap_hana_params"].([]interface{})[0].(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		model.RecoverSapHanaParams = RecoverSapHanaParamsModel
+	}
+	if modelMap["recovery_action"] != nil && modelMap["recovery_action"].(string) != "" {
+		model.RecoveryAction = core.StringPtr(modelMap["recovery_action"].(string))
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapHanaParamsRecoverSapHanaParams, error) {
+	model := &backuprecoveryv1.SapHanaParamsRecoverSapHanaParams{}
+	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
+		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
+	}
+	if modelMap["recover_to"] != nil && modelMap["recover_to"].(int) != 0 {
+		model.RecoverTo = core.Int64Ptr(int64(modelMap["recover_to"].(int)))
+	}
+	snapshots := []backuprecoveryv1.RecoverUdaSnapshotParams{}
+	for _, snapshotsItem := range modelMap["snapshots"].([]interface{}) {
+		snapshotsItemModel, err := ResourceIbmBackupRecoveryMapToRecoverUdaSnapshotParams(snapshotsItem.(map[string]interface{}))
+		if err != nil {
+			return model, err
+		}
+		snapshots = append(snapshots, *snapshotsItemModel)
+	}
+	model.Snapshots = snapshots
+	if modelMap["start_database"] != nil {
+		model.StartDatabase = core.BoolPtr(modelMap["start_database"].(bool))
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoveryRecoveryDb2ParamsToMap(model backuprecoveryv1.RecoveryDb2ParamsIntf) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	var recoverDB2Params backuprecoveryv1.DB2ParamsRecoverDB2ParamsIntf
+	var recoveryAction *string
+	switch m := model.(type) {
+	case *backuprecoveryv1.RecoveryDb2Params:
+		recoverDB2Params, recoveryAction = m.RecoverDB2Params, m.RecoveryAction
+	case *backuprecoveryv1.RecoveryDb2ParamsDB2Params:
+		recoverDB2Params, recoveryAction = m.RecoverDB2Params, m.RecoveryAction
+	default:
+		return nil, nil
+	}
+	if !core.IsNil(recoverDB2Params) {
+		recoverDB2ParamsMap, err := ResourceIbmBackupRecoveryRecoverDB2ParamsToMap(recoverDB2Params)
+		if err != nil {
+			return modelMap, err
+		}
+		if recoverDB2ParamsMap != nil {
+			modelMap["recover_db2_params"] = []map[string]interface{}{recoverDB2ParamsMap}
+		}
+	}
+	if recoveryAction != nil {
+		modelMap["recovery_action"] = *recoveryAction
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverDB2ParamsToMap(model backuprecoveryv1.DB2ParamsRecoverDB2ParamsIntf) (map[string]interface{}, error) {
+	var params *backuprecoveryv1.DB2ParamsRecoverDB2Params
+	switch m := model.(type) {
+	case *backuprecoveryv1.DB2ParamsRecoverDB2Params:
+		params = m
+	case *backuprecoveryv1.DB2ParamsRecoverDB2ParamsRecoverDB2Params:
+		params = &backuprecoveryv1.DB2ParamsRecoverDB2Params{
+			Concurrency:          m.Concurrency,
+			Mounts:               m.Mounts,
+			RecoverToNewSource:   m.RecoverToNewSource,
+			RecoveryJobArguments: m.RecoveryJobArguments,
+			RecoveryTargetConfig: m.RecoveryTargetConfig,
+			RollforwardDatabase:  m.RollforwardDatabase,
+			Snapshots:            m.Snapshots,
+			Warnings:             m.Warnings,
+		}
+	default:
+		return nil, nil
+	}
+	modelMap := make(map[string]interface{})
+	if params.Concurrency != nil {
+		modelMap["concurrency"] = flex.IntValue(params.Concurrency)
+	}
+	if params.Mounts != nil {
+		modelMap["mounts"] = flex.IntValue(params.Mounts)
+	}
+	if params.RecoverToNewSource != nil {
+		modelMap["recover_to_new_source"] = *params.RecoverToNewSource
+	}
+	if params.RecoveryJobArguments != nil {
+		recoveryJobArguments := []map[string]interface{}{}
+		for _, recoveryJobArgumentsItem := range params.RecoveryJobArguments {
+			recoveryJobArgumentsItemMap, err := ResourceIbmBackupRecoveryKeyValuePairToMap(&recoveryJobArgumentsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			recoveryJobArguments = append(recoveryJobArguments, recoveryJobArgumentsItemMap)
+		}
+		modelMap["recovery_job_arguments"] = recoveryJobArguments
+	}
+	if !core.IsNil(params.RecoveryTargetConfig) {
+		recoveryTargetConfigMap, err := ResourceIbmBackupRecoveryRecoverDB2TargetConfigToMap(params.RecoveryTargetConfig)
+		if err != nil {
+			return modelMap, err
+		}
+		if recoveryTargetConfigMap != nil {
+			modelMap["recovery_target_config"] = []map[string]interface{}{recoveryTargetConfigMap}
+		}
+	}
+	if params.RollforwardDatabase != nil {
+		modelMap["rollforward_database"] = *params.RollforwardDatabase
+	}
+	snapshots := []map[string]interface{}{}
+	for _, snapshotsItem := range params.Snapshots {
+		snapshotsItemMap, err := ResourceIbmBackupRecoveryRecoverUdaSnapshotParamsToMap(&snapshotsItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		snapshots = append(snapshots, snapshotsItemMap)
+	}
+	modelMap["snapshots"] = snapshots
+	if params.Warnings != nil {
+		modelMap["warnings"] = params.Warnings
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryKeyValuePairToMap(model *backuprecoveryv1.KeyValuePair) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Key != nil {
+		modelMap["key"] = *model.Key
+	}
+	if model.Value != nil {
+		modelMap["value"] = *model.Value
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverDB2TargetConfigToMap(model backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfigIntf) (map[string]interface{}, error) {
+	var source *backuprecoveryv1.RecoveryObjectIdentifier
+	switch m := model.(type) {
+	case *backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig:
+		source = m.Source
+	case *backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfigRecoverDB2TargetConfig:
+		source = m.Source
+	default:
+		return nil, nil
+	}
+	modelMap := make(map[string]interface{})
+	if source != nil {
+		sourceMap, err := ResourceIbmBackupRecoveryObjectIdentifierToMap(source)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["source"] = []map[string]interface{}{sourceMap}
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverUdaSnapshotParamsToMap(model *backuprecoveryv1.RecoverUdaSnapshotParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SnapshotID != nil {
+		modelMap["snapshot_id"] = *model.SnapshotID
+	}
+	if model.PointInTimeUsecs != nil {
+		modelMap["point_in_time_usecs"] = flex.IntValue(model.PointInTimeUsecs)
+	}
+	if model.ProtectionGroupID != nil {
+		modelMap["protection_group_id"] = *model.ProtectionGroupID
+	}
+	if model.ProtectionGroupName != nil {
+		modelMap["protection_group_name"] = *model.ProtectionGroupName
+	}
+	if model.SnapshotCreationTimeUsecs != nil {
+		modelMap["snapshot_creation_time_usecs"] = flex.IntValue(model.SnapshotCreationTimeUsecs)
+	}
+	if model.ObjectInfo != nil {
+		objectInfoMap, err := ResourceIbmBackupRecoveryCommonRecoverObjectSnapshotParamsObjectInfoToMap(model.ObjectInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["object_info"] = []map[string]interface{}{objectInfoMap}
+	}
+	if model.SnapshotTargetType != nil {
+		modelMap["snapshot_target_type"] = *model.SnapshotTargetType
+	}
+	if model.ArchivalTargetInfo != nil {
+		archivalTargetInfoMap, err := ResourceIbmBackupRecoveryCommonRecoverObjectSnapshotParamsArchivalTargetInfoToMap(model.ArchivalTargetInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["archival_target_info"] = []map[string]interface{}{archivalTargetInfoMap}
+	}
+	if model.ProgressTaskID != nil {
+		modelMap["progress_task_id"] = *model.ProgressTaskID
+	}
+	if model.RecoverFromStandby != nil {
+		modelMap["recover_from_standby"] = *model.RecoverFromStandby
+	}
+	if model.Status != nil {
+		modelMap["status"] = *model.Status
+	}
+	if model.StartTimeUsecs != nil {
+		modelMap["start_time_usecs"] = flex.IntValue(model.StartTimeUsecs)
+	}
+	if model.EndTimeUsecs != nil {
+		modelMap["end_time_usecs"] = flex.IntValue(model.EndTimeUsecs)
+	}
+	if model.Messages != nil {
+		modelMap["messages"] = model.Messages
+	}
+	if model.BytesRestored != nil {
+		modelMap["bytes_restored"] = flex.IntValue(model.BytesRestored)
+	}
+	if model.Objects != nil {
+		objects := []map[string]interface{}{}
+		for _, objectsItem := range model.Objects {
+			objectsItemMap, err := ResourceIbmBackupRecoveryRecoverUdaObjectParamsToMap(&objectsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			objects = append(objects, objectsItemMap)
+		}
+		modelMap["objects"] = objects
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverUdaObjectParamsToMap(model *backuprecoveryv1.RecoverUdaObjectParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ObjectID != nil {
+		modelMap["object_id"] = flex.IntValue(model.ObjectID)
+	}
+	if model.ObjectName != nil {
+		modelMap["object_name"] = *model.ObjectName
+	}
+	if model.Overwrite != nil {
+		modelMap["overwrite"] = *model.Overwrite
+	}
+	if model.RenameTo != nil {
+		modelMap["rename_to"] = *model.RenameTo
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverySapHanaParamsToMap(model backuprecoveryv1.RecoverySapHanaParamsIntf) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	var recoverSapHanaParams backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsIntf
+	var recoveryAction *string
+	switch m := model.(type) {
+	case *backuprecoveryv1.RecoverySapHanaParams:
+		recoverSapHanaParams, recoveryAction = m.RecoverSapHanaParams, m.RecoveryAction
+	case *backuprecoveryv1.RecoverySapHanaParamsSapHanaParams:
+		recoverSapHanaParams, recoveryAction = m.RecoverSapHanaParams, m.RecoveryAction
+	default:
+		return nil, nil
+	}
+	if !core.IsNil(recoverSapHanaParams) {
+		recoverSapHanaParamsMap, err := ResourceIbmBackupRecoveryRecoverSapHanaParamsToMap(recoverSapHanaParams)
+		if err != nil {
+			return modelMap, err
+		}
+		if recoverSapHanaParamsMap != nil {
+			modelMap["recover_sap_hana_params"] = []map[string]interface{}{recoverSapHanaParamsMap}
+		}
+	}
+	if recoveryAction != nil {
+		modelMap["recovery_action"] = *recoveryAction
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoveryRecoverSapHanaParamsToMap(model backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsIntf) (map[string]interface{}, error) {
+	var params *backuprecoveryv1.SapHanaParamsRecoverSapHanaParams
+	switch m := model.(type) {
+	case *backuprecoveryv1.SapHanaParamsRecoverSapHanaParams:
+		params = m
+	case *backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsRecoverSapHanaParams:
+		params = &backuprecoveryv1.SapHanaParamsRecoverSapHanaParams{
+			Concurrency:   m.Concurrency,
+			RecoverTo:     m.RecoverTo,
+			Snapshots:     m.Snapshots,
+			StartDatabase: m.StartDatabase,
+			Warnings:      m.Warnings,
+		}
+	default:
+		return nil, nil
+	}
+	modelMap := make(map[string]interface{})
+	if params.Concurrency != nil {
+		modelMap["concurrency"] = flex.IntValue(params.Concurrency)
+	}
+	if params.RecoverTo != nil {
+		modelMap["recover_to"] = flex.IntValue(params.RecoverTo)
+	}
+	snapshots := []map[string]interface{}{}
+	for _, snapshotsItem := range params.Snapshots {
+		snapshotsItemMap, err := ResourceIbmBackupRecoveryRecoverUdaSnapshotParamsToMap(&snapshotsItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		snapshots = append(snapshots, snapshotsItemMap)
+	}
+	modelMap["snapshots"] = snapshots
+	if params.StartDatabase != nil {
+		modelMap["start_database"] = *params.StartDatabase
+	}
+	if params.Warnings != nil {
+		modelMap["warnings"] = params.Warnings
 	}
 	return modelMap, nil
 }
