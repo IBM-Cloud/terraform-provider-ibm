@@ -106,17 +106,18 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 						},
 						"passphrase": {
 							Type:             schema.TypeString,
-							Required:         true,
+							Optional:         true,
 							Sensitive:        true,
 							ValidateFunc:     validateAdminPassphraseFunc,
-							Description:      "The passphrase of the signature_key. Empty or 4-255 characters",
+							Description:      "The passphrase of the signature_key. Between 4-255 characters",
 							DiffSuppressFunc: suppresspassphraseDiff,
 						},
 						"owner": {
-							Type:        schema.TypeString,
-							Optional:    true,
-							Default:     "",
-							Description: "The owner of the signature_key",
+							Type:         schema.TypeString,
+							Optional:     true,
+							Default:      "",
+							ValidateFunc: validateAdminOwnerFunc,
+							Description:  "The owner of the signature_key. Empty or up to 255 characters",
 						},
 						"exists": {
 							Type:        schema.TypeBool,
@@ -154,10 +155,10 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 						},
 						"passphrase": {
 							Type:             schema.TypeString,
-							Required:         true,
+							Required:         false,
 							Sensitive:        true,
 							ValidateFunc:     validateAdminPassphraseFunc,
-							Description:      "The passphrase of the administrator's signature key. Empty or 4-255 characters",
+							Description:      "The passphrase of the administrator's signature key. Between 4-255 characters",
 							DiffSuppressFunc: suppresspassphraseDiff,
 						},
 						"exists": {
@@ -196,7 +197,7 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 									},
 									"passphrase": {
 										Type:             schema.TypeString,
-										Required:         true,
+										Required:         false,
 										Sensitive:        true,
 										Description:      "The passphrase associated with the key share file",
 										DiffSuppressFunc: suppresspassphraseDiff,
@@ -214,12 +215,6 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 							Type:        schema.TypeString,
 							Required:    true,
 							Description: "The name of the master backup key shown on the cryptounit",
-						},
-						"exists": {
-							Type:        schema.TypeBool,
-							Optional:    true,
-							Default:     false,
-							Description: "Set to true if the key share files already exist at their filepaths, false to generate them",
 						},
 					},
 				},
@@ -263,7 +258,7 @@ func resourceIBMKmsCryptoUnitsCreate(ctx context.Context, d *schema.ResourceData
 	}
 
 	// Parse and validate master backup key configuration
-	masterKeySpec, err := parseMasterKey(ctx, d)
+	masterKeySpec, err := parseMasterKey(d)
 	if err != nil {
 		return diag.Errorf("failed to parse master_key: %v", err)
 	}
@@ -366,7 +361,7 @@ func resourceIBMKmsCryptoUnitsCreate(ctx context.Context, d *schema.ResourceData
 }
 
 // parseMasterKey extracts and validates master backup key configuration from TypeSet
-func parseMasterKey(ctx context.Context, d *schema.ResourceData) (*keyprotect_dedicated.MasterKeyPartsSpec, error) {
+func parseMasterKey(d *schema.ResourceData) (*keyprotect_dedicated.MasterKeyPartsSpec, error) {
 	mbkSet, ok := d.GetOk("master_key")
 	if !ok {
 		return nil, fmt.Errorf("master_key is required but not provided")
@@ -475,7 +470,7 @@ func parseMasterKey(ctx context.Context, d *schema.ResourceData) (*keyprotect_de
 	// The reverse is only warned about (see buildAdminKeySpec): the files are
 	// present on re-runs because an earlier run generated them.
 	if !declaredExists && keyExists {
-		tflog.Warn(ctx, "exists is false but all keysharefile paths are already on disk; the existing files will be used")
+		tflog.Warn(context.Background(), "exists is false but all keysharefile paths are already on disk; the existing files will be used")
 	}
 
 	// Extract and validate keyname
@@ -574,12 +569,16 @@ func buildAdminKeySpec(ctx context.Context, data map[string]interface{}, label, 
 	}
 	resolvedFilePath = filepath.Clean(resolvedFilePath)
 
-	passphrase, ok := data["passphrase"].(string)
-	if !ok {
-		return nil, fmt.Errorf("passphrase in %s must be a string", label)
-	}
-	if err := checkAdminPassphrase(passphrase); err != nil {
-		return nil, fmt.Errorf("invalid passphrase in %s: %v", label, err)
+	passphrase, _ := data["passphrase"].(string)
+
+	if label == "signature_key" {
+		if err := checkAdminOwner(name); err != nil {
+			return nil, fmt.Errorf("invalid owner in %s: %v", label, err)
+		}
+	} else {
+		if err := checkAdminName(name); err != nil {
+			return nil, fmt.Errorf("invalid name in %s: %v", label, err)
+		}
 	}
 
 	// The key is treated as existing when the file is on disk. Declaring
@@ -706,6 +705,33 @@ var reservedAdminNamePattern = regexp.MustCompile(`^(SO|USR)_\d{4}$`)
 // initialAdminUsername is the name reserved for the initial administrator.
 // The keyprotect-go-client rejects it for any additional administrator.
 const initialAdminUsername = "ADMIN"
+
+// checkAdminOwner validates a signature_key owner: empty or 1-255 characters,
+// and not matching the reserved pattern.
+func checkAdminOwner(owner string) error {
+	if owner == "" {
+		return nil
+	}
+	if len(owner) > 255 {
+		return fmt.Errorf("owner must be 255 characters or less, got %d", len(owner))
+	}
+	if reservedAdminNamePattern.MatchString(owner) {
+		return fmt.Errorf("owner %q matches the reserved pattern %s", owner, reservedAdminNamePattern.String())
+	}
+	return nil
+}
+
+// validateAdminOwnerFunc is the schema-level form of checkAdminOwner.
+func validateAdminOwnerFunc(v interface{}, k string) ([]string, []error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, []error{fmt.Errorf("%s must be a string", k)}
+	}
+	if err := checkAdminOwner(s); err != nil {
+		return nil, []error{fmt.Errorf("%s: %v", k, err)}
+	}
+	return nil, nil
+}
 
 // checkAdminName validates an additional_admin name: 1-255 characters, not the
 // reserved initial admin name and not matching the reserved pattern.
