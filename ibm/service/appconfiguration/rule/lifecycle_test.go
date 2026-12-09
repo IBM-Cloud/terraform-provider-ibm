@@ -18,7 +18,7 @@ func TestValueFollowsTheTypeOfTheFeature(t *testing.T) {
 			"rule_id": "r1", "value": 7, "order": 1, "rules": []any{map[string]any{"segments": []any{"s1"}}},
 		}}
 	})
-	state := schematest.Apply(t, ResourceIBMAppConfigRule(), meta, nil, map[string]any{
+	state := schematest.Apply(t, ResourceIBMAppConfigFeatureRule(), meta, nil, map[string]any{
 		"guid": "guid", "environment_id": "dev", "feature_id": "f1", "rule_id": "r1", "value": "7",
 		"rules": []any{map[string]any{"segments": []any{"s1"}}},
 	})

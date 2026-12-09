@@ -9,7 +9,7 @@ import (
 )
 
 func TestSchemasAreValid(t *testing.T) {
-	schematest.ValidateDataSource(t, "rule", DataSourceIBMAppConfigRule())
-	schematest.ValidateDataSource(t, "rules", DataSourceIBMAppConfigRules())
-	schematest.ValidateResource(t, "rule", ResourceIBMAppConfigRule())
+	schematest.ValidateDataSource(t, "rule", DataSourceIBMAppConfigFeatureRule())
+	schematest.ValidateDataSource(t, "rules", DataSourceIBMAppConfigFeatureRules())
+	schematest.ValidateResource(t, "rule", ResourceIBMAppConfigFeatureRule())
 }

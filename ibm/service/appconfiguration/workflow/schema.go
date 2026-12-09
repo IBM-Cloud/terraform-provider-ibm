@@ -6,6 +6,10 @@
 package workflow
 
 import (
+	"context"
+	"fmt"
+	"strings"
+
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/appconfiguration/utils"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -14,6 +18,7 @@ import (
 const (
 	approvalExpiration = "approval_expiration"
 	approvalGroupName  = "approval_group_name"
+	approvalGroups     = "approval_groups"
 	crnMask            = "crn_mask"
 	defaultEmail       = "default_email"
 	enable             = "enable"
@@ -41,15 +46,18 @@ var (
 	sortValues          = []string{utils.CreatedTime, utils.Name, utils.UpdatedTime, utils.WorkflowID}
 )
 
-// getProviderMetadata returns the settings of the ServiceNow provider. `SERVICENOW_IBM` uses `crn_mask` and
-// `sm_secret_crn`. `SERVICENOW_EXTERNAL` uses `workflow_url`, `approval_group_name` and `sm_secret_id`.
+// getProviderMetadata returns the settings of the ServiceNow provider. `SERVICENOW_IBM` uses `crn_mask`,
+// `sm_secret_crn`, `default_email`, `service_environment` and `approval_groups`. `SERVICENOW_EXTERNAL` uses `workflow_url`, `approval_group_name` and `sm_secret_id`.
 func getProviderMetadata(mode utils.Mode) map[string]*schema.Schema {
 	text := func(description string) *schema.Schema { return mode.Optional(utils.NewString(description)) }
 	return map[string]*schema.Schema{
 		approvalExpiration: mode.Optional(utils.NewInt("Approval expiration time in days.")),
-		crnMask:            text("CRN mask for the service."),
-		smSecretCrn:        text("Secret Manager secret CRN for the ServiceNow credentials."),
-		defaultEmail:       text("The email id to which the change request is assigned."),
+		approvalGroups: mode.Optional(utils.NewStringList(
+			"List of ServiceNow approval groups that are added to the change request. Used by `SERVICENOW_IBM`.",
+		)),
+		crnMask:      text("CRN mask for the service."),
+		smSecretCrn:  text("Secret Manager secret CRN for the ServiceNow credentials."),
+		defaultEmail: text("The email id to which the change request is assigned."),
 		serviceEnvironment: mode.Optional(utils.NewEnum(
 			"The ServiceNow change request environment context. If not provided, it defaults to production.",
 			serviceEnvironments...,
@@ -148,10 +156,71 @@ func DataSourceIBMAppConfigWorkflowConfigs() *schema.Resource {
 
 // ResourceIBMAppConfigWorkflowConfig returns the workflow config resource.
 func ResourceIBMAppConfigWorkflowConfig() *schema.Resource {
-	return utils.NewResource("Workflow config", idKeys, getFields(utils.Input), utils.Calls{
+	res := utils.NewResource("Workflow config", idKeys, getFields(utils.Input), utils.Calls{
 		Create: createWorkflowConfig,
 		Get:    getWorkflowConfig,
 		Update: updateWorkflowConfig,
 		Delete: deleteWorkflowConfig,
 	})
+	res.CustomizeDiff = validateConfig
+	return res
+}
+
+// requiredMetadata lists the settings that a provider of each type needs.
+var requiredMetadata = map[string][]string{
+	"SERVICENOW_IBM":      {approvalExpiration, crnMask, smSecretCrn},
+	"SERVICENOW_EXTERNAL": {approvalExpiration, approvalGroupName, smSecretId, workflowUrl},
+}
+
+// scopeKinds are the parts of the scope, of which at least one must be set.
+var scopeKinds = []string{utils.Collections, utils.Segments, environments}
+
+// validateConfig fails the plan when the metadata lacks a setting that the provider type needs, or when
+// the scope is empty. A value that is not known yet, e.g. the output of another resource, is checked when known.
+func validateConfig(_ context.Context, diff *schema.ResourceDiff, _ any) error {
+	if err := validateMetadata(diff); err != nil {
+		return err
+	}
+	return validateScope(diff)
+}
+
+func validateMetadata(diff *schema.ResourceDiff) error {
+	typePath := fmt.Sprintf("%s.0.%s", providerConfig, utils.Type)
+	if !diff.NewValueKnown(typePath) {
+		return nil
+	}
+	var missing []string
+	for _, key := range requiredMetadata[diff.Get(typePath).(string)] {
+		path := fmt.Sprintf("%s.0.%s.0.%s", providerConfig, utils.Metadata, key)
+		if diff.NewValueKnown(path) && isEmpty(diff.Get(path)) {
+			missing = append(missing, key)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("metadata of a provider of type %s requires: %s", diff.Get(typePath), strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+func validateScope(diff *schema.ResourceDiff) error {
+	for _, kind := range scopeKinds {
+		path := fmt.Sprintf("%s.0.%s", scope, kind)
+		if !diff.NewValueKnown(path) {
+			return nil
+		}
+		if items, _ := diff.Get(path).([]any); len(items) > 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("scope requires at least one of: %s", strings.Join(scopeKinds, ", "))
+}
+
+func isEmpty(value any) bool {
+	switch v := value.(type) {
+	case string:
+		return v == ""
+	case int:
+		return v == 0
+	}
+	return value == nil
 }

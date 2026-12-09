@@ -37,20 +37,20 @@ func getParents() map[string]*schema.Schema {
 
 var idKeys = []string{utils.EnvironmentID, utils.FeatureID, utils.RuleID}
 
-// DataSourceIBMAppConfigRule returns the data source of one rule of a feature.
-func DataSourceIBMAppConfigRule() *schema.Resource {
+// DataSourceIBMAppConfigFeatureRule returns the data source of one rule of a feature.
+func DataSourceIBMAppConfigFeatureRule() *schema.Resource {
 	return utils.NewDataSource("Rule", idKeys, getFields(utils.Output), readRule, getParents())
 }
 
-// DataSourceIBMAppConfigRules returns the data source that lists the rules of a feature.
-func DataSourceIBMAppConfigRules() *schema.Resource {
+// DataSourceIBMAppConfigFeatureRules returns the data source that lists the rules of a feature.
+func DataSourceIBMAppConfigFeatureRules() *schema.Resource {
 	return utils.NewListDataSource(resourcesName, "Array of rules of the feature.", getFields(utils.Output), readRules,
 		getParents(),
 	)
 }
 
-// ResourceIBMAppConfigRule returns the targeting rule resource.
-func ResourceIBMAppConfigRule() *schema.Resource {
+// ResourceIBMAppConfigFeatureRule returns the targeting rule resource.
+func ResourceIBMAppConfigFeatureRule() *schema.Resource {
 	return utils.NewResource("Rule", idKeys, getFields(utils.Input), utils.Calls{
 		Create: createRule,
 		Get:    getRule,

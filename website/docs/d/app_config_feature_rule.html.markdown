@@ -6,14 +6,14 @@ description: |-
   Get information about the targeting rule of a feature flag.
 ---
 
-# ibm_app_config_rule
+# ibm_app_config_feature_rule
 
 Retrieve information about an existing IBM Cloud App Configuration feature flag rule. You can then reference the fields of the data source in other resources within the same configuration using interpolation syntax. For more information, about App Configuration feature flag rules, see [App Configuration concepts](https://cloud.ibm.com//docs/app-configuration?topic=app-configuration-ac-overview).
 
 ## Example usage
 
 ```terraform
-data "ibm_app_config_rule" "app_config_rule" {
+data "ibm_app_config_feature_rule" "app_config_feature_rule" {
   guid = "guid"
   environment_id = "environment_id"
   feature_id = "feature_id"

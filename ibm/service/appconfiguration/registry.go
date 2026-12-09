@@ -52,9 +52,9 @@ var (
 	DataSourceIBMAppConfigProperties = property.DataSourceIBMAppConfigProperties
 	ResourceIBMAppConfigProperty     = property.ResourceIBMAppConfigProperty
 
-	DataSourceIBMAppConfigRule  = rule.DataSourceIBMAppConfigRule
-	DataSourceIBMAppConfigRules = rule.DataSourceIBMAppConfigRules
-	ResourceIBMAppConfigRule    = rule.ResourceIBMAppConfigRule
+	DataSourceIBMAppConfigFeatureRule  = rule.DataSourceIBMAppConfigFeatureRule
+	DataSourceIBMAppConfigFeatureRules = rule.DataSourceIBMAppConfigFeatureRules
+	ResourceIBMAppConfigFeatureRule    = rule.ResourceIBMAppConfigFeatureRule
 
 	DataSourceIBMAppConfigSegment  = segment.DataSourceIBMAppConfigSegment
 	DataSourceIBMAppConfigSegments = segment.DataSourceIBMAppConfigSegments

@@ -6,7 +6,7 @@ description: |-
   Manages the targeting rule of a feature flag.
 ---
 
-# ibm_app_config_rule
+# ibm_app_config_feature_rule
 
 Create, update, or delete a targeting rule of a feature flag by using IBM Cloudâ„¢ App Configuration. For more information, about App Configuration feature flag rules, see [Feature flags](https://cloud.ibm.com/docs/app-configuration?topic=app-configuration-ac-feature-flags).
 
@@ -15,7 +15,7 @@ Create, update, or delete a targeting rule of a feature flag by using IBM Cloudâ
 ## Example usage
 
 ```terraform
-resource "ibm_app_config_rule" "app_config_rule" {
+resource "ibm_app_config_feature_rule" "app_config_feature_rule" {
   guid = "guid"
   environment_id = "environment_id"
   feature_id = "feature_id"

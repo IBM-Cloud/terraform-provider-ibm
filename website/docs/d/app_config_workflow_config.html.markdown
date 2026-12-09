@@ -43,6 +43,7 @@ In addition to all argument references list, you can access the following attrib
     Nested scheme for `metadata`:
     - `approval_expiration` - (Integer) Approval expiration time in days.
     - `approval_group_name` - (String) Name of the approval group in ServiceNow.
+    - `approval_groups` - (List of Strings) List of ServiceNow approval groups that are added to the change request. Used by `SERVICENOW_IBM`.
     - `crn_mask` - (String) CRN mask for the service.
     - `default_email` - (String) The email id to which the change request is assigned.
     - `service_environment` - (String) The ServiceNow change request environment context. If not provided, it defaults to production. Supported values are pre_prod, production.
