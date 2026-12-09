@@ -66,17 +66,17 @@ In addition to all argument references list, you can access the following attrib
 
 ## Import
 
-The `ibm_app_config_rule` resource can be imported by using `guid` of the App Configuration instance, `environmentId`, `featureId`, `ruleId`. Get the `guid` from the service instance credentials section of the dashboard.
+The `ibm_app_config_feature_rule` resource can be imported by using `guid` of the App Configuration instance, `environmentId`, `featureId`, `ruleId`. Get the `guid` from the service instance credentials section of the dashboard.
 
 **Syntax**
 
 ```
-terraform import ibm_app_config_rule.sample  <guid/environmentId/featureId/ruleId>
+terraform import ibm_app_config_feature_rule.sample  <guid/environmentId/featureId/ruleId>
 
 ```
 
 **Example**
 
 ```
-terraform import ibm_app_config_rule.sample 272111153-c118-4116-8116-b811fbc31132/dev/sample_feature/sample_rule
+terraform import ibm_app_config_feature_rule.sample 272111153-c118-4116-8116-b811fbc31132/dev/sample_feature/sample_rule
 ```

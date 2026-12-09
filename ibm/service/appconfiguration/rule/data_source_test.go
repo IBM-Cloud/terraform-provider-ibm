@@ -16,20 +16,20 @@ import (
 
 func TestAccIbmAppConfigRuleDataSourceBasic(t *testing.T) {
 	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
-	const data = "data.ibm_app_config_rule.test"
+	const data = "data.ibm_app_config_feature_rule.test"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:     func() { acceptance.PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_rule", getRule),
+		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_feature_rule", getRule),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRuleConfig(featureID, "Beta users", "true") + `
-					data "ibm_app_config_rule" "test" {
-						guid           = ibm_app_config_rule.test.guid
-						environment_id = ibm_app_config_rule.test.environment_id
-						feature_id     = ibm_app_config_rule.test.feature_id
-						rule_id        = ibm_app_config_rule.test.rule_id
+					data "ibm_app_config_feature_rule" "test" {
+						guid           = ibm_app_config_feature_rule.test.guid
+						environment_id = ibm_app_config_feature_rule.test.environment_id
+						feature_id     = ibm_app_config_feature_rule.test.feature_id
+						rule_id        = ibm_app_config_feature_rule.test.rule_id
 					}`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(data, "id"),
@@ -44,19 +44,19 @@ func TestAccIbmAppConfigRuleDataSourceBasic(t *testing.T) {
 
 func TestAccIbmAppConfigRulesDataSourceBasic(t *testing.T) {
 	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
-	const data = "data.ibm_app_config_rules.test"
+	const data = "data.ibm_app_config_feature_rules.test"
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:     func() { acceptance.PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_rule", getRule),
+		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_feature_rule", getRule),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRuleConfig(featureID, "Beta users", "true") + `
-					data "ibm_app_config_rules" "test" {
-						guid           = ibm_app_config_rule.test.guid
-						environment_id = ibm_app_config_rule.test.environment_id
-						feature_id     = ibm_app_config_rule.test.feature_id
+					data "ibm_app_config_feature_rules" "test" {
+						guid           = ibm_app_config_feature_rule.test.guid
+						environment_id = ibm_app_config_feature_rule.test.environment_id
+						feature_id     = ibm_app_config_feature_rule.test.feature_id
 					}`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(data, "id"),

@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-const ruleResource = "ibm_app_config_rule.test"
+const ruleResource = "ibm_app_config_feature_rule.test"
 
 func TestAccIbmAppConfigRuleBasic(t *testing.T) {
 	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
@@ -24,7 +24,7 @@ func TestAccIbmAppConfigRuleBasic(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:     func() { acceptance.PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_rule", getRule),
+		CheckDestroy: acceptance.CheckDestroy("ibm_app_config_feature_rule", getRule),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRuleConfig(featureID, "Beta users", "true"),
@@ -67,7 +67,7 @@ func testAccRuleConfig(featureID, name, value string) string {
 				values         = ["@example.com"]
 			}
 		}
-		resource "ibm_app_config_rule" "test" {
+		resource "ibm_app_config_feature_rule" "test" {
 			guid           = local.guid
 			environment_id = ibm_app_config_feature.test.environment_id
 			feature_id     = ibm_app_config_feature.test.feature_id
