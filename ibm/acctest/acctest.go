@@ -2503,9 +2503,44 @@ func TestProvider_impl(t *testing.T) {
 	var _ *schema.Provider = provider.Provider()
 }
 
+// KmsExistingInstanceConfig returns a locals block exposing IBM_KMS_INSTANCE_ID,
+// or "" when it is unset. It replaces creating a new KMS instance per test, which
+// costs ~40s to provision and delete.
+func KmsExistingInstanceConfig() string {
+	if KmsInstanceID == "" {
+		return ""
+	}
+	return fmt.Sprintf(`
+		locals {
+			kms_instance_guid = %q
+		}`, KmsInstanceID)
+}
+
+// KmsUseExistingInstance repoints references to the test KMS instance guid at
+// the existing instance when IBM_KMS_INSTANCE_ID is set. Configs that declare
+// their own kms_instance resource are returned unchanged.
+func KmsUseExistingInstance(config string) string {
+	const (
+		kmsNewInstanceGUIDRef      = "ibm_resource_instance.kms_instance.guid"
+		kmsExistingInstanceGUIDRef = "local.kms_instance_guid"
+	)
+	if KmsInstanceID == "" || strings.Contains(config, `resource "ibm_resource_instance" "kms_instance"`) {
+		return config
+	}
+	return strings.ReplaceAll(config, kmsNewInstanceGUIDRef, kmsExistingInstanceGUIDRef)
+}
+
 func TestAccPreCheck(t *testing.T) {
-	if v := os.Getenv("IC_API_KEY"); v == "" {
-		t.Fatal("IC_API_KEY must be set for acceptance tests")
+	var bluemixAPIKey string
+	apiEnvVars := []string{"IBMCLOUD_API_KEY", "IC_API_KEY"}
+	for _, name := range apiEnvVars {
+		if v := os.Getenv(name); v != "" {
+			bluemixAPIKey = v
+			break
+		}
+	}
+	if bluemixAPIKey == "" {
+		t.Fatalf("at least one of following [%s] must be set for acceptance tests", strings.Join(apiEnvVars, ", "))
 	}
 	if v := os.Getenv("IAAS_CLASSIC_API_KEY"); v == "" {
 		t.Fatal("IAAS_CLASSIC_API_KEY must be set for acceptance tests")
@@ -2529,8 +2564,16 @@ func TestAccPreCheckEnterprise(t *testing.T) {
 }
 
 func TestAccPreCheckKmsCrypto(t *testing.T) {
-	if v := os.Getenv("IBMCLOUD_API_KEY"); v == "" {
-		t.Fatal("IBMCLOUD_API_KEY must be set for acceptance tests")
+	var bluemixAPIKey string
+	apiEnvVars := []string{"IBMCLOUD_API_KEY", "IC_API_KEY"}
+	for _, name := range apiEnvVars {
+		if v := os.Getenv(name); v != "" {
+			bluemixAPIKey = v
+			break
+		}
+	}
+	if bluemixAPIKey == "" {
+		t.Fatalf("at least one of following [%s] must be set for acceptance tests", strings.Join(apiEnvVars, ", "))
 	}
 	endpointURL := os.Getenv("KP_URL")
 	if endpointURL == "" {
