@@ -290,6 +290,12 @@ func resourceIbmSmHsmServerCaRead(context context.Context, d *schema.ResourceDat
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_server_ca", "read")
+		return tfErr.GetDiag()
+	}
+
 	getInstanceHsmDestinationPathServerCaOptions := &secretsmanagerinstancemanagementv2.GetInstanceHsmDestinationPathServerCaOptions{}
 
 	parts, err := flex.SepIdParts(d.Id(), "/")

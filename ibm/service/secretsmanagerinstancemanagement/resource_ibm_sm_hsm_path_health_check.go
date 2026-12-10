@@ -171,6 +171,12 @@ func resourceIbmSmHsmPathHealthCheckRead(context context.Context, d *schema.Reso
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_path_health_check", "read")
+		return tfErr.GetDiag()
+	}
+
 	parts, err := flex.SepIdParts(d.Id(), "/")
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_path_health_check", "read", "sep-id-parts").GetDiag()

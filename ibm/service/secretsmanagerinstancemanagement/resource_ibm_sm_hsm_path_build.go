@@ -141,6 +141,12 @@ func resourceIbmSmHsmPathBuildRead(context context.Context, d *schema.ResourceDa
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_path_build", "read")
+		return tfErr.GetDiag()
+	}
+
 	getInstanceHsmDestinationPathOptions := &secretsmanagerinstancemanagementv2.GetInstanceHsmDestinationPathOptions{}
 
 	parts, err := flex.SepIdParts(d.Id(), "/")

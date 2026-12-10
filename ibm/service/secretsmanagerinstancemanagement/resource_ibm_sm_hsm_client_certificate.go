@@ -225,6 +225,12 @@ func resourceIbmSmHsmClientCertificateRead(context context.Context, d *schema.Re
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_client_certificate", "read")
+		return tfErr.GetDiag()
+	}
+
 	getInstanceHsmDestinationClientCertificateOptions := &secretsmanagerinstancemanagementv2.GetInstanceHsmDestinationClientCertificateOptions{}
 
 	parts, err := flex.SepIdParts(d.Id(), "/")

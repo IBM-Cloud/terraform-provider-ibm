@@ -173,7 +173,7 @@ func dataSourceIbmSmInstanceRead(context context.Context, d *schema.ResourceData
 
 	region := getRegion(secretsManagerInstanceManagementClient, d)
 	if err = d.Set("region", region); err != nil {
-		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("error setting name: %s", err), "(Data) ibm_sm_instance", "read", "set-region").GetDiag()
+		return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("error setting region: %s", err), "(Data) ibm_sm_instance", "read", "set-region").GetDiag()
 	}
 
 	if err = d.Set("name", instance.Name); err != nil {
