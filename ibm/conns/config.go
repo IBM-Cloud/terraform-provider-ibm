@@ -246,6 +246,8 @@ type Session struct {
 	BluemixSession *bxsession.Session
 }
 
+var _ ClientSession = (*clientSession)(nil)
+
 // ClientSession ...
 type ClientSession interface {
 	AppIDAPI() (*appid.AppIDManagementV4, error)
@@ -444,11 +446,13 @@ type clientSession struct {
 	ibmpiConfigErr error
 	ibmpiSession   *ibmpisession.IBMPISession
 
-	kpErr error
-	kpAPI *kp.IbmKeyProtectApiV2Options
-
+	// Key Protect
 	kmsErr error
-	kmsAPI *kp.IbmKeyProtectApiV2Options
+	kmsAPI *kp.IbmKeyProtectApiV2
+
+	// Shared client so the HTTP connection pool is reused across operations.
+	// kpClientErr error
+	// kpClient    *kp.IbmKeyProtectApiV2
 
 	hpcsEndpointErr error
 	hpcsEndpointAPI hpcs.HPCSV2
@@ -960,16 +964,7 @@ func (sess clientSession) KeyProtectAPI() (*kp.IbmKeyProtectApiV2, error) {
 }
 
 func (sess clientSession) KeyManagementAPI() (*kp.IbmKeyProtectApiV2, error) {
-	auth, err := sess.Authenticator()
-	if err != nil {
-		return nil, err
-	}
-	kpOpts, err := sess.getKpOpts()
-	if err != nil {
-		return nil, err
-	}
-	kpOpts.Authenticator = auth
-	return kp.NewIbmKeyProtectApiV2(kpOpts)
+	return sess.kmsAPI, sess.kmsErr
 }
 
 func (sess *clientSession) KeyProtectCryptoUnitAPI(ctx context.Context, kpOpts *kpCryptoUnit.KeyProtectCryptoUnitAPIOptions) (*kpCryptoUnit.KeyProtectCryptoUnitAPI, error) {
@@ -1514,13 +1509,6 @@ func (s *clientSession) Authenticator() (core.Authenticator, error) {
 	return s.authenticator, nil
 }
 
-func (s *clientSession) getKpOpts() (*kp.IbmKeyProtectApiV2Options, error) {
-	if s.kpAPI != nil {
-		return s.kpAPI, nil
-	}
-	return nil, errors.New("kpOpts not set")
-}
-
 // buildAuthenticator creates the appropriate authenticator based on configuration
 func (c *Config) buildAuthenticator(sess *Session, iamURL string) (core.Authenticator, error) {
 	// Priority 1: Trusted Profile Authentication (API Key + Profile)
@@ -1624,7 +1612,7 @@ func (c *Config) ClientSession() (*clientSession, error) {
 		session.csConfigErr = errEmptyBluemixCredentials
 		session.csv2ConfigErr = errEmptyBluemixCredentials
 		session.containerRegistryClientErr = errEmptyBluemixCredentials
-		session.kpErr = errEmptyBluemixCredentials
+		session.kmsErr = errEmptyBluemixCredentials
 		session.pushServiceClientErr = errEmptyBluemixCredentials
 		session.appConfigurationClientErr = errEmptyBluemixCredentials
 		session.kmsErr = errEmptyBluemixCredentials
@@ -1882,23 +1870,7 @@ func (c *Config) ClientSession() (*clientSession, error) {
 		})
 	}
 
-	// Key Management (KP Endpoint)
-	kpurl := ContructEndpoint(fmt.Sprintf("%s.kms", c.Region), cloudEndpoint)
-	if c.Visibility == "private" || c.Visibility == "public-and-private" {
-		kpurl = ContructEndpoint(fmt.Sprintf("private.%s.kms", c.Region), cloudEndpoint)
-	}
-	if fileMap != nil && c.Visibility != "public-and-private" {
-		kpurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kpurl)
-	}
-	if err != nil {
-		session.kpErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
-	}
-	session.kpAPI = &kp.IbmKeyProtectApiV2Options{
-		URL:           kpurl,
-		Authenticator: authenticator,
-	}
-
-	// KEY MANAGEMENT Service (KMS)
+	// Key Management (KP Endpoint) & (KMS Endpoint)
 	kmsurl := ContructEndpoint(fmt.Sprintf("%s.kms", c.Region), cloudEndpoint)
 	if c.Visibility == "private" || c.Visibility == "public-and-private" {
 		kmsurl = ContructEndpoint(fmt.Sprintf("private.%s.kms", c.Region), cloudEndpoint)
@@ -1906,9 +1878,15 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	if fileMap != nil && c.Visibility != "public-and-private" {
 		kmsurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kmsurl)
 	}
-	session.kmsAPI = &kp.IbmKeyProtectApiV2Options{
-		URL:           kmsurl,
-		Authenticator: authenticator,
+	kmsurl = EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl)
+	session.kmsAPI, err = kp.NewIbmKeyProtectApiV2(
+		&kp.IbmKeyProtectApiV2Options{
+			URL:           kmsurl,
+			Authenticator: authenticator,
+		},
+	)
+	if err != nil {
+		session.kmsErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
 	}
 
 	// Projects
