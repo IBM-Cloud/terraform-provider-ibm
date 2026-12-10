@@ -4646,7 +4646,8 @@ func DataSourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 							Computed:    true,
 							Description: "Array of arrays of label IDs that specify labels to exclude. Optionally specify a list of labels to exclude from protecting by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the Cluster generates a list of namespaces to exclude from protecting, which are derived from intersections of the inner arrays and union of the outer array.",
 							Elem: &schema.Schema{
-								Type: schema.TypeInt,
+								Type: schema.TypeList,
+								Elem: &schema.Schema{Type: schema.TypeInt},
 							},
 						},
 						"exclude_object_ids": &schema.Schema{
@@ -4860,7 +4861,8 @@ func DataSourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 							Computed:    true,
 							Description: "Array of array of label IDs that specify labels to protect. Optionally specify a list of labels to protect by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the cluster generates a list of namespaces to protect, which are derived from intersections of the inner arrays and union of the outer array.",
 							Elem: &schema.Schema{
-								Type: schema.TypeInt,
+								Type: schema.TypeList,
+								Elem: &schema.Schema{Type: schema.TypeInt},
 							},
 						},
 						"leverage_csi_snapshot": &schema.Schema{
