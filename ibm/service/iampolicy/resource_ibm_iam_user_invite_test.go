@@ -14,6 +14,8 @@ import (
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/iampolicy"
 
+	"github.com/IBM/go-sdk-core/v5/core"
+	"github.com/IBM/platform-services-go-sdk/iamaccessgroupsv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
@@ -171,6 +173,36 @@ func TestIBMIAMUserInviteReconcileAccessGroups(t *testing.T) {
 			got := iampolicy.ReconcileUserInviteAccessGroups(c.configured, c.states, c.membership)
 			if !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestIBMIAMUserInviteCheckAddGroupMembersResult(t *testing.T) {
+	member := func(id string, code int64) iamaccessgroupsv2.AddGroupMembersResponseMembersItem {
+		return iamaccessgroupsv2.AddGroupMembersResponseMembersItem{
+			IamID:      core.StringPtr(id),
+			StatusCode: core.Int64Ptr(code),
+			Errors:     []iamaccessgroupsv2.Error{{Code: core.StringPtr("code"), Message: core.StringPtr("msg")}},
+		}
+	}
+	cases := []struct {
+		name    string
+		result  *iamaccessgroupsv2.AddGroupMembersResponse
+		wantErr bool
+	}{
+		{"nil result", nil, false},
+		{"empty members", &iamaccessgroupsv2.AddGroupMembersResponse{}, false},
+		{"all added", &iamaccessgroupsv2.AddGroupMembersResponse{Members: []iamaccessgroupsv2.AddGroupMembersResponseMembersItem{member("u1", 200), member("u2", 201)}}, false},
+		{"already member", &iamaccessgroupsv2.AddGroupMembersResponse{Members: []iamaccessgroupsv2.AddGroupMembersResponseMembersItem{member("u1", 201), member("u2", 409)}}, false},
+		{"no status code", &iamaccessgroupsv2.AddGroupMembersResponse{Members: []iamaccessgroupsv2.AddGroupMembersResponseMembersItem{{IamID: core.StringPtr("u1")}}}, false},
+		{"one member failed", &iamaccessgroupsv2.AddGroupMembersResponse{Members: []iamaccessgroupsv2.AddGroupMembersResponseMembersItem{member("u1", 201), member("u2", 400)}}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := iampolicy.CheckAddGroupMembersResult("group-id", c.result)
+			if (err != nil) != c.wantErr {
+				t.Fatalf("got err=%v, wantErr=%v", err, c.wantErr)
 			}
 		})
 	}

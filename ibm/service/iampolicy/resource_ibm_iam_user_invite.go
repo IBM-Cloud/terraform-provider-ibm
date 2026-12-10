@@ -877,6 +877,40 @@ func ComputeAccessGroupChanges(oldGroups, newGroups []string) (added, removed []
 	return added, removed
 }
 
+// CheckAddGroupMembersResult inspects the per-member results of an
+// AddMembersToAccessGroup call. The API can answer 207 Multi-Status with a
+// status for each member. A 2xx status means the member was added and 409
+// means the member was already in the group (treated as success, so the
+// operation is idempotent). Any other status is returned as an error.
+func CheckAddGroupMembersResult(groupID string, result *iamaccessgroupsv2.AddGroupMembersResponse) error {
+	if result == nil {
+		return nil
+	}
+	failures := make([]string, 0)
+	for _, m := range result.Members {
+		iamID := core.StringNilMapper(m.IamID)
+		if m.StatusCode == nil {
+			continue
+		}
+		code := *m.StatusCode
+		switch {
+		case code >= 200 && code < 300:
+		case code == 409:
+			log.Printf("[INFO] Member %s is already in access group %s", iamID, groupID)
+		default:
+			msgs := make([]string, 0, len(m.Errors))
+			for _, e := range m.Errors {
+				msgs = append(msgs, fmt.Sprintf("%s: %s", core.StringNilMapper(e.Code), core.StringNilMapper(e.Message)))
+			}
+			failures = append(failures, fmt.Sprintf("%s (status %d: %s)", iamID, code, strings.Join(msgs, "; ")))
+		}
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("[ERROR] Error adding member(s) to access group %s: %s", groupID, strings.Join(failures, ", "))
+	}
+	return nil
+}
+
 // updateUserInviteAccessGroups applies an access_groups change to the users
 // that were already managed by the resource before this update. Users added in
 // the same update are skipped, because the invite call already associates them
@@ -895,9 +929,11 @@ func updateUserInviteAccessGroups(d *schema.ResourceData, meta interface{}, acco
 		skip[strings.ToLower(u)] = true
 	}
 	targets := make([]string, 0)
-	for _, u := range flex.FlattenUsersSet(d.Get("users").(*schema.Set)) {
-		if !skip[strings.ToLower(u)] {
-			targets = append(targets, u)
+	if usersSet, ok := d.Get("users").(*schema.Set); ok && usersSet != nil {
+		for _, u := range flex.FlattenUsersSet(usersSet) {
+			if !skip[strings.ToLower(u)] {
+				targets = append(targets, u)
+			}
 		}
 	}
 	if len(targets) == 0 {
@@ -916,14 +952,23 @@ func updateUserInviteAccessGroups(d *schema.ResourceData, meta interface{}, acco
 	for _, u := range allUsers {
 		iamIDByEmail[strings.ToLower(u.Email)] = u.IamID
 	}
+	// Users without an IAM ID (for example still in PENDING state) are skipped
+	// with a warning, matching the read path which ignores PENDING users.
 	iamIDs := make([]string, 0, len(targets))
+	iamTargets := make([]string, 0, len(targets))
 	for _, u := range targets {
 		iamID := iamIDByEmail[strings.ToLower(u)]
 		if iamID == "" {
-			return fmt.Errorf("[ERROR] Unable to update access groups for user %s: user or IAM ID not found in account %s", u, accountID)
+			log.Printf("[WARN] User %s has no IAM ID in account %s (likely in PENDING state); skipping access group update until the invitation is accepted", u, accountID)
+			continue
 		}
 		iamIDs = append(iamIDs, iamID)
+		iamTargets = append(iamTargets, u)
 	}
+	if len(iamIDs) == 0 {
+		return nil
+	}
+	targets = iamTargets
 
 	iamAccessGroupsClient, err := meta.(conns.ClientSession).IAMAccessGroupsV2()
 	if err != nil {
@@ -940,9 +985,12 @@ func updateUserInviteAccessGroups(d *schema.ResourceData, meta interface{}, acco
 		}
 		opts := iamAccessGroupsClient.NewAddMembersToAccessGroupOptions(groupID)
 		opts.SetMembers(members)
-		_, response, err := iamAccessGroupsClient.AddMembersToAccessGroup(opts)
+		result, response, err := iamAccessGroupsClient.AddMembersToAccessGroup(opts)
 		if err != nil {
 			return fmt.Errorf("[ERROR] Error adding user(s) %v to access group %s: %s\n%s", targets, groupID, err, response)
+		}
+		if err := CheckAddGroupMembersResult(groupID, result); err != nil {
+			return err
 		}
 	}
 
