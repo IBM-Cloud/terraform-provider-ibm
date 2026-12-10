@@ -6,9 +6,8 @@ package kms
 import (
 	"context"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -202,68 +201,41 @@ func DataSourceIBMKmsInstancePolicies() *schema.Resource {
 }
 
 func resourceIBMKmsInstancePolicyRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	var instID string
+	var pt string
+	if idPtr, ok := d.GetOk("instance_id"); !ok {
+		return diag.Errorf("[ERROR] Error retrieving instance policies: %s", "instance_id attribute not found")
+	} else {
+		instID = idPtr.(string)
+	}
+	if ptPtr, ok := d.GetOk("policy_type"); ok {
+		pt = ptPtr.(string)
+	}
+
+	kpAPI, _, err := initKPClient(d, meta, instID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	policyType := d.Get("policy_type").(string)
-	if policyType != "" {
-		switch policyType {
 
-		case "dualAuthDelete":
-			var dualAuthInstancePolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetDualAuthInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
-			}
-			dualAuthInstancePolicy = append(dualAuthInstancePolicy, *instancePolicies)
-			d.Set("dual_auth_delete", flex.FlattenInstancePolicy("dual_auth_delete", dualAuthInstancePolicy))
-
-		case "keyCreateImportAccess":
-			var createImportAccessPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetKeyCreateImportAccessInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
-			}
-			createImportAccessPolicy = append(createImportAccessPolicy, *instancePolicies)
-			d.Set("key_create_import_access", flex.FlattenInstancePolicy("key_create_import_access", createImportAccessPolicy))
-
-		case "metrics":
-			var metricsPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetMetricsInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
-			}
-			metricsPolicy = append(metricsPolicy, *instancePolicies)
-			d.Set("metrics", flex.FlattenInstancePolicy("metrics", metricsPolicy))
-
-		case "rotation":
-			var rotationPolicy []kp.InstancePolicy
-			instancePolicies, err := kpAPI.GetRotationInstancePolicy(context)
-			if err != nil {
-				return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
-			}
-			rotationPolicy = append(rotationPolicy, *instancePolicies)
-			d.Set("rotation", flex.FlattenInstancePolicy("rotation", rotationPolicy))
-
-		default:
-			return diag.Errorf("Invalid Policy Type")
-		}
-	} else {
-		instancePolicies, err := kpAPI.GetInstancePolicies(context)
-		if err != nil {
-			return diag.Errorf("[ERROR] Error retrieving instance policies: %s", err)
-		}
-		d.Set("key_create_import_access", flex.FlattenInstancePolicy("key_create_import_access", instancePolicies))
-		d.Set("metrics", flex.FlattenInstancePolicy("metrics", instancePolicies))
-		d.Set("rotation", flex.FlattenInstancePolicy("rotation", instancePolicies))
-		d.Set("dual_auth_delete", flex.FlattenInstancePolicy("dual_auth_delete", instancePolicies))
+	po := &kp.GetInstancePolicyOptions{
+		BluemixInstance: &instID,
+	}
+	if pt != "" {
+		po.Policy = &pt
+	}
+	raw, err := getInstancePolicyRaw(context, kpAPI, po)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error retrieving instance policy: %s", err)
+	}
+	policies, err := decodeInstancePolicies(raw)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error decoding instance policy: %s", err)
+	}
+	for attr, val := range FlattenInstancePolicies(policies) {
+		d.Set(attr, val)
 	}
 
-	d.Set("instance_id", instanceID)
-	d.SetId(instanceID)
-
+	d.Set("instance_id", instID)
+	d.SetId(instID)
 	return nil
-
 }

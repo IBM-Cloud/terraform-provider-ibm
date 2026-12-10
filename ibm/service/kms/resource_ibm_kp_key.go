@@ -5,25 +5,26 @@ package kms
 
 import (
 	"context"
+	"encoding/base64"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func ResourceIBMkey() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKeyCreate,
-		Read:     resourceIBMKeyRead,
-		Update:   resourceIBMKeyUpdate,
-		Delete:   resourceIBMKeyDelete,
-		Exists:   resourceIBMKeyExists,
-		Importer: &schema.ResourceImporter{},
+		Create:             resourceIBMKeyCreate,
+		Read:               resourceIBMKeyRead,
+		Update:             resourceIBMKeyUpdate,
+		Delete:             resourceIBMKeyDelete,
+		Exists:             resourceIBMKeyExists,
+		DeprecationMessage: "Use resource.ibm_kms_key instead.",
+		Importer:           &schema.ResourceImporter{},
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(60 * time.Minute),
 			Update: schema.DefaultTimeout(60 * time.Minute),
@@ -116,163 +117,144 @@ func ResourceIBMkey() *schema.Resource {
 }
 
 func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
+	instanceID := d.Get("key_protect_id").(string)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
-	instanceID := d.Get("key_protect_id").(string)
-	api.Config.InstanceID = instanceID
-	name := d.Get("key_name").(string)
 	standardKey := d.Get("standard_key").(bool)
 
-	var keyCRN string
-	if standardKey {
-		if v, ok := d.GetOk("payload"); ok {
-			//import standard key
-			payload := v.(string)
-			stkey, err := api.CreateImportedStandardKey(context.Background(), name, nil, payload)
-			if err != nil {
-				return flex.FmtErrorf(
-					"Error while creating standard key: %s", err)
-			}
-			keyCRN = stkey.CRN
-		} else {
-			//create standard key
-			stkey, err := api.CreateStandardKey(context.Background(), name, nil)
-			if err != nil {
-				return flex.FmtErrorf(
-					"Error while creating standard key: %s", err)
-			}
-			keyCRN = stkey.CRN
-		}
-		d.SetId(keyCRN)
-	} else {
-		if v, ok := d.GetOk("payload"); ok {
-			payload := v.(string)
-			encryptedNonce := d.Get("encrypted_nonce").(string)
-			iv := d.Get("iv_value").(string)
-			stkey, err := api.CreateImportedRootKey(context.Background(), name, nil, payload, encryptedNonce, iv)
-			if err != nil {
-				return flex.FmtErrorf(
-					"Error while creating Root key: %s", err)
-			}
-			keyCRN = stkey.CRN
-		} else {
-			stkey, err := api.CreateRootKey(context.Background(), name, nil)
-			if err != nil {
-				return flex.FmtErrorf(
-					"Error while creating Root key: %s", err)
-			}
-			keyCRN = stkey.CRN
-		}
-
-		d.SetId(keyCRN)
-
+	keyData := map[string]interface{}{
+		"name":           d.Get("key_name").(string),
+		"extractable":    standardKey,
+		"payload":        "",
+		"description":    "",
+		"encryptedNonce": "",
+		"iv":             "",
 	}
+	if v, ok := d.GetOk("payload"); ok {
+		keyData["payload"] = v.(string)
+		// the encrypted nonce and iv apply only to an imported root key
+		if !standardKey {
+			keyData["encryptedNonce"] = d.Get("encrypted_nonce").(string)
+			keyData["iv"] = d.Get("iv_value").(string)
+		}
+	}
+	keyType := "Root"
+	if standardKey {
+		keyType = "standard"
+	}
+
+	body, err := keyCreateBody(keyCreateResource(context.Background(), keyData))
+	if err != nil {
+		return err
+	}
+	key, _, err := api.CreateKeyWithContext(context.Background(), api.NewCreateKeyOptions(instanceID, body))
+	if err != nil {
+		return flex.FmtErrorf(
+			"Error while creating %s key: %s", keyType, err,
+		)
+	}
+	d.SetId(*key.Resources[0].Crn)
 	d.Set("force_delete", d.Get("force_delete").(bool))
 
 	return resourceIBMKeyRead(d, meta)
 }
 
 func resourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return err
-	}
 	crn := d.Id()
 	crnData := strings.Split(crn, ":")
 
 	instanceID := crnData[len(crnData)-3]
 	keyid := crnData[len(crnData)-1]
-	api.Config.InstanceID = instanceID
-	// keyid := d.Id()
-	key, err := api.GetKey(context.Background(), keyid)
+	api, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return err
+	}
+	keyResp, _, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
 		return flex.FmtErrorf(
-			"Get Key failed with error: %s", err)
+			"Get Key failed with error: %s", err,
+		)
 	}
+	if len(keyResp.Resources) != 1 {
+		return flex.FmtErrorf("Get Key returned %d keys, expected 1", len(keyResp.Resources))
+	}
+	key := keyResp.Resources[0]
 	d.Set("key_id", keyid)
 	d.Set("standard_key", key.Extractable)
-	d.Set("payload", key.Payload)
-	d.Set("encrypted_nonce", key.EncryptedNonce)
-	d.Set("iv_value", key.IV)
+	if key.Payload != nil {
+		d.Set("payload", base64.StdEncoding.EncodeToString(*key.Payload))
+	}
 	d.Set("key_name", key.Name)
-	d.Set("crn", key.CRN)
+	d.Set("crn", key.Crn)
 
 	d.Set(flex.ResourceName, key.Name)
-	d.Set(flex.ResourceCRN, key.CRN)
+	d.Set(flex.ResourceCRN, key.Crn)
 
-	state := key.State
-	d.Set(flex.ResourceStatus, strconv.Itoa(state))
+	if key.State != nil {
+		d.Set(flex.ResourceStatus, strconv.FormatInt(*key.State, 10))
+	}
 
 	rcontroller, err := flex.GetBaseController(meta)
 	if err != nil {
 		return err
 	}
-	id := key.ID
-	crn1 := strings.TrimSuffix(key.CRN, ":key:"+id)
+	crn1 := strings.TrimSuffix(*key.Crn, ":key:"+*key.ID)
 
 	d.Set(flex.ResourceControllerURL, rcontroller+"/services/kms/"+url.QueryEscape(crn1)+"%3A%3A")
 
 	return nil
-
 }
 
 func resourceIBMKeyUpdate(d *schema.ResourceData, meta interface{}) error {
-
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
 	return resourceIBMKeyRead(d, meta)
-
 }
 
 func resourceIBMKeyDelete(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
+	crn := d.Id()
+	crnData := strings.Split(crn, ":")
+
+	instanceID := crnData[len(crnData)-3]
+	keyid := crnData[len(crnData)-1]
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
-	crn := d.Id()
-	crnData := strings.Split(crn, ":")
-
-	instanceID := crnData[len(crnData)-3]
-	keyid := crnData[len(crnData)-1]
-	api.Config.InstanceID = instanceID
 	force := d.Get("force_delete").(bool)
-	f := kp.ForceOpt{
-		Force: force,
-	}
-	_, err1 := api.DeleteKey(context.Background(), keyid, kp.ReturnRepresentation, f)
+	opts := api.NewDeleteKeyOptions(keyid, instanceID)
+	opts.Force = &force
+	prefer := kp.DeleteKeyOptions_Prefer_ReturnRepresentation
+	opts.Prefer = &prefer
+	_, _, err1 := api.DeleteKeyWithContext(context.Background(), opts)
 	if err1 != nil {
 		return flex.FmtErrorf(
-			"Error while deleting: %s", err1)
+			"Error while deleting: %s", err1,
+		)
 	}
 	d.SetId("")
 	return nil
-
 }
 
 func resourceIBMKeyExists(d *schema.ResourceData, meta interface{}) (bool, error) {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return false, err
-	}
 	crn := d.Id()
 	crnData := strings.Split(crn, ":")
 
 	instanceID := crnData[len(crnData)-3]
 	keyid := crnData[len(crnData)-1]
-	api.Config.InstanceID = instanceID
-	// keyid := d.Id()
-	_, err = api.GetKey(context.Background(), keyid)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 {
-				return false, nil
-			}
+		return false, err
+	}
+	_, resp, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
+	if err != nil {
+		if resp != nil && resp.StatusCode == 404 {
+			return false, nil
 		}
 		return false, err
 	}
 	return true, nil
-
 }

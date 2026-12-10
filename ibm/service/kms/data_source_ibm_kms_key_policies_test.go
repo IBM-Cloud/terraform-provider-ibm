@@ -35,7 +35,7 @@ func TestAccIBMKMSDataSourceKeyPolicy_basicNew(t *testing.T) {
 
 func testAccCheckIBMKmsDataSourceKeyPolicyConfigNew(instanceName, keyName string, rotationEnable bool, interval_month int, enabled bool) string {
 	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
+	resource "ibm_resource_instance" "kms_instance" {
 		name     = "%s"
 		service  = "kms"
 		plan     = "tiered-pricing"
@@ -43,7 +43,7 @@ func testAccCheckIBMKmsDataSourceKeyPolicyConfigNew(instanceName, keyName string
 	}
 
 	resource "ibm_kms_key" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = false
 

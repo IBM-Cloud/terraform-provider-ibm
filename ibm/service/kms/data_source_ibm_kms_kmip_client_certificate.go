@@ -5,9 +5,10 @@ package kms
 
 import (
 	"context"
+	"fmt"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -84,18 +85,18 @@ func DataSourceIBMKmsKMIPClientCertificate() *schema.Resource {
 	baseMap["name"].ExactlyOneOf = []string{"cert_id", "name"}
 
 	return &schema.Resource{
-		Read:     dataSourceIBMKmsKMIPClientCertRead,
-		Importer: &schema.ResourceImporter{},
-		Schema:   baseMap,
+		ReadContext: dataSourceIBMKmsKMIPClientCertRead,
+		Importer:    &schema.ResourceImporter{},
+		Schema:      baseMap,
 	}
 }
 
-func dataSourceIBMKmsKMIPClientCertRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
 	// get adapterID and certID
@@ -105,28 +106,35 @@ func dataSourceIBMKmsKMIPClientCertRead(d *schema.ResourceData, meta interface{}
 	}
 	adapterNameOrID := nameOrID.(string)
 
+	aOpts := kpAPI.NewGetKmipAdapterOptions(adapterNameOrID, instanceID)
+	aResp, aRaw, err := kpAPI.GetKmipAdapterWithContext(ctx, aOpts)
+	if err != nil {
+		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter: %s%s", err, errorBody(aRaw))
+	}
+	adapter := aResp.Resources[0]
+
 	nameOrID, hasID = d.GetOk("cert_id")
 	if !hasID {
 		nameOrID = d.Get("name")
 	}
 	certNameOrID := nameOrID.(string)
 
-	ctx := context.Background()
-	adapter, err := kpAPI.GetKMIPAdapter(ctx, adapterNameOrID)
+	cOpts := kpAPI.NewGetKmipClientCertificateOptions(adapterNameOrID, certNameOrID, instanceID)
+	cResp, cRaw, err := kpAPI.GetKmipClientCertificateWithContext(ctx, cOpts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while retrieving KMIP adapter to get certificate: %s", err)
+		return diag.Errorf("[ERROR] Error while retrieving KMIP client certificate: %s%s", err, errorBody(cRaw))
 	}
+	cert := cResp.Resources[0]
+
 	if err = d.Set("adapter_id", adapter.ID); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_id: %s", err)
+		return diag.Errorf("[ERROR] Error setting adapter_id: %s", err)
 	}
 	if err = d.Set("adapter_name", adapter.Name); err != nil {
-		return flex.FmtErrorf("[ERROR] Error setting adapter_name: %s", err)
+		return diag.Errorf("[ERROR] Error setting adapter_name: %s", err)
 	}
-
-	cert, err := kpAPI.GetKMIPClientCertificate(ctx, adapterNameOrID, certNameOrID)
-	if err != nil {
-		return err
+	if err := populateKMIPClientCertSchemaDataFromStruct(d, cert, *adapter.ID, instanceID); err != nil {
+		return diag.FromErr(err)
 	}
-	populateKMIPClientCertSchemaDataFromStruct(d, *cert, adapter.ID, instanceID)
+	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, *adapter.ID, *cert.ID))
 	return nil
 }

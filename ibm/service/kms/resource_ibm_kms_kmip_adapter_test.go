@@ -16,7 +16,9 @@ import (
 
 func TestAccIBMKMSKMIPAdapterResource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
+	adapterName := fmt.Sprintf("adapter_%d", acctest.RandIntRange(10, 1000))
+	kmipName := fmt.Sprintf("myadapter_%d", acctest.RandIntRange(10, 100000))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -25,19 +27,21 @@ func TestAccIBMKMSKMIPAdapterResource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
-						"test_adapter",
+						adapterName,
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
 						}),
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						"null",
 					),
 				),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_kmip_adapter.test_adapter", "name", "myadapter"),
+					resource.TestCheckResourceAttr(
+						fmt.Sprintf("ibm_kms_kmip_adapter.%s", adapterName),
+						"name", kmipName),
 				),
 			},
 		},
@@ -46,7 +50,7 @@ func TestAccIBMKMSKMIPAdapterResource_basic(t *testing.T) {
 
 func TestAccIBMKMSKMIPAdapterResource_InvalidCRKStandardKeyErr(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
+	adapterName := fmt.Sprintf("adapter_%d", acctest.RandIntRange(10, 1000))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -57,7 +61,7 @@ func TestAccIBMKMSKMIPAdapterResource_InvalidCRKStandardKeyErr(t *testing.T) {
 					WithResourceKMSInstance(instanceName),
 					WithResourceKMSStandardKey("adapter_test_crk", "standardKey"),
 					WithResourceKMSKMIPAdapter(
-						"test_adapter",
+						adapterName,
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
@@ -73,7 +77,7 @@ func TestAccIBMKMSKMIPAdapterResource_InvalidCRKStandardKeyErr(t *testing.T) {
 					WithResourceKMSInstance(instanceName),
 					WithResourceKMSExpiringKey("adapter_test_crk", "expiringKey"),
 					WithResourceKMSKMIPAdapter(
-						"test_adapter",
+						adapterName,
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
@@ -90,7 +94,8 @@ func TestAccIBMKMSKMIPAdapterResource_InvalidCRKStandardKeyErr(t *testing.T) {
 
 func TestAccIBMKMSKMIPAdapterResource_DuplicateAdapterNameErr(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
+	kmipName := fmt.Sprintf("myadapter_%d", acctest.RandIntRange(10, 100000))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -99,14 +104,14 @@ func TestAccIBMKMSKMIPAdapterResource_DuplicateAdapterNameErr(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
 						}),
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						"null",
 					),
 					WithResourceKMSKMIPAdapter(
@@ -115,7 +120,7 @@ func TestAccIBMKMSKMIPAdapterResource_DuplicateAdapterNameErr(t *testing.T) {
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
 						}),
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						"null",
 					),
 				),
@@ -127,7 +132,6 @@ func TestAccIBMKMSKMIPAdapterResource_DuplicateAdapterNameErr(t *testing.T) {
 
 func TestAccIBMKMSKMIPAdapterResource_CRKNotFoundErr(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,

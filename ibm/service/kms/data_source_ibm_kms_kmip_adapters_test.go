@@ -14,7 +14,7 @@ import (
 
 func TestAccIBMKMSKMIPAdaptersDataSource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 100))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -23,7 +23,7 @@ func TestAccIBMKMSKMIPAdaptersDataSource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",
@@ -39,7 +39,7 @@ func TestAccIBMKMSKMIPAdaptersDataSource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
 						"test_adapter",
 						"native_1.0",

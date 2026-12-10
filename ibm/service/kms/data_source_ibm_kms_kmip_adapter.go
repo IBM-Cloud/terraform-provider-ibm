@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -77,41 +79,54 @@ func DataSourceIBMKMSKmipAdapter() *schema.Resource {
 		Description:      "Key protect or hpcs instance GUID",
 		DiffSuppressFunc: suppressKMSInstanceIDDiff,
 	}
-	adapterIDSchema := baseMap["adapter_id"]
-	adapterIDSchema.Optional = true
-	adapterIDSchema.ExactlyOneOf = []string{"adapter_id", "name"}
-	baseMap["adapter_id"] = adapterIDSchema
-
-	adapterNameSchema := baseMap["name"]
-	adapterNameSchema.Optional = true
-	adapterNameSchema.ExactlyOneOf = []string{"adapter_id", "name"}
-	baseMap["name"] = adapterNameSchema
+	baseMap["adapter_id"] = &schema.Schema{
+		Type:         schema.TypeString,
+		Optional:     true,
+		ExactlyOneOf: []string{"adapter_id", "name"},
+	}
+	baseMap["name"] = &schema.Schema{
+		Type:         schema.TypeString,
+		Optional:     true,
+		ExactlyOneOf: []string{"adapter_id", "name"},
+	}
 
 	return &schema.Resource{
-		Read:   dataSourceIBMKMSKmipAdapterRead,
-		Schema: baseMap,
+		ReadContext: dataSourceIBMKMSKmipAdapterRead,
+		Schema:      baseMap,
 	}
 }
 
-func dataSourceIBMKMSKmipAdapterRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMKMSKmipAdapterRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// initialize API
 	instanceID := getInstanceIDFromResourceData(d, "instance_id")
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
-	nameOrID, hasID := d.GetOk("adapter_id")
-	if !hasID {
-		nameOrID = d.Get("name")
+	var nameOrID string
+	adaptID, ok := d.GetOk("adapter_id")
+	if ok {
+		nameOrID = adaptID.(string)
 	}
-	adapterNameOrID := nameOrID.(string)
+	if name, ok := d.GetOk("name"); ok {
+		nameOrID = name.(string)
+	}
 	// call GetKMIPAdapter api
-	adapter, err := kpAPI.GetKMIPAdapter(context.Background(), adapterNameOrID)
+	ao := kpAPI.NewGetKmipAdapterOptions(nameOrID, instanceID)
+
+	adapter, _, err := kpAPI.GetKmipAdapterWithContext(context, ao)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
+	var kmipAdapter kp.KMIPAdapter
+	if adapter != nil {
+		kmipAdapter = adapter.Resources[0]
+	}
 	// set computed values
-	return populateKMIPAdapterSchemaDataFromStruct(d, *adapter, instanceID)
+	if err := populateKMIPAdapterSchemaDataFromStruct(d, &kmipAdapter, instanceID); err != nil {
+		return diag.FromErr(err)
+	}
+	return nil
 }

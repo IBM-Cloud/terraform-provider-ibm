@@ -35,8 +35,8 @@ import (
 	"github.com/IBM/container-registry-go-sdk/containerregistryv1"
 	"github.com/IBM/go-sdk-core/v5/core"
 	cosconfig "github.com/IBM/ibm-cos-sdk-go-config/v2/resourceconfigurationv1"
-	kp "github.com/IBM/keyprotect-go-client"
 	kpCryptoUnit "github.com/IBM/keyprotect-go-client/dedicated"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/IBM/logs-router-go-sdk/ibmcloudlogsroutingv0"
 	"github.com/IBM/mqcloud-go-sdk/mqcloudv1"
 	cisalertsv1 "github.com/IBM/networking-go-sdk/alertsv1"
@@ -246,6 +246,8 @@ type Session struct {
 	BluemixSession *bxsession.Session
 }
 
+var _ ClientSession = (*clientSession)(nil)
+
 // ClientSession ...
 type ClientSession interface {
 	AppIDAPI() (*appid.AppIDManagementV4, error)
@@ -283,8 +285,8 @@ type ClientSession interface {
 	PushServiceV1() (*pushservicev1.PushServiceV1, error)
 	EventNotificationsApiV1() (*eventnotificationsv1.EventNotificationsV1, error)
 	AppConfigurationV1() (*appconfigurationv1.AppConfigurationV1, error)
-	KeyProtectAPI() (*kp.Client, error)
-	KeyManagementAPI() (*kp.Client, error)
+	KeyProtectAPI() (*kp.IbmKeyProtectApiV2, error)
+	KeyManagementAPI() (*kp.IbmKeyProtectApiV2, error)
 	KeyProtectCryptoUnitAPI(context.Context, *kpCryptoUnit.KeyProtectCryptoUnitAPIOptions) (*kpCryptoUnit.KeyProtectCryptoUnitAPI, error)
 	VpcV1API() (*vpc.VpcV1, error)
 	VpcV1BetaAPI() (*vpcbeta.VpcbetaV1, error)
@@ -444,11 +446,13 @@ type clientSession struct {
 	ibmpiConfigErr error
 	ibmpiSession   *ibmpisession.IBMPISession
 
-	kpErr error
-	kpAPI *kp.API
-
+	// Key Protect
 	kmsErr error
-	kmsAPI *kp.API
+	kmsAPI *kp.IbmKeyProtectApiV2
+
+	// Shared client so the HTTP connection pool is reused across operations.
+	// kpClientErr error
+	// kpClient    *kp.IbmKeyProtectApiV2
 
 	hpcsEndpointErr error
 	hpcsEndpointAPI hpcs.HPCSV2
@@ -955,35 +959,11 @@ func (session clientSession) AppConfigurationV1() (*appconfigurationv1.AppConfig
 	return session.appConfigurationClient, session.appConfigurationClientErr
 }
 
-func (sess clientSession) KeyProtectAPI() (*kp.Client, error) {
-	return sess.kpAPI, sess.kpErr
+func (sess clientSession) KeyProtectAPI() (*kp.IbmKeyProtectApiV2, error) {
+	return sess.KeyManagementAPI()
 }
 
-func (sess clientSession) KeyManagementAPI() (*kp.Client, error) {
-	if sess.kmsErr == nil {
-		var clientConfig *kp.ClientConfig
-		if sess.kmsAPI.Config.APIKey != "" {
-			clientConfig = &kp.ClientConfig{
-				BaseURL:  EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, sess.kmsAPI.Config.BaseURL),
-				APIKey:   sess.kmsAPI.Config.APIKey, // pragma: allowlist secret
-				Verbose:  kp.VerboseFailOnly,
-				TokenURL: sess.kmsAPI.Config.TokenURL,
-			}
-		} else {
-			clientConfig = &kp.ClientConfig{
-				BaseURL:       EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, sess.kmsAPI.Config.BaseURL),
-				Authorization: sess.session.BluemixSession.Config.IAMAccessToken, // pragma: allowlist secret
-				Verbose:       kp.VerboseFailOnly,
-				TokenURL:      sess.kmsAPI.Config.TokenURL,
-			}
-		}
-
-		kpClient, err := kp.New(*clientConfig, DefaultTransport())
-		if err != nil {
-			sess.kpErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
-		}
-		return kpClient, nil
-	}
+func (sess clientSession) KeyManagementAPI() (*kp.IbmKeyProtectApiV2, error) {
 	return sess.kmsAPI, sess.kmsErr
 }
 
@@ -1632,7 +1612,7 @@ func (c *Config) ClientSession() (*clientSession, error) {
 		session.csConfigErr = errEmptyBluemixCredentials
 		session.csv2ConfigErr = errEmptyBluemixCredentials
 		session.containerRegistryClientErr = errEmptyBluemixCredentials
-		session.kpErr = errEmptyBluemixCredentials
+		session.kmsErr = errEmptyBluemixCredentials
 		session.pushServiceClientErr = errEmptyBluemixCredentials
 		session.appConfigurationClientErr = errEmptyBluemixCredentials
 		session.kmsErr = errEmptyBluemixCredentials
@@ -1787,36 +1767,6 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	}
 	session.hpcsEndpointAPI = hpcsAPI
 
-	// Key Management (KP Endpoint)
-	kpurl := ContructEndpoint(fmt.Sprintf("%s.kms", c.Region), cloudEndpoint)
-	if c.Visibility == "private" || c.Visibility == "public-and-private" {
-		kpurl = ContructEndpoint(fmt.Sprintf("private.%s.kms", c.Region), cloudEndpoint)
-	}
-	if fileMap != nil && c.Visibility != "public-and-private" {
-		kpurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kpurl)
-	}
-	var options kp.ClientConfig
-	if (c.BluemixAPIKey != "") && (c.IAMTrustedProfileID == "" && c.IAMTrustedProfileName == "") {
-		options = kp.ClientConfig{
-			BaseURL: EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kpurl),
-			APIKey:  sess.BluemixSession.Config.BluemixAPIKey, // pragma: allowlist secret
-			// InstanceID:    "42fET57nnadurKXzXAedFLOhGqETfIGYxOmQXkFgkJV9",
-			Verbose: kp.VerboseFailOnly,
-		}
-	} else {
-		options = kp.ClientConfig{
-			BaseURL:       EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kpurl),
-			Authorization: sess.BluemixSession.Config.IAMAccessToken,
-			// InstanceID:    "42fET57nnadurKXzXAedFLOhGqETfIGYxOmQXkFgkJV9",
-			Verbose: kp.VerboseFailOnly,
-		}
-	}
-	kpAPIclient, err := kp.New(options, DefaultTransport())
-	if err != nil {
-		session.kpErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
-	}
-	session.kpAPI = kpAPIclient
-
 	iamURL := EnvFallBack([]string{"IBMCLOUD_IAM_API_ENDPOINT"}, IAMURL)
 
 	if c.Visibility == "private" || c.Visibility == "public-and-private" {
@@ -1829,38 +1779,6 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	if fileMap != nil && c.Visibility != "public-and-private" {
 		iamURL = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_IAM_API_ENDPOINT", c.Region, iamURL)
 	}
-
-	// KEY MANAGEMENT Service (KMS)
-	kmsurl := ContructEndpoint(fmt.Sprintf("%s.kms", c.Region), cloudEndpoint)
-	if c.Visibility == "private" || c.Visibility == "public-and-private" {
-		kmsurl = ContructEndpoint(fmt.Sprintf("private.%s.kms", c.Region), cloudEndpoint)
-	}
-	if fileMap != nil && c.Visibility != "public-and-private" {
-		kmsurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kmsurl)
-	}
-	var kmsOptions kp.ClientConfig
-	if (c.BluemixAPIKey != "") && (c.IAMTrustedProfileID == "" && c.IAMTrustedProfileName == "") {
-		kmsOptions = kp.ClientConfig{
-			BaseURL: EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl),
-			APIKey:  sess.BluemixSession.Config.BluemixAPIKey, // pragma: allowlist secret
-			// InstanceID:    "5af62d5d-5d90-4b84-bbcd-90d2123ae6c8",
-			Verbose:  kp.VerboseFailOnly,
-			TokenURL: EnvFallBack([]string{"IBMCLOUD_IAM_API_ENDPOINT"}, iamURL) + "/identity/token",
-		}
-	} else {
-		kmsOptions = kp.ClientConfig{
-			BaseURL:       EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl),
-			Authorization: sess.BluemixSession.Config.IAMAccessToken,
-			// InstanceID:    "5af62d5d-5d90-4b84-bbcd-90d2123ae6c8",
-			Verbose:  kp.VerboseFailOnly,
-			TokenURL: EnvFallBack([]string{"IBMCLOUD_IAM_API_ENDPOINT"}, iamURL) + "/identity/token",
-		}
-	}
-	kmsAPIclient, err := kp.New(kmsOptions, DefaultTransport())
-	if err != nil {
-		session.kmsErr = fmt.Errorf("[ERROR] Error occured while configuring key Service: %q", err)
-	}
-	session.kmsAPI = kmsAPIclient
 
 	var authenticator core.Authenticator
 
@@ -1952,6 +1870,26 @@ func (c *Config) ClientSession() (*clientSession, error) {
 		})
 	}
 
+	// Key Management (KP Endpoint) & (KMS Endpoint)
+	kmsurl := ContructEndpoint(fmt.Sprintf("%s.kms", c.Region), cloudEndpoint)
+	if c.Visibility == "private" || c.Visibility == "public-and-private" {
+		kmsurl = ContructEndpoint(fmt.Sprintf("private.%s.kms", c.Region), cloudEndpoint)
+	}
+	if fileMap != nil && c.Visibility != "public-and-private" {
+		kmsurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kmsurl)
+	}
+	kmsurl = EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl)
+	session.kmsAPI, err = kp.NewIbmKeyProtectApiV2(
+		&kp.IbmKeyProtectApiV2Options{
+			URL:           kmsurl,
+			Authenticator: authenticator,
+		},
+	)
+	if err != nil {
+		session.kmsErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
+	}
+
+	// Projects
 	projectEndpoint := project.DefaultServiceURL
 	// Construct an "options" struct for creating the service client.
 	if fileMap != nil && c.Visibility != "public-and-private" {

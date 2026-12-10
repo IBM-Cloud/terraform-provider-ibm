@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strconv"
 	"testing"
-
 	"time"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
@@ -190,16 +189,11 @@ func TestAccIBMKMSKeyWithPolicyOverridesResource_update(t *testing.T) {
 }
 
 func testAccCheckIBMKmsKeyWithPolicyOverridesAllPolicies(instanceName string, keyName string, standard_key bool, enabled_rotation bool, rotation_interval int, enabled_dual_auth bool) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kp_instance" {
-		name     = "%s"
-		service  = "kms"
-		plan     = "tiered-pricing"
-		location = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+%s
 
 	  resource "ibm_kms_key_with_policy_overrides" "test" {
-		instance_id = ibm_resource_instance.kp_instance.guid
+		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
 		standard_key   = %t
 		rotation {
@@ -210,5 +204,5 @@ func testAccCheckIBMKmsKeyWithPolicyOverridesAllPolicies(instanceName string, ke
 			enabled = %t
 		}
 	  }
-`, addPrefixToResourceName(instanceName), keyName, standard_key, enabled_rotation, rotation_interval, enabled_dual_auth)
+`, kmsInstanceConfig(instanceName), keyName, standard_key, enabled_rotation, rotation_interval, enabled_dual_auth))
 }

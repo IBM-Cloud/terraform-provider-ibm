@@ -6,11 +6,11 @@ package kms
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -58,7 +58,6 @@ func ResourceIBMKmskeyRings() *schema.Resource {
 }
 
 func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
-
 	validateSchema := make([]validate.ValidateSchema, 0)
 
 	validateSchema = append(validateSchema,
@@ -69,7 +68,8 @@ func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
 			Required:                   true,
 			Regexp:                     `^[a-zA-Z0-9-]*$`,
 			MinValueLength:             2,
-			MaxValueLength:             100})
+			MaxValueLength:             100,
+		})
 
 	ibmKeyRingResourceValidator := validate.ResourceValidator{ResourceName: "ibm_kms_key_rings", Schema: validateSchema}
 	return &ibmKeyRingResourceValidator
@@ -78,23 +78,23 @@ func ResourceIBMKeyRingValidator() *validate.ResourceValidator {
 func resourceIBMKmsKeyRingCreate(d *schema.ResourceData, meta interface{}) error {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
 	keyRingID := d.Get("key_ring_id").(string)
-	kpAPI, instanceCRN, err := populateKPClient(d, meta, instanceID)
+	kpAPI, instanceCRN, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
 
-	err = kpAPI.CreateKeyRing(context.Background(), keyRingID)
+	_, err = kpAPI.CreateKeyRingWithContext(context.Background(), kpAPI.NewCreateKeyRingOptions(keyRingID, instanceID))
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error while creating key ring : %s", err)
 	}
 	var keyRing string
-	keyRings, err := kpAPI.GetKeyRings(context.Background())
+	keyRings, _, err := kpAPI.ListKeyRingsWithContext(context.Background(), kpAPI.NewListKeyRingsOptions(instanceID))
 	if err != nil {
 		return flex.FmtErrorf("[ERROR] Error while fetching key ring : %s", err)
 	}
-	for _, v := range keyRings.KeyRings {
-		if v.ID == keyRingID {
-			keyRing = v.ID
+	for _, v := range keyRings.Resources {
+		if v.ID != nil && *v.ID == keyRingID {
+			keyRing = *v.ID
 			break
 		}
 	}
@@ -105,12 +105,10 @@ func resourceIBMKmsKeyRingCreate(d *schema.ResourceData, meta interface{}) error
 }
 
 func resourceIBMKmsKeyRingUpdate(d *schema.ResourceData, meta interface{}) error {
-
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
 	return resourceIBMKmsKeyRingRead(d, meta)
-
 }
 
 func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
@@ -119,23 +117,21 @@ func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
 		return flex.FmtErrorf("[ERROR] Incorrect ID %s: Id should be a combination of keyRingID:keyRing:InstanceCRN", d.Id())
 	}
 	instanceID := getInstanceIDFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
-	_, err = kpAPI.GetKeyRings(context.Background())
+	_, resp, err := kpAPI.ListKeyRingsWithContext(context.Background(), kpAPI.NewListKeyRingsOptions(instanceID))
 	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 || kpError.StatusCode == 409 {
-				d.SetId("")
-				return nil
-			}
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 409) {
+			d.SetId("")
+			return nil
 		}
 		return flex.FmtErrorf("[ERROR] Get Key Rings failed with error: %s", err)
 	}
 
 	d.Set("instance_id", instanceID)
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
@@ -147,19 +143,17 @@ func resourceIBMKmsKeyRingRead(d *schema.ResourceData, meta interface{}) error {
 func resourceIBMKmsKeyRingDelete(d *schema.ResourceData, meta interface{}) error {
 	id := strings.Split(d.Id(), ":keyRing:")
 	instanceID := getInstanceIDFromCRN(id[1])
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return err
 	}
 
-	err = kpAPI.DeleteKeyRing(context.Background(), id[0], kp.WithForce(true))
-	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 {
-				return nil
-			}
-		}
+	force := true
+	opts := kpAPI.NewDeleteKeyRingOptions(id[0], instanceID)
+	opts.Force = &force
+	resp, err := kpAPI.DeleteKeyRingWithContext(context.Background(), opts)
+	if err != nil && (resp == nil || resp.StatusCode != 404) {
+		log.Printf("[WARN] Error while deleting key ring %s: %s", id[0], err)
 	}
 	return nil
-
 }

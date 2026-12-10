@@ -10,6 +10,7 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -219,42 +220,86 @@ func resourceIBMKmsKeyWithPolicyOverridesCreate(context context.Context, d *sche
 		return diag.FromErr(err)
 	}
 	policy := getPolicyFromSchema(d)
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	kpAPI.Config.KeyRing = d.Get("key_ring_id").(string)
-	key, err := kpAPI.CreateImportedKeyWithPolicyOverrides(context, keyData.Name, keyData.Expiration, keyData.Payload, keyData.EncryptedNonce, keyData.IV, keyData.Extractable, nil, policy)
+	resource := keyCreateResource(context, keyData)
+	if policy.Rotation != nil {
+		/* A zero interval_month is sent as -1 so that the API returns its own validation error
+		(interval_month must be between 1 and 12) instead of reporting the field as missing. */
+		if policy.Rotation.IntervalMonth == nil {
+			invalidInterval := int64(-1)
+			policy.Rotation.IntervalMonth = &invalidInterval
+		}
+		resource["rotation"] = policy.Rotation
+	}
+	if policy.DualAuthDelete != nil {
+		resource["dualAuthDelete"] = policy.DualAuthDelete
+	}
+	body, err := keyCreateBody(resource)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+
+	opts := &kp.CreateKeyWithPoliciesOverridesOptions{
+		BluemixInstance:                  &instanceID,
+		KeyWithPolicyOverridesCreateBody: body,
+	}
+	if keyRingID := d.Get("key_ring_id").(string); keyRingID != "" {
+		opts.XKmsKeyRing = &keyRingID
+	}
+	key, _, err := kpAPI.CreateKeyWithPoliciesOverridesWithContext(context, opts)
 	if err != nil {
 		return diag.Errorf("[ERROR] Error while creating key: %s", err)
 	}
 
-	d.SetId(key.CRN)
+	d.SetId(*key.Resources[0].Crn)
 	return resourceIBMKmsKeyWithPolicyOverridesUpdate(context, d, meta)
 }
 
 func resourceIBMKmsKeyWithPolicyOverridesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	kpAPI, err := populateSchemaData(d, meta)
+	diags := populateSchemaData(context, d, meta)
+	if diags.HasError() {
+		return diags
+	}
+	_, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	_, _, keyid := getInstanceAndKeyDataFromCRN(d.Id())
-	policies, err := kpAPI.GetPolicies(context, keyid)
+	raw, err := getPolicyRaw(context, kpAPI, kpAPI.NewGetPolicyOptions(keyid, instanceID))
 	if err != nil {
 		return diag.Errorf("[ERROR] Failed to read policies: %s", err)
 	}
-	if len(policies) == 0 {
-		log.Printf("No Policy Configurations read\n")
-	} else {
-		d.Set("rotation", flex.FlattenKeyPoliciesKey(policies)[0]["rotation"])
-		d.Set("dual_auth_delete", flex.FlattenKeyPoliciesKey(policies)[0]["dual_auth_delete"])
+	policies, err := decodePolicies(raw)
+	if err != nil {
+		return diag.Errorf("[ERROR] Failed to decode policies: %s", err)
 	}
+	flat := FlattenKeyPolicies(policies)[0]
+	d.Set("rotation", pickPolicyFields(flat["rotation"], "enabled", "interval_month"))
+	d.Set("dual_auth_delete", pickPolicyFields(flat["dual_auth_delete"], "enabled"))
 	return nil
 }
 
-func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+// pickPolicyFields keeps only the given keys; d.Set panics on keys missing from the nested schema.
+func pickPolicyFields(policies interface{}, keys ...string) []map[string]interface{} {
+	list, _ := policies.([]map[string]interface{})
+	out := make([]map[string]interface{}, 0, len(list))
+	for _, p := range list {
+		m := make(map[string]interface{}, len(keys))
+		for _, k := range keys {
+			if v, ok := p[k]; ok {
+				m[k] = v
+			}
+		}
+		out = append(out, m)
+	}
+	return out
+}
 
+func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	if d.HasChange("force_delete") {
 		d.Set("force_delete", d.Get("force_delete").(bool))
 	}
@@ -266,7 +311,7 @@ func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *sche
 			return resourceIBMKmsKeyWithPolicyOverridesRead(context, d, meta)
 		}
 		_, instanceID, key_id := getInstanceAndKeyDataFromCRN(d.Id())
-		kpAPI, _, err := populateKPClient(d, meta, instanceID)
+		kpAPI, _, err := initKPClient(d, meta, instanceID)
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -280,6 +325,5 @@ func resourceIBMKmsKeyWithPolicyOverridesUpdate(context context.Context, d *sche
 }
 
 func resourceIBMKmsKeyWithPolicyOverridesDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	err := resourceIBMKmsKeyDelete(d, meta)
-	return diag.FromErr(err)
+	return resourceIBMKmsKeyDelete(context, d, meta)
 }

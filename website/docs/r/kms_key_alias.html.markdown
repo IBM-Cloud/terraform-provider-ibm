@@ -10,6 +10,8 @@ description: |-
 # ibm_kms_key_alias
 Create, modify, or delete a key management resource for Hyper Protect Crypto Services (HPCS) and Key Protect services by using aliases. For more information, about key management aliases, see [creating key aliases](https://cloud.ibm.com/docs/key-protect?topic=key-protect-create-key-alias).
 
+!> **WARNING:** Do not use this resource together with the `ibm_kms_key` resource. Using both can cause Terraform configuration issues. Use the datasource instead.
+
 ## Example usage to provision Key Protect service and Key Management with alias
 
 ```terraform
@@ -19,20 +21,18 @@ resource "ibm_resource_instance" "kms_instance" {
   plan     = "tiered-pricing"
   location = "us-south"
 }
-resource "ibm_kms_key" "test" {
-  instance_id  = ibm_resource_instance.kms_instance.guid
-  key_name     = "key-name"
-  standard_key = false
-  force_delete =true
+data "ibm_kms_key" "test" {
+  instance_id = ibm_resource_instance.kms_instance.guid
+  key_id      = "id-of-key"
 }
 resource "ibm_kms_key_alias" "key_alias" {
-    instance_id = ibm_kms_key.test.instance_id
+    instance_id = data.ibm_kms_key.test.instance_id
     alias  = "alias"
-    key_id = "ibm_kms_key.test.key_id"
+    key_id = data.ibm_kms_key.test.key_id
 }
 OR
 resource "ibm_kms_key_alias" "key_alias" {
-    instance_id = ibm_kms_key.test.instance_id
+    instance_id = data.ibm_kms_key.test.instance_id
     alias  = "alias"
     existing_alias = "myalias"
 }
@@ -41,7 +41,7 @@ resource "ibm_cos_bucket" "smart-us-south" {
   resource_instance_id = "cos-instance-id"
   region_location      = "us-south"
   storage_class        = "smart"
-  kms_key_crn          = ibm_kms_key.test.id
+  kms_key_crn          = data.ibm_kms_key.test.crn
 }
 ```
 

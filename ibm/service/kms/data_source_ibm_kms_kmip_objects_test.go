@@ -14,7 +14,9 @@ import (
 
 func TestAccIBMKMSKMIPObjectsDataSource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-
+	keyName := fmt.Sprintf("key_CRK_%d", acctest.RandIntRange(10, 1000))
+	adapterName := fmt.Sprintf("adapter_%d", acctest.RandIntRange(10, 1000))
+	kmipName := fmt.Sprintf("myadapter_%d", acctest.RandIntRange(10, 100000))
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
 		Providers: acc.TestAccProviders,
@@ -23,19 +25,19 @@ func TestAccIBMKMSKMIPObjectsDataSource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
-						"test_adapter",
+						adapterName,
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
 						}),
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						"null",
 					),
 					WithDataSourceKMSKMIPObjects(
 						"object_list",
-						"ibm_kms_kmip_adapter.test_adapter.adapter_id",
+						fmt.Sprintf("ibm_kms_kmip_adapter.%s.adapter_id", adapterName),
 						"null",
 						100,
 						0,
@@ -48,20 +50,20 @@ func TestAccIBMKMSKMIPObjectsDataSource_basic(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSRootKey("adapter_test_crk", "TestCRK"),
+					WithResourceKMSRootKey("adapter_test_crk", keyName),
 					WithResourceKMSKMIPAdapter(
-						"test_adapter",
+						adapterName,
 						"native_1.0",
 						convertMapToTerraformConfigString(map[string]string{
 							wrapQuotes("crk_id"): "ibm_kms_key.adapter_test_crk.key_id",
 						}),
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						"null",
 					),
 					WithDataSourceKMSKMIPObjects(
 						"object_list2",
 						"null",
-						wrapQuotes("myadapter"),
+						wrapQuotes(kmipName),
 						100,
 						0,
 						false,

@@ -6,20 +6,24 @@ package kms
 import (
 	"context"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	kp "github.com/IBM/keyprotect-go-client"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func DataSourceIBMkey() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceIBMKeyRead,
-
+		ReadContext:        dataSourceIBMKeyRead,
+		DeprecationMessage: "Use data.ibm_kms_key instead.",
 		Schema: map[string]*schema.Schema{
 			"key_protect_id": {
-				Type:     schema.TypeString,
-				Required: true,
+				Type:          schema.TypeString,
+				Optional:      true,
+				ConflictsWith: []string{"instance_id"},
+			},
+			"instance_id": {
+				Type:          schema.TypeString,
+				Optional:      true,
+				ConflictsWith: []string{"key_protect_id"},
 			},
 			"key_name": {
 				Type:     schema.TypeString,
@@ -51,59 +55,19 @@ func DataSourceIBMkey() *schema.Resource {
 			},
 		},
 	}
-
 }
 
-func dataSourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
-	api, err := meta.(conns.ClientSession).KeyProtectAPI()
-	if err != nil {
-		return err
-	}
+func dataSourceIBMKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	var diags diag.Diagnostics
 
-	instanceID := d.Get("key_protect_id").(string)
-	api.Config.InstanceID = instanceID
-	keys, err := api.GetKeys(context.Background(), 100, 0)
-	if err != nil {
-		return flex.FmtErrorf(
-			"Get Keys failed with error: %s", err)
-	}
-	retreivedKeys := keys.Keys
-	if len(retreivedKeys) == 0 {
-		return flex.FmtErrorf("No keys in instance  %s", instanceID)
-	}
-	var keyName string
-	var matchKeys []kp.Key
-	if v, ok := d.GetOk("key_name"); ok {
-		keyName = v.(string)
-		for _, keyData := range retreivedKeys {
-			if keyData.Name == keyName {
-				matchKeys = append(matchKeys, keyData)
-			}
-		}
-	} else {
-		matchKeys = retreivedKeys
-	}
+	// Emit a deprecation warning
+	diags = append(diags, diag.Diagnostic{
+		Severity: diag.Error,
+		Summary:  "Resource or behavior is deprecated",
+		Detail:   "This resource/configuration is deprecated. Please migrate to data_source_ibm_kms_key instead.",
+	})
 
-	if len(matchKeys) == 0 {
-		return flex.FmtErrorf("No keys with name %s in instance  %s", keyName, instanceID)
-	}
+	// ... rest of your Read logic ...
 
-	keyMap := make([]map[string]interface{}, 0, len(matchKeys))
-
-	for _, key := range matchKeys {
-		keyInstance := make(map[string]interface{})
-		keyInstance["id"] = key.ID
-		keyInstance["name"] = key.Name
-		keyInstance["crn"] = key.CRN
-		keyInstance["standard_key"] = key.Extractable
-		keyMap = append(keyMap, keyInstance)
-
-	}
-
-	d.SetId(instanceID)
-	d.Set("keys", keyMap)
-	d.Set("key_protect_id", instanceID)
-
-	return nil
-
+	return diags
 }

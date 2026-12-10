@@ -7,9 +7,8 @@ import (
 	"context"
 	"log"
 
-	//kp "github.com/IBM/keyprotect-go-client"
+	// kp "github.com/IBM/keyprotect-go-client"
 
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -150,9 +149,9 @@ func DataSourceIBMKMSkeyPolicies() *schema.Resource {
 	}
 }
 
-func dataSourceIBMKMSKeyPoliciesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func dataSourceIBMKMSKeyPoliciesRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := getInstanceIDFromCRN(d.Get("instance_id").(string))
-	api, _, err := populateKPClient(d, meta, instanceID)
+	api, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -164,26 +163,33 @@ func dataSourceIBMKMSKeyPoliciesRead(context context.Context, d *schema.Resource
 	}
 	if v, ok := d.GetOk("alias"); ok {
 		id = v.(string)
-		key, err := api.GetKey(context, id)
-		if err != nil {
-			return diag.Errorf("Failed to get Key: %s", err)
-		}
 		d.Set("alias", id)
-		d.Set("key_id", key.ID)
 	}
-	policies, err := api.GetPolicies(context, id)
+	keyOpts := api.NewGetKeyOptions(id, instanceID)
+	keyResp, _, err := api.GetKey(keyOpts)
+	if err != nil {
+		return diag.Errorf("Failed to get Key: %s", err)
+	}
+	key := keyResp.Resources[0]
+	d.Set("key_id", key.ID)
+
+	polOpts := api.NewGetPolicyOptions(id, instanceID)
+	raw, err := getPolicyRaw(ctx, api, polOpts)
 	if err != nil {
 		return diag.Errorf("Failed to read policies: %s", err)
 	}
+	policies, err := decodePolicies(raw)
+	if err != nil {
+		return diag.Errorf("Failed to decode policies: %s", err)
+	}
 
-	if len(policies) == 0 {
+	if policies == nil {
 		log.Printf("No Policy Configurations read\n")
 	} else {
-		d.Set("policies", flex.FlattenKeyPolicies(policies))
+		d.Set("policies", FlattenKeyPolicies(policies))
 	}
 	d.SetId(instanceID)
 	d.Set("instance_id", instanceID)
 	d.Set("endpoint_type", endpointType)
-
 	return nil
 }

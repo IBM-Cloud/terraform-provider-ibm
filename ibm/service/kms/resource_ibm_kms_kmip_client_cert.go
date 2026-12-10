@@ -10,18 +10,18 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
-	kp "github.com/IBM/keyprotect-go-client"
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func ResourceIBMKmsKMIPClientCertificate() *schema.Resource {
 	return &schema.Resource{
-		Create:   resourceIBMKmsKMIPClientCertCreate,
-		Read:     resourceIBMKmsKMIPClientCertRead,
-		Delete:   resourceIBMKmsKMIPClientCertDelete,
-		Exists:   resourceIBMKmsKMIPClientCertExists,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIBMKmsKMIPClientCertCreate,
+		ReadContext:   resourceIBMKmsKMIPClientCertRead,
+		DeleteContext: resourceIBMKmsKMIPClientCertDelete,
+		Importer:      &schema.ResourceImporter{},
 		Schema: map[string]*schema.Schema{
 			"endpoint_type": {
 				Type:         schema.TypeString,
@@ -77,127 +77,115 @@ func ResourceIBMKmsKMIPClientCertificate() *schema.Resource {
 	}
 }
 
-func resourceIBMKmsKMIPClientCertCreate(d *schema.ResourceData, meta interface{}) error {
-	certToCreate, adapterID, instanceID, err := ExtractAndValidateKMIPClientCertDataFromSchema(d)
+func resourceIBMKmsKMIPClientCertCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	certOpts, adapterID, instanceID, err := ExtractAndValidateKMIPClientCertDataFromSchema(d, meta)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
 	}
-	ctx := context.Background()
-	cert, err := kpAPI.CreateKMIPClientCertificate(ctx,
-		adapterID,
-		certToCreate.Certificate,
-		kp.WithKMIPClientCertName(certToCreate.Name),
-	)
+	certResp, resp, err := kpAPI.AddKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
-		return flex.FmtErrorf("[ERROR] Error while creating KMIP client certificate: %s", err)
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error creating kmip cert: %q", reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error creating kmip: %s", err)
 	}
-	return populateKMIPClientCertSchemaDataFromStruct(d, *cert, adapterID, instanceID)
+	cert := certResp.Resources[0]
+
+	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, adapterID, *cert.ID))
+	return resourceIBMKmsKMIPClientCertRead(ctx, d, meta)
 }
 
-func resourceIBMKmsKMIPClientCertRead(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	// use instanceID and adapterID here to support terraform import case
 	instanceID, adapterID, certID, err := splitCertID(d.Id())
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	if strings.Contains((kpAPI.URL).String(), "private") || strings.Contains(kpAPI.Config.BaseURL, "private") {
+	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")
 	} else {
 		d.Set("endpoint_type", "public")
 	}
-	ctx := context.Background()
-	cert, err := kpAPI.GetKMIPClientCertificate(ctx, adapterID, certID)
+	certOpts := kpAPI.NewGetKmipClientCertificateOptions(adapterID, certID, instanceID)
+	certResp, resp, err := kpAPI.GetKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
-		return err
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error reading kmip cert %s: %q", certID, reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error reading kmip cert: %s", err)
 	}
-	err = populateKMIPClientCertSchemaDataFromStruct(d, *cert, adapterID, instanceID)
+	cert := certResp.Resources[0]
+	err = populateKMIPClientCertSchemaDataFromStruct(d, cert, adapterID, instanceID)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 	return nil
 }
 
-func resourceIBMKmsKMIPClientCertDelete(d *schema.ResourceData, meta interface{}) error {
+func resourceIBMKmsKMIPClientCertDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceID := d.Get("instance_id").(string)
 	adapterID := d.Get("adapter_id").(string)
 	_, _, certID, err := splitCertID(d.Id())
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
-	if err != nil {
-		return err
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
+	certOpts := kpAPI.NewDeleteKmipClientCertificateOptions(adapterID, certID, instanceID)
+	if _, err := kpAPI.DeleteKmipClientCertificateWithContext(ctx, certOpts); err != nil {
+		return diag.FromErr(err)
 	}
-	err = kpAPI.DeleteKMIPClientCertificate(context.Background(), adapterID, certID)
-	return err
+	return nil
 }
 
-func resourceIBMKmsKMIPClientCertExists(d *schema.ResourceData, meta interface{}) (bool, error) {
-	// use instanceID and adapterID here to support terraform import case
-	instanceID, adapterID, certID, err := splitCertID(d.Id())
-	if err != nil {
-		return false, err
-	}
-	kpAPI, _, err := populateKPClient(d, meta, instanceID)
-	if err != nil {
-		return false, err
-	}
-	ctx := context.Background()
-	_, err = kpAPI.GetKMIPClientCertificate(ctx, adapterID, certID)
-	if err != nil {
-		if kpError, ok := err.(*kp.Error); ok {
-			if kpError.StatusCode == 404 {
-				return false, nil
-			}
-		}
-		return false, wrapError(err, "Error checking KMIP Client Certificate existence")
-	}
-	return true, nil
-}
-
-func ExtractAndValidateKMIPClientCertDataFromSchema(d *schema.ResourceData) (cert kp.KMIPClientCertificate, adapterIDStr string, instanceID string, err error) {
-	err = nil
+func ExtractAndValidateKMIPClientCertDataFromSchema(d *schema.ResourceData, meta interface{}) (certOpts *kp.AddKmipClientCertificateOptions, adapterIDStr string, instanceID string, err error) {
 	instanceID = getInstanceIDFromResourceData(d, "instance_id")
-
-	cert = kp.KMIPClientCertificate{}
-	if name, ok := d.GetOk("name"); ok {
-		nameStr, ok2 := name.(string)
-		if !ok2 {
-			err = flex.FmtErrorf("[ERROR] Error converting name to string")
-			return
-		}
-		cert.Name = nameStr
-	}
-	if certPayload, ok := d.GetOk("certificate"); ok {
-		certStr, ok2 := certPayload.(string)
-		if !ok2 {
-			err = flex.FmtErrorf("[ERROR] Error converting certificate to string")
-			return
-		}
-		cert.Certificate = certStr
+	client, _, clientErr := initKPClient(d, meta, instanceID)
+	if clientErr != nil {
+		err = clientErr
+		return
 	}
 
 	adapterID := d.Get("adapter_id")
 	adapterIDStr = adapterID.(string)
+	var certPayload string
+	if payload, ok := d.GetOk("certificate"); ok {
+		certPayload = payload.(string)
+	}
+	cObj, err := client.NewCreateKMIPClientCertificateObject(certPayload)
+	metadata, err := client.NewCollectionMetadata(kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsKmipClientCertificateJSON, 1)
+	if err != nil {
+		return
+	}
+	if name, ok := d.GetOk("name"); ok {
+		certName, ok := name.(string)
+		if ok {
+			cObj.Name = &certName
+		}
+	}
+
+	certOpts = client.NewAddKmipClientCertificateOptions(
+		adapterIDStr,
+		instanceID,
+		metadata,
+		[]kp.CreateKMIPClientCertificateObject{*cObj},
+	)
 	return
 }
 
 func populateKMIPClientCertSchemaDataFromStruct(d *schema.ResourceData, cert kp.KMIPClientCertificate, adapterID string, instanceID string) (err error) {
-	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, adapterID, cert.ID))
-
 	if err = d.Set("name", cert.Name); err != nil {
 		return flex.FmtErrorf("[ERROR] Error setting name: %s", err)
 	}
