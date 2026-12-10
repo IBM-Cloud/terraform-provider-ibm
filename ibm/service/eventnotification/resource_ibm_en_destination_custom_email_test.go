@@ -61,6 +61,57 @@ func TestAccIBMEnCustomEmailDestinationAllArgs(t *testing.T) {
 	})
 }
 
+func TestAccIBMEnCustomEmailDestinationWithDomainID(t *testing.T) {
+	var config en.Destination
+	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
+	instanceName := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
+	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
+	domainID := "03593b0f-c8ac-45d4-a30d-2ce99960979d"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMEnServiceNowDestinationDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMEnCustomEmailDestinationWithDomainIDConfig(instanceName, name, description, domainID),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckIBMEnCustomEmailDestinationExists("ibm_en_destination_custom_email.en_destination_resource_1", config),
+					resource.TestCheckResourceAttr("ibm_en_destination_custom_email.en_destination_resource_1", "name", name),
+					resource.TestCheckResourceAttr("ibm_en_destination_custom_email.en_destination_resource_1", "type", "smtp_custom"),
+					resource.TestCheckResourceAttr("ibm_en_destination_custom_email.en_destination_resource_1", "collect_failed_events", "false"),
+					resource.TestCheckResourceAttr("ibm_en_destination_custom_email.en_destination_resource_1", "description", description),
+					resource.TestCheckResourceAttr("ibm_en_destination_custom_email.en_destination_resource_1", "is_sandbox", "false"),
+				),
+			},
+		},
+	})
+}
+
+func testAccCheckIBMEnCustomEmailDestinationWithDomainIDConfig(instanceName, name, description, domainID string) string {
+	return fmt.Sprintf(`
+	resource "ibm_resource_instance" "en_destination_resource" {
+		name     = "%s"
+		location = "us-south"
+		plan     = "standard"
+		service  = "event-notifications"
+	}
+	
+	resource "ibm_en_destination_custom_email" "en_destination_resource_1" {
+		instance_guid = ibm_resource_instance.en_destination_resource.guid
+		name        = "%s"
+		type        = "smtp_custom"
+		description = "%s"
+		is_sandbox  = false
+		config {
+			params {
+				domain_id = "%s"
+			}
+		}
+	}
+	`, instanceName, name, description, domainID)
+}
+
 func TestAccIBMEnCustomEmailDestinationSandbox(t *testing.T) {
 	var config en.Destination
 	name := fmt.Sprintf("tf_sandbox_%d", acctest.RandIntRange(10, 100))
