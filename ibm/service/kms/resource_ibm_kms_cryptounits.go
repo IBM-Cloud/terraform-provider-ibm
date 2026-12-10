@@ -216,6 +216,12 @@ func ResourceIBMKmsCryptoUnits() *schema.Resource {
 							Required:    true,
 							Description: "The name of the master backup key shown on the cryptounit",
 						},
+						"exists": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Default:     false,
+							Description: "Set to true if the key share files already exist at their filepaths, false to generate them",
+						},
 					},
 				},
 			},
