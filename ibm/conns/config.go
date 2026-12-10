@@ -2739,7 +2739,7 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	piURL := ContructEndpoint(c.Region, "power-iaas.cloud.ibm.com")
 	ibmPIOptions := &ibmpisession.IBMPIOptions{
 		Authenticator: authenticator,
-		Debug:         os.Getenv("TF_LOG") != "",
+		Debug:         tfLogDebug(),
 		Region:        c.Region,
 		URL:           EnvFallBack([]string{"IBMCLOUD_PI_API_ENDPOINT"}, piURL),
 		UserAccount:   userConfig.UserAccount,
@@ -4216,15 +4216,39 @@ func (c *Config) ClientSession() (*clientSession, error) {
 		})
 	}
 
-	if os.Getenv("TF_LOG") != "" {
+	if l := os.Getenv("TF_LOG"); l != "" {
+		var logLevel core.LogLevel
 		logDestination := log.Writer()
 		goLogger := log.New(logDestination, "", log.LstdFlags)
-		core.SetLogger(core.NewLogger(core.LevelDebug, goLogger, goLogger))
+
+		switch strings.ToUpper(l) {
+		case "DEBUG", "TRACE":
+			logLevel = core.LevelDebug
+		case "INFO":
+			logLevel = core.LevelInfo
+		case "WARN":
+			logLevel = core.LevelWarn
+		case "ERROR":
+			logLevel = core.LevelError
+		default:
+			logLevel = core.LevelDebug
+		}
+
+		core.SetLogger(core.NewLogger(logLevel, goLogger, goLogger))
 	}
 
 	// setting UserAgent for vpc-go-sdk common
 	common.UserAgent = fmt.Sprintf("terraform-provider-ibm/%s", version.Version)
 	return session, nil
+}
+
+// tfLogDebug reports whether TF_LOG requests debug-level output (DEBUG or TRACE).
+func tfLogDebug() bool {
+	switch strings.ToUpper(os.Getenv("TF_LOG")) {
+	case "DEBUG", "TRACE":
+		return true
+	}
+	return false
 }
 
 // CreateVersionDate requires mandatory version attribute. Any date from 2019-12-13 up to the currentdate may be provided. Specify the current date to request the latest version.
@@ -4241,7 +4265,7 @@ func newSession(c *Config) (*Session, map[string]interface{}, error) {
 		Timeout:   c.SoftLayerTimeout,
 		UserName:  c.SoftLayerUserName,
 		APIKey:    c.SoftLayerAPIKey,
-		Debug:     os.Getenv("TF_LOG") != "",
+		Debug:     tfLogDebug(),
 		Retries:   c.RetryCount,
 		RetryWait: c.RetryDelay,
 	}
@@ -4345,11 +4369,10 @@ func newSession(c *Config) (*Session, map[string]interface{}, error) {
 
 	var sess *bxsession.Session
 	bmxConfig := &bluemix.Config{
-		IAMAccessToken:  c.IAMToken,
-		IAMRefreshToken: c.IAMRefreshToken,
-		BluemixAPIKey:   c.BluemixAPIKey,
-		// Comment out debug mode for v0.12
-		Debug:               os.Getenv("TF_LOG") != "",
+		IAMAccessToken:      c.IAMToken,
+		IAMRefreshToken:     c.IAMRefreshToken,
+		BluemixAPIKey:       c.BluemixAPIKey,
+		Debug:               tfLogDebug(),
 		HTTPTimeout:         c.BluemixTimeout,
 		Region:              c.Region,
 		ResourceGroup:       c.ResourceGroup,
