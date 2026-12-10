@@ -191,6 +191,5 @@ func dataSourceIBMKMSKeyPoliciesRead(ctx context.Context, d *schema.ResourceData
 	d.SetId(instanceID)
 	d.Set("instance_id", instanceID)
 	d.Set("endpoint_type", endpointType)
-
 	return nil
 }

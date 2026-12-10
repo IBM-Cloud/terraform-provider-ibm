@@ -235,7 +235,6 @@ func dataSourceIBMKMSKeyRead(context context.Context, d *schema.ResourceData, me
 			return diag.Errorf("error setting %s: %s", k, err)
 		}
 	}
-
 	return nil
 }
 

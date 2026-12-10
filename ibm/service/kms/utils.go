@@ -434,11 +434,28 @@ func FlattenInstancePolicies(policies *kp.GetInstancePoliciesOneOfGetMultipleIns
 	return out
 }
 
+const correlationIDHeader = "Correlation-Id"
+
 // getKMSReasonCode extracts the first reason code from the KMS error response body if present.
+// The Correlation-Id response header, when set, is always appended so failures can be traced:
+// "<code>, Correlation-Id: <id>", or "Correlation-Id: <id>" when there is no reason code.
 func getKMSReasonCode(resp *core.DetailedResponse) string {
 	if resp == nil {
 		return ""
 	}
+	code := kmsBodyReasonCode(resp)
+	correlationID := resp.GetHeaders().Get(correlationIDHeader)
+	if correlationID == "" {
+		return code
+	}
+	suffix := correlationIDHeader + ": " + correlationID
+	if code == "" {
+		return suffix
+	}
+	return code + ", " + suffix
+}
+
+func kmsBodyReasonCode(resp *core.DetailedResponse) string {
 	var errResp struct {
 		Resources []struct {
 			Reasons []struct {

@@ -290,13 +290,42 @@ func dataSourceIBMKMSKeysRead(context context.Context, d *schema.ResourceData, m
 		keyInstance["description"] = key.Description
 		keyInstance["aliases"] = key.Aliases
 		keyInstance["key_ring_id"] = key.KeyRingID
+		// policies
+		pm := map[string]interface{}{}
+		if key.Rotation != nil {
+			rm := map[string]interface{}{}
+			rp := key.Rotation
+			if rp.Enabled != nil {
+				rm["enabled"] = bool(*rp.Enabled)
+			}
+			if rp.IntervalMonth != nil {
+				rm["interval_month"] = int(*rp.IntervalMonth)
+			}
+			pm["rotation"] = []map[string]interface{}{rm}
+		}
+		if key.DualAuthDelete != nil {
+			dm := map[string]interface{}{}
+			dp := key.DualAuthDelete
+			if dp.AuthExpiration != nil {
+				dm["auth_expiration"] = dp.AuthExpiration.String()
+			}
+			if dp.Enabled != nil {
+				dm["enabled"] = bool(*dp.Enabled)
+			}
+			if dp.KeySetForDeletion != nil {
+				dm["set_key_deletion"] = bool(*dp.KeySetForDeletion)
+			}
+			pm["dual_auth_delete"] = []map[string]interface{}{dm}
+		}
+		if len(pm) > 0 {
+			keyInstance["policies"] = []map[string]interface{}{pm}
+		}
 		keyList = append(keyList, keyInstance)
 	}
 	d.Set("keys", keyList)
 
 	d.SetId(instanceID)
 	d.Set("instance_id", instanceID)
-
 	return nil
 }
 

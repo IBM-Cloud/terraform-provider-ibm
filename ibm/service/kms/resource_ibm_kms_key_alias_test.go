@@ -15,7 +15,7 @@ func TestAccIBMKMSResource_Key_Alias_Name(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	_, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
@@ -37,7 +37,7 @@ func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
 
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
@@ -79,8 +79,8 @@ func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 
 func TestAccIBMKMSResource_Key_Alias_Key_Check(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(1000, 2000))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	_, keyID := createPreTestKey(t, keyName)
 
@@ -127,12 +127,12 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName3 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName4 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName5 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
-	aliasName6 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName3 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName4 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName5 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName6 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
 	instanceID, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },

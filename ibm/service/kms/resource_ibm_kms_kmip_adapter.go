@@ -129,13 +129,17 @@ func resourceIBMKmsKMIPAdapterCreate(ctx context.Context, d *schema.ResourceData
 	}
 	opts := kpAPI.NewCreateKmipAdapterOptions(instanceID, md, resources)
 
-	_, resp, err := kpAPI.CreateKmipAdapter(opts)
+	collection, resp, err := kpAPI.CreateKmipAdapter(opts)
 	if err != nil {
 		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
 			return diag.Errorf("[ERROR] Error creating kmip adapter %s: %q", *data.Name, reasonCode)
 		}
 		return diag.Errorf("[ERROR] Error creating kmip adapter: %s", err)
 	}
+	if collection == nil || len(collection.Resources) == 0 || collection.Resources[0].ID == nil {
+		return diag.Errorf("[ERROR] Error creating kmip adapter: empty response")
+	}
+	d.SetId(fmt.Sprintf("%s/%s", instanceID, *collection.Resources[0].ID))
 	return resourceIBMKmsKMIPAdapterRead(ctx, d, meta)
 }
 

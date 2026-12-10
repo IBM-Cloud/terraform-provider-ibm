@@ -208,20 +208,14 @@ func testAccCheckIBMKmsResourceImportConfig(instanceName, resource, KeyName stri
 }
 
 func testAccCheckIBMKmsResourceRootkeyWithCOSConfig(instanceName, resource, KeyName, cosInstanceName, bucketName string) string {
-	return fmt.Sprintf(`
-	resource "ibm_resource_instance" "kms_instance1" {
-		name              = "%s"
-		service           = "kms"
-		plan              = "tiered-pricing"
-		location          = "us-south"
-	  }
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+	%s
 	resource "%s" "test" {
-		instance_id = "${ibm_resource_instance.kms_instance1.guid}"
+		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  false
 		force_delete = true
 	}
-
 	resource "ibm_resource_instance" "cos_instance" {
 		name     = "%s"
 		service  = "cloud-object-storage"
@@ -241,7 +235,7 @@ func testAccCheckIBMKmsResourceRootkeyWithCOSConfig(instanceName, resource, KeyN
 		storage_class        = "smart"
 		kms_key_crn          = ibm_kms_key.test.id
 	}
-`, addPrefixToResourceName(instanceName), resource, KeyName, cosInstanceName, bucketName)
+`, kmsInstanceConfig(instanceName), resource, KeyName, cosInstanceName, bucketName))
 }
 
 func testAccCheckIBMKmsResourceHpcsConfig(hpcsInstanceID, KeyName string) string {

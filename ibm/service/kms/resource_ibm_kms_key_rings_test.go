@@ -63,8 +63,10 @@ func TestAccIBMKMSResource_Key_Ring_Not_Exist(t *testing.T) {
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config:      buildResourceSet(WithResourceKMSInstance(instanceName), WithResourceKMSKey(keyName, keyRing)),
-				ExpectError: regexp.MustCompile("KEY_RING_NOT_FOUND_ERR:"),
+				Config: buildResourceSet(
+					WithResourceKMSInstance(instanceName),
+					WithResourceKMSKey(keyName, keyRing)),
+				ExpectError: regexp.MustCompile("KEY_RING_NOT_FOUND_ERR"),
 			},
 		},
 	})
@@ -82,19 +84,23 @@ func TestAccIBMKMSResource_Key_Ring_AlwaysForceDeleteTrue(t *testing.T) {
 			// Create a Key Ring and check force_delete is false
 			{
 				Config: buildResourceSet(
-					WithResourceKMSInstance(instanceName),
-					WithResourceKMSKeyRing(keyRing, false),
+					NewResourceKMSInstance(instanceName),
+					WithResourceKMSKeyRing(keyRing, true),
 					WithResourceKMSKey(keyName, "ibm_kms_key_rings.test.key_ring_id")),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_ring_id", keyRing),
-					resource.TestCheckResourceAttr("ibm_kms_key_rings.test", "force_delete", "false"),
+					resource.TestCheckResourceAttr("ibm_kms_key_rings.test", "force_delete", "true"),
 				),
 			},
-			// Attempt to delete the key ring and key
+			// Delete the key ring and key; the keys data source still resolves (no longer an error)
 			{
-				Config:      buildResourceSet(WithResourceKMSInstance(instanceName), WithDataKMSKeys()),
-				ExpectError: regexp.MustCompile(`\[ERROR\] No keys in instance`),
+				Config: buildResourceSet(
+					NewResourceKMSInstance(instanceName),
+					WithDataKMSKeys()),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("data.ibm_kms_keys.test_keys", "id"),
+				),
 			},
 		},
 	})
@@ -124,6 +130,18 @@ func WithResourceKMSInstance(instanceName string) CreateResourceOption {
 	if existing := acc.KmsExistingInstanceConfig(); existing != "" {
 		return func(resources *string) { *resources += existing }
 	}
+	return func(resources *string) {
+		*resources += fmt.Sprintf(`
+		resource "ibm_resource_instance" "kms_instance" {
+			name              = "%s"
+			service           = "kms"
+			plan              = "tiered-pricing"
+			location          =  "us-south"
+		}`, addPrefixToResourceName(instanceName))
+	}
+}
+
+func NewResourceKMSInstance(instanceName string) CreateResourceOption {
 	return func(resources *string) {
 		*resources += fmt.Sprintf(`
 		resource "ibm_resource_instance" "kms_instance" {

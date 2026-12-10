@@ -60,6 +60,7 @@ func ResourceIBMKmskeyPolicies() *schema.Resource {
 			"rotation": {
 				Type:         schema.TypeList,
 				Optional:     true,
+				Computed:     true,
 				AtLeastOneOf: []string{"rotation", "dual_auth_delete"},
 				Description:  "Specifies the key rotation time interval in months, with a minimum of 1, and a maximum of 12",
 				Elem: &schema.Resource{
@@ -291,6 +292,17 @@ func resourceIBMKmsKeyPolicyDelete(context context.Context, d *schema.ResourceDa
 	return nil
 }
 
+// multiKeyPoliciesBody is the request body for setting rotation and dual_auth_delete in one call.
+// The SDK's SetMultipleKeyPoliciesResource always serializes both policy fields, but the API expects
+// one resource per policy, so the resources are typed as the per-policy SDK structs instead.
+// Embedding kp.SetKeyPoliciesOneOf satisfies kp.SetKeyPoliciesOneOfIntf; the outer fields take
+// precedence over the embedded ones during JSON encoding.
+type multiKeyPoliciesBody struct {
+	kp.SetKeyPoliciesOneOf
+	Metadata  *kp.CollectionMetadata `json:"metadata"`
+	Resources []interface{}          `json:"resources"`
+}
+
 // resourceHandlePolicies sets the rotation and dual_auth_delete policies configured in the schema.
 // While updating a rotation policy, if the user does not set interval_month it is omitted from
 // the request, so the policy update only enables or disables the policy.
@@ -302,6 +314,34 @@ func resourceHandlePolicies(context context.Context, d *schema.ResourceData, kpA
 		return err
 	}
 
+	if policy.Rotation != nil && policy.DualAuthDelete != nil {
+		// Both set: send them together in a single request body.
+		rotationItem, err := kpAPI.NewKeyPolicyRotation(kp.KeyPolicyRotation_Type_ApplicationVndIbmKmsPolicyJSON, policy.Rotation)
+		if err != nil {
+			return err
+		}
+		dualAuthItem, err := kpAPI.NewKeyPolicyDualAuthDelete(kp.KeyPolicyDualAuthDelete_Type_ApplicationVndIbmKmsPolicyJSON, policy.DualAuthDelete)
+		if err != nil {
+			return err
+		}
+		multiMetadata, err := kpAPI.NewCollectionMetadata(kp.CollectionMetadata_CollectionType_ApplicationVndIbmKmsPolicyJSON, 2)
+		if err != nil {
+			return err
+		}
+		body := &multiKeyPoliciesBody{
+			Metadata:  multiMetadata,
+			Resources: []interface{}{rotationItem, dualAuthItem},
+		}
+		opts := kpAPI.NewPutPolicyOptions(key_id, instanceID, body)
+		// opts.Policy is left nil: it selects a single policy, and the body carries both.
+		if _, resp, err := kpAPI.PutPolicyWithContext(context, opts); err != nil {
+			if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+				return flex.FmtErrorf("[Error] Error while setting key policies: %q", reasonCode)
+			}
+			return flex.FmtErrorf("[ERROR] Error while setting key policies: %s", err)
+		}
+		return nil
+	}
 	if policy.Rotation != nil {
 		item, err := kpAPI.NewKeyPolicyRotation(kp.KeyPolicyRotation_Type_ApplicationVndIbmKmsPolicyJSON, policy.Rotation)
 		if err != nil {

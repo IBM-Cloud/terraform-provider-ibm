@@ -105,8 +105,8 @@ func TestAccIBMKmsDataSourceKeyPolicy_basic(t *testing.T) {
 				Config: testAccCheckIBMKmsDataSourceKeyPolicyConfig(instanceName, keyName, interval_month, enabled),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "policies.0.rotation.0.interval_month", "3"),
-					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "policies.0.dual_auth_delete.0.enabled", "false"),
+					resource.TestCheckResourceAttr("ibm_kms_key_policies.testPolicy", "rotation.0.interval_month", "3"),
+					resource.TestCheckResourceAttr("ibm_kms_key_policies.testPolicy", "dual_auth_delete.0.enabled", "false"),
 				),
 			},
 		},
@@ -115,7 +115,7 @@ func TestAccIBMKmsDataSourceKeyPolicy_basic(t *testing.T) {
 
 func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
-%s
+	%s
 	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
@@ -148,8 +148,7 @@ func testAccCheckIBMKmsKeyDataSourceKeyConfig(instanceName, keyName string) stri
 
 func testAccCheckIBMKmsKeyDataSourceConfig(instanceName, keyName string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
-%s
-
+	%s
 	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
@@ -166,7 +165,7 @@ func testAccCheckIBMKmsKeyDataSourceConfig(instanceName, keyName string) string 
 
 func testAccCheckIBMKmsKeyDataSourceConfigAndDescription(instanceName, keyName string, description string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
-%s
+	%s
 	resource "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
@@ -199,9 +198,13 @@ func testAccCheckIBMKmsKeyDataSourceHpcsConfig(hpcsInstanceID string, KeyName st
 }
 
 func testAccCheckIBMKmsDataSourceKeyPolicyConfig(instanceName, keyName string, interval_month int, enabled bool) string {
-	return acc.KmsUseExistingInstance(fmt.Sprintf(`
-%s
-
+	return fmt.Sprintf(`
+  resource "ibm_resource_instance" "kms_instance" {
+		name              = "%s"
+		service           = "kms"
+		plan              = "tiered-pricing"
+		location          = "us-south"
+	}
 	resource "ibm_kms_key" "test" {
 		instance_id = ibm_resource_instance.kms_instance.guid
 		key_name       = "%s"
@@ -221,5 +224,5 @@ func testAccCheckIBMKmsDataSourceKeyPolicyConfig(instanceName, keyName string, i
 		instance_id = "${ibm_kms_key_policies.testPolicy.instance_id}"
 		key_id = "${ibm_kms_key.test.key_id}"
 	}
-`, kmsInstanceConfig(instanceName), keyName, interval_month, enabled))
+`, addPrefixToResourceName(instanceName), keyName, interval_month, enabled)
 }

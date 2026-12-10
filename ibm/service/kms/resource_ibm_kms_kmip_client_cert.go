@@ -93,7 +93,10 @@ func resourceIBMKmsKMIPClientCertCreate(ctx context.Context, d *schema.ResourceD
 	}
 	certResp, resp, err := kpAPI.AddKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
-		return diag.Errorf("[ERROR] Error while creating KMIP client certificate: %s%s", err, errorBody(resp))
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error creating kmip cert: %q", reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error creating kmip: %s", err)
 	}
 	cert := certResp.Resources[0]
 
@@ -117,9 +120,12 @@ func resourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceDat
 		d.Set("endpoint_type", "public")
 	}
 	certOpts := kpAPI.NewGetKmipClientCertificateOptions(adapterID, certID, instanceID)
-	certResp, _, err := kpAPI.GetKmipClientCertificateWithContext(ctx, certOpts)
+	certResp, resp, err := kpAPI.GetKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
-		return diag.FromErr(err)
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error reading kmip cert %s: %q", certID, reasonCode)
+		}
+		return diag.Errorf("[ERROR] Error reading kmip cert: %s", err)
 	}
 	cert := certResp.Resources[0]
 	err = populateKMIPClientCertSchemaDataFromStruct(d, cert, adapterID, instanceID)

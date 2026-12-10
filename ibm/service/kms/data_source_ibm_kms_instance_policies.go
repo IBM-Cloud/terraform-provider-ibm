@@ -8,7 +8,6 @@ import (
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/validate"
 	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
-	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -238,10 +237,5 @@ func resourceIBMKmsInstancePolicyRead(context context.Context, d *schema.Resourc
 
 	d.Set("instance_id", instID)
 	d.SetId(instID)
-
-	tflog.Debug(context, "state after read", map[string]interface{}{
-		"id":    d.Id(),
-		"state": d.State().String(), // *terraform.InstanceState
-	})
 	return nil
 }
