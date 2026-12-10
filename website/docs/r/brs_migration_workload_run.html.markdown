@@ -28,7 +28,7 @@ You can specify the following arguments for this resource.
 * `backup_type` - (Required, Forces new resource, String) Type of backup executed (full or incremental).
   * Constraints: Allowable values are: `full`, `incremental`.
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 * `workload_id` - (Required, Forces new resource, String) The migration service workload ID (wl-{uuid4} format).
@@ -40,7 +40,7 @@ After your resource is created, you can read values from the listed arguments an
 
 * `id` - The unique identifier of the brs_migration_workload_run.
 * `brs_migration_workload_run_id` - (String) Unique run ID (run-{uuid4} format).
-  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
+  * Constraints: Length must be `40` characters. The value must match regular expression `/^run-[0-9a-f-]{36}$/`.
 * `completed_at` - (String) Time the run completed. Absent while the run is still in progress.
 * `duration_seconds` - (Integer) Wall-clock duration of the run in seconds.
   * Constraints: The maximum value is `2147483647`. The minimum value is `0`.
@@ -52,7 +52,7 @@ Nested schema for **payload_results**:
 	* `message` - (String) Error or warning detail specific to this payload.
 	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 	* `payload_id` - (String) ID of the workload payload this result belongs to.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: Length must be `39` characters. The value must match regular expression `/^pl-[0-9a-f-]{36}$/`.
 	* `stats` - (List) Data-transfer statistics for a workload run or payload.
 	Nested schema for **stats**:
 		* `bytes_read` - (Integer) Number of bytes read from the source.

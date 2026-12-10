@@ -668,8 +668,8 @@ func ResourceIbmBrsMigrationWorkloadValidator() *validate.ResourceValidator {
 			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
 			Type:                       validate.TypeString,
 			Required:                   true,
-			Regexp:                     `^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$`,
-			MinValueLength:             1,
+			Regexp:                     `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$`,
+			MinValueLength:             36,
 			MaxValueLength:             512,
 		},
 		validate.ValidateSchema{

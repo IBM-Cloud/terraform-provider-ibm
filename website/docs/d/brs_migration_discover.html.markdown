@@ -25,9 +25,9 @@ data "ibm_brs_migration_discover" "brs_migration_discover" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `job_id` - (Required, Forces new resource, String) The unique ID of the discovery job (job-{uuid4} format).
-  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^job-[0-9a-f-]{36}$/`.
+  * Constraints: Length must be `40` characters. The value must match regular expression `/^job-[0-9a-f-]{36}$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 

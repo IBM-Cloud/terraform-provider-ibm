@@ -207,7 +207,7 @@ func DataSourceIbmBrsMigrationVolumes() *schema.Resource {
 									"host_id": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Migration service host ID (host-* prefix).",
+										Description: "Migration service host ID (host-{uuid4} format).",
 									},
 									"mount_path": &schema.Schema{
 										Type:        schema.TypeString,
@@ -227,7 +227,7 @@ func DataSourceIbmBrsMigrationVolumes() *schema.Resource {
 									"device_id": &schema.Schema{
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "Device identifier of the volume on this host. Not present for all volume types.",
+										Description: "Device identifier of the volume on this host. Not present for all volume types. Populated by infrastructure discovery; read-only. Must start with a letter or digit and contain only letters, digits, `-` and `_`. Classic SAN and local volumes use a numeric disk slot index (0-25).",
 									},
 								},
 							},

@@ -24,7 +24,7 @@ data "ibm_brs_migration_discovers" "brs_migration_discovers" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `env` - (Optional, String) Filter discovery jobs by infrastructure environment.
   * Constraints: Allowable values are: `classic`, `vpc`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
@@ -44,7 +44,7 @@ Nested schema for **discover**:
 	* `env` - (String) Infrastructure environment being discovered.
 	  * Constraints: Allowable values are: `classic`, `vpc`.
 	* `id` - (String) Unique discovery job ID (job-{uuid4} format).
-	  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
+	  * Constraints: Length must be `40` characters. The value must match regular expression `/^job-[0-9a-f-]{36}$/`.
 	* `location` - (String) Location scope used for this discovery job (datacenter or zone).
 	  * Constraints: The maximum length is `32` characters. The minimum length is `3` characters. The value must match regular expression `/^[a-z][a-z0-9-]+[0-9]$/`.
 	* `message` - (String) Status or error message. For a completed Classic job, may include a warning when a resource type returned nothing, which can mean the trusted profile lacks the related permission.

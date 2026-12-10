@@ -25,7 +25,7 @@ resource "ibm_brs_migration" "brs_migration_instance" {
 You can specify the following arguments for this resource.
 
 * `brs_crn` - (Required, String) CRN of the IBM Cloud Backup and Recovery instance backing this migration.
-  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^crn:.+$/`.
+  * Constraints: The maximum length is `256` characters. The minimum length is `40` characters. The value must match regular expression `/^crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]*:[a-zA-Z0-9_-]*$/`.
 * `description` - (Optional, String) Optional human-readable description.
   * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 * `name` - (Required, String) Human-readable name for this migration project.
@@ -38,7 +38,7 @@ After your resource is created, you can read values from the listed arguments an
 * `id` - The unique identifier of the brs_migration.
 * `created_at` - (String) Timestamp when this migration was created.
 * `crn` - (String) Server-assigned CRN for this migration resource.
-  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^crn:.+$/`.
+  * Constraints: The maximum length is `256` characters. The minimum length is `40` characters. The value must match regular expression `/^crn:v1:[a-zA-Z0-9_.:\/-]+$/`.
 * `state` - (String) Current lifecycle state of the migration project.
   * Constraints: Allowable values are: `active`, `completed`, `deleted`.
 * `updated_at` - (String) Timestamp of the last update to this migration.

@@ -25,7 +25,7 @@ data "ibm_brs_migration_workload" "brs_migration_workload" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 * `workload_id` - (Required, Forces new resource, String) The migration service workload ID (wl-{uuid4} format).
@@ -53,23 +53,23 @@ Nested schema for **payloads**:
 			* `path` - (String) OS mount path or database data directory path.
 			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 			* `type` - (String) Filesystem type or database engine.
-			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+			  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9._-]+$/`.
 			* `volume_id` - (String) Migration service `vol-*` ID of the volume.
-			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+			  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 		* `source` - (List) Source data location and format for this mapping.
 		Nested schema for **source**:
 			* `path` - (String) OS mount path or database data directory path.
 			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 			* `type` - (String) Filesystem type or database engine.
-			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+			  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9._-]+$/`.
 			* `volume_id` - (String) Migration service `vol-*` ID of the volume.
-			  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+			  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 	* `destination_host_id` - (String) Migration service ID of the destination host.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
 	* `id` - (String) Migration service payload ID (pl-{uuid4} format).
-	  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
+	  * Constraints: Length must be `39` characters. The value must match regular expression `/^pl-[0-9a-f-]{36}$/`.
 	* `source_host_id` - (String) Migration service ID of the source host.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
 * `schedule` - (List) Schedule of the workload. Null until setup completes.
 Nested schema for **schedule**:
 	* `backup_policy` - (List) Specifies the backup schedule and retentions of a protection policy.

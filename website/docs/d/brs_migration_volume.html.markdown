@@ -25,7 +25,7 @@ data "ibm_brs_migration_volume" "brs_migration_volume" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 * `volume_id` - (Required, Forces new resource, String) The migration service volume ID (vol-{uuid4} format).
@@ -45,14 +45,14 @@ After your data source is created, you can read values from the following attrib
 Nested schema for **host_attachments**:
 	* `block_device` - (String) Block device path on this host. Present for block/local volumes; empty for file/NFS.
 	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
-	* `device_id` - (String) Device identifier of the volume on this host. Not present for all volume types.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
-	* `host_id` - (String) Migration service host ID (host-* prefix).
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	* `device_id` - (String) Device identifier of the volume on this host. Not present for all volume types. Populated by infrastructure discovery; read-only. Must start with a letter or digit and contain only letters, digits, `-` and `_`. Classic SAN and local volumes use a numeric disk slot index (0-25).
+	  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[A-Za-z0-9][A-Za-z0-9_-]*$/`.
+	* `host_id` - (String) Migration service host ID (host-{uuid4} format).
+	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
 	* `mount_path` - (String) OS-level mount path of the volume on this host (e.g. /mnt/data).
 	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 	* `type` - (String) The filesystem type of this volume on the host (e.g. ext4, xfs, nfs4).
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9._-]+$/`.
 * `migrated` - (Boolean) Set to true when the workload that includes this volume has been completed.
   * Constraints: The default value is `false`.
 * `registered_at` - (String) Timestamp when this volume was registered in the Migration API.
@@ -104,5 +104,5 @@ Nested schema for **storage**:
 * `storage_type` - (String) Storage type of the volume.
   * Constraints: Allowable values are: `block`, `file`, `san`, `local`.
 * `workload_id` - (String) ID of the workload this volume is associated with.
-  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+  * Constraints: Length must be `39` characters. The value must match regular expression `/^wl-[0-9a-f-]{36}$/`.
 

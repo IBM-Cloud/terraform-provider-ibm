@@ -200,7 +200,7 @@ func DataSourceIbmBrsMigrationHost() *schema.Resource {
 						"volume_id": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "Migration service volume ID (vol-* prefix).",
+							Description: "Migration service volume ID (vol-{uuid4} format).",
 						},
 					},
 				},

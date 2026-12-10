@@ -77,7 +77,6 @@ func TestDataSourceIbmBrsMigrationVolumesVolumeToMap(t *testing.T) {
 		hostAttachmentModel["mount_path"] = "/mnt/data"
 		hostAttachmentModel["type"] = "ext4"
 		hostAttachmentModel["block_device"] = "/dev/vdb"
-		hostAttachmentModel["device_id"] = "0717-80b3e36e-41f4-40e9-bd56-beae81792a68-679qb"
 
 		model := make(map[string]interface{})
 		model["id"] = "vol-b1c2d3e4-f5a6-7890-bcde-f01234567890"
@@ -116,7 +115,6 @@ func TestDataSourceIbmBrsMigrationVolumesVolumeToMap(t *testing.T) {
 	hostAttachmentModel.MountPath = core.StringPtr("/mnt/data")
 	hostAttachmentModel.Type = core.StringPtr("ext4")
 	hostAttachmentModel.BlockDevice = core.StringPtr("/dev/vdb")
-	hostAttachmentModel.DeviceID = core.StringPtr("0717-80b3e36e-41f4-40e9-bd56-beae81792a68-679qb")
 
 	model := new(brsmigrationv1.Volume)
 	model.ID = core.StringPtr("vol-b1c2d3e4-f5a6-7890-bcde-f01234567890")

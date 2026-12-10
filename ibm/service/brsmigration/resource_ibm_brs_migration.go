@@ -90,9 +90,9 @@ func ResourceIbmBrsMigrationValidator() *validate.ResourceValidator {
 			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
 			Type:                       validate.TypeString,
 			Required:                   true,
-			Regexp:                     `^crn:.+$`,
-			MinValueLength:             1,
-			MaxValueLength:             1024,
+			Regexp:                     `^crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]*:[a-zA-Z0-9_-]*$`,
+			MinValueLength:             40,
+			MaxValueLength:             256,
 		},
 		validate.ValidateSchema{
 			Identifier:                 "description",

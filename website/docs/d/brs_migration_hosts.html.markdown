@@ -24,7 +24,7 @@ data "ibm_brs_migration_hosts" "brs_migration_hosts" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `env` - (Optional, String) Filter by infrastructure environment.
   * Constraints: Allowable values are: `classic`, `vpc`.
 * `migrated` - (Optional, Boolean) Filter by migration status.
@@ -50,7 +50,7 @@ Nested schema for **hosts**:
 	* `compute` - (List) Compute details. The shape depends on `env`.
 	Nested schema for **compute**:
 		* `boot_volume_id` - (String) Migration service `vol-*` ID of the boot volume.
-		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 		* `cpu_architecture` - (String) CPU architecture of the instance.
 		  * Constraints: Allowable values are: `amd64`, `s390x`.
 		* `crn` - (String) IBM Cloud Resource Name for this instance.
@@ -94,7 +94,7 @@ Nested schema for **hosts**:
 		* `vcpu_count` - (Integer) Number of virtual CPUs.
 		  * Constraints: The maximum value is `512`. The minimum value is `0`.
 		* `vpc_id` - (String) ID of the VPC this instance belongs to.
-		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		  * Constraints: The maximum length is `128` characters. The minimum length is `1` character. The value must match regular expression `/^r[0-9]+-[0-9a-zA-Z-]+$/`.
 		* `vpc_name` - (String) Name of the VPC.
 		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 		* `zone` - (String) VPC zone.
@@ -102,7 +102,7 @@ Nested schema for **hosts**:
 	* `env` - (String) Infrastructure environment this host belongs to.
 	  * Constraints: Allowable values are: `vpc`, `classic`.
 	* `id` - (String) Migration service host ID (host-{uuid4} format).
-	  * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/^[0-9a-zA-Z-]+$/`.
+	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
 	* `migrated` - (Boolean) Set to true when the workload that includes this host has been completed.
 	  * Constraints: The default value is `false`.
 	* `registered_at` - (String) Timestamp when this host was registered in the Migration API.
@@ -111,8 +111,8 @@ Nested schema for **hosts**:
 	* `volume_attachments` - (List) Per-volume attachment records for this host.
 	  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
 	Nested schema for **volume_attachments**:
-		* `volume_id` - (String) Migration service volume ID (vol-* prefix).
-		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		* `volume_id` - (String) Migration service volume ID (vol-{uuid4} format).
+		  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 	* `workload_id` - (String) Workload this host belongs to. Null if the host is not in a workload.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: Length must be `39` characters. The value must match regular expression `/^wl-[0-9a-f-]{36}$/`.
 

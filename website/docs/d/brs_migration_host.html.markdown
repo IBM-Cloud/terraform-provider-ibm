@@ -25,7 +25,7 @@ data "ibm_brs_migration_host" "brs_migration_host" {
 You can specify the following arguments for this data source.
 
 * `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
-  * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|crn:v1:bluemix:public:backup-recovery(-tests)?:[a-z0-9-]+:a\/[a-zA-Z0-9]+:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}::)$/`.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
 * `host_id` - (Required, Forces new resource, String) The migration service host ID (host-{uuid4} format).
   * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
 * `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
@@ -45,7 +45,7 @@ Nested schema for **agent**:
 * `compute` - (List) Compute details. The shape depends on `env`.
 Nested schema for **compute**:
 	* `boot_volume_id` - (String) Migration service `vol-*` ID of the boot volume.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 	* `cpu_architecture` - (String) CPU architecture of the instance.
 	  * Constraints: Allowable values are: `amd64`, `s390x`.
 	* `crn` - (String) IBM Cloud Resource Name for this instance.
@@ -89,7 +89,7 @@ Nested schema for **compute**:
 	* `vcpu_count` - (Integer) Number of virtual CPUs.
 	  * Constraints: The maximum value is `512`. The minimum value is `0`.
 	* `vpc_id` - (String) ID of the VPC this instance belongs to.
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	  * Constraints: The maximum length is `128` characters. The minimum length is `1` character. The value must match regular expression `/^r[0-9]+-[0-9a-zA-Z-]+$/`.
 	* `vpc_name` - (String) Name of the VPC.
 	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
 	* `zone` - (String) VPC zone.
@@ -104,8 +104,8 @@ Nested schema for **compute**:
 * `volume_attachments` - (List) Per-volume attachment records for this host.
   * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
 Nested schema for **volume_attachments**:
-	* `volume_id` - (String) Migration service volume ID (vol-* prefix).
-	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	* `volume_id` - (String) Migration service volume ID (vol-{uuid4} format).
+	  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 * `workload_id` - (String) Workload this host belongs to. Null if the host is not in a workload.
-  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+  * Constraints: Length must be `39` characters. The value must match regular expression `/^wl-[0-9a-f-]{36}$/`.
 
