@@ -151,7 +151,7 @@ func ResourceIBMIAMUserInvite() *schema.Resource {
 				Set:         flex.ResourceIBMVPCHash,
 			},
 			"access_groups": {
-				Description: "access group ids to associate the inviting user",
+				Description: "Access group IDs to associate with the invited users. Changes are applied by adding or removing access group membership for the users, and membership is read back for ACTIVE users so that drift is detected.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem:        &schema.Schema{Type: schema.TypeString},
@@ -673,6 +673,17 @@ func resourceIBMIAMGetUsers(d *schema.ResourceData, meta interface{}) error {
 	users := make([]string, 0)
 	invitedUsers := make([]map[string]interface{}, 0, len(res))
 
+	// Track real access group membership of the users managed by this resource,
+	// so that the configured access_groups can be reconciled with the account.
+	managedUsers := make(map[string]bool)
+	if usersSet, ok := d.Get("users").(*schema.Set); ok && usersSet != nil {
+		for _, u := range flex.FlattenUsersSet(usersSet) {
+			managedUsers[strings.ToLower(u)] = true
+		}
+	}
+	userStates := make(map[string]string)
+	userGroupMembership := make(map[string]map[string]bool)
+
 	for _, user := range res {
 
 		if user.AccountID != accountID {
@@ -724,16 +735,36 @@ func resourceIBMIAMGetUsers(d *schema.ResourceData, meta interface{}) error {
 			return fmt.Errorf("[ERROR] Error retrieving access groups: %s", err)
 		}
 
-		accGroupList := make([]map[string]interface{}, 0, len(retreivedGroups.Groups))
+		email := strings.ToLower(user.Email)
+		isManaged := managedUsers[email]
+		if isManaged {
+			userStates[email] = user.State
+			userGroupMembership[email] = make(map[string]bool)
+		}
+
+		var groups []iamaccessgroupsv2.Group
+		if retreivedGroups != nil {
+			groups = retreivedGroups.Groups
+		}
+		accGroupList := make([]map[string]interface{}, 0, len(groups))
 		//Get the policies for each access group
-		for _, grpData := range retreivedGroups.Groups {
+		for _, grpData := range groups {
+			if grpData.ID == nil {
+				continue
+			}
+			if isManaged {
+				userGroupMembership[email][*grpData.ID] = true
+			}
 			policyList, _, err := iamPolicyManagementClient.ListPolicies(&iampolicymanagementv1.ListPoliciesOptions{
 				AccountID:     core.StringPtr(accountID),
-				AccessGroupID: core.StringPtr(user.IamID),
+				AccessGroupID: grpData.ID,
 			})
-			accgrpPolicy := policyList.Policies
 			if err != nil {
 				return fmt.Errorf("[ERROR] Error retrieving access group policy: %s", err)
+			}
+			var accgrpPolicy []iampolicymanagementv1.PolicyTemplateMetaData
+			if policyList != nil {
+				accgrpPolicy = policyList.Policies
 			}
 
 			//Fetch access group policies
@@ -755,7 +786,7 @@ func resourceIBMIAMGetUsers(d *schema.ResourceData, meta interface{}) error {
 			}
 			//populate name & policies of a access group
 			agInfo := map[string]interface{}{
-				"name":     *grpData.Name,
+				"name":     core.StringNilMapper(grpData.Name),
 				"policies": grpPolicies,
 			}
 			//add agInfo to list of access groups
@@ -771,6 +802,164 @@ func resourceIBMIAMGetUsers(d *schema.ResourceData, meta interface{}) error {
 	//set the number of users in an account
 	d.Set("number_of_invited_users", len(res)-1)
 	d.Set("invited_users", invitedUsers)
+
+	// Reconcile access_groups with real membership so that drift is detected.
+	if data, ok := d.GetOk("access_groups"); ok {
+		configured := flex.ExpandStringList(data.([]interface{}))
+		reconciled := ReconcileUserInviteAccessGroups(configured, userStates, userGroupMembership)
+		if err := d.Set("access_groups", reconciled); err != nil {
+			return fmt.Errorf("[ERROR] Error setting access_groups: %s", err)
+		}
+	}
+	return nil
+}
+
+// ReconcileUserInviteAccessGroups returns the configured access groups that are
+// actually applied to the users managed by ibm_iam_user_invite. A configured
+// group is kept only when every ACTIVE managed user is a member of it. Users in
+// any other state (for example PENDING, where the invite has not been accepted
+// yet) are skipped, because their membership is not reliably reported by the
+// access groups API. When no managed user is ACTIVE, the configured list is
+// returned unchanged so that no false drift is reported. The order of the
+// configured list is preserved.
+func ReconcileUserInviteAccessGroups(configured []string, userStates map[string]string, membership map[string]map[string]bool) []string {
+	activeUsers := make([]string, 0, len(userStates))
+	for email, state := range userStates {
+		if state == "ACTIVE" {
+			activeUsers = append(activeUsers, email)
+		}
+	}
+	result := make([]string, 0, len(configured))
+	if len(activeUsers) == 0 {
+		return append(result, configured...)
+	}
+	for _, group := range configured {
+		inAll := true
+		for _, email := range activeUsers {
+			if !membership[email][group] {
+				inAll = false
+				break
+			}
+		}
+		if inAll {
+			result = append(result, group)
+		}
+	}
+	return result
+}
+
+// ComputeAccessGroupChanges returns the access group IDs that were added and
+// removed between the old and new values of access_groups. Duplicates and
+// empty values are ignored, and input order is preserved.
+func ComputeAccessGroupChanges(oldGroups, newGroups []string) (added, removed []string) {
+	oldSet := make(map[string]bool, len(oldGroups))
+	for _, g := range oldGroups {
+		oldSet[g] = true
+	}
+	newSet := make(map[string]bool, len(newGroups))
+	for _, g := range newGroups {
+		newSet[g] = true
+	}
+	seen := make(map[string]bool)
+	for _, g := range newGroups {
+		if g != "" && !oldSet[g] && !seen[g] {
+			added = append(added, g)
+			seen[g] = true
+		}
+	}
+	seen = make(map[string]bool)
+	for _, g := range oldGroups {
+		if g != "" && !newSet[g] && !seen[g] {
+			removed = append(removed, g)
+			seen[g] = true
+		}
+	}
+	return added, removed
+}
+
+// updateUserInviteAccessGroups applies an access_groups change to the users
+// that were already managed by the resource before this update. Users added in
+// the same update are skipped, because the invite call already associates them
+// with the full new list of access groups.
+func updateUserInviteAccessGroups(d *schema.ResourceData, meta interface{}, accountID string, newlyInvited []string) error {
+	oldRaw, newRaw := d.GetChange("access_groups")
+	added, removed := ComputeAccessGroupChanges(
+		flex.ExpandStringList(oldRaw.([]interface{})),
+		flex.ExpandStringList(newRaw.([]interface{})))
+	if len(added) == 0 && len(removed) == 0 {
+		return nil
+	}
+
+	skip := make(map[string]bool, len(newlyInvited))
+	for _, u := range newlyInvited {
+		skip[strings.ToLower(u)] = true
+	}
+	targets := make([]string, 0)
+	for _, u := range flex.FlattenUsersSet(d.Get("users").(*schema.Set)) {
+		if !skip[strings.ToLower(u)] {
+			targets = append(targets, u)
+		}
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+
+	userManagement, err := meta.(conns.ClientSession).UserManagementAPI()
+	if err != nil {
+		return err
+	}
+	allUsers, err := userManagement.UserInvite().ListUsers(accountID)
+	if err != nil {
+		return fmt.Errorf("[ERROR] Error listing account users: %s", err)
+	}
+	iamIDByEmail := make(map[string]string, len(allUsers))
+	for _, u := range allUsers {
+		iamIDByEmail[strings.ToLower(u.Email)] = u.IamID
+	}
+	iamIDs := make([]string, 0, len(targets))
+	for _, u := range targets {
+		iamID := iamIDByEmail[strings.ToLower(u)]
+		if iamID == "" {
+			return fmt.Errorf("[ERROR] Unable to update access groups for user %s: user or IAM ID not found in account %s", u, accountID)
+		}
+		iamIDs = append(iamIDs, iamID)
+	}
+
+	iamAccessGroupsClient, err := meta.(conns.ClientSession).IAMAccessGroupsV2()
+	if err != nil {
+		return err
+	}
+
+	for _, groupID := range added {
+		members := make([]iamaccessgroupsv2.AddGroupMembersRequestMembersItem, 0, len(iamIDs))
+		for _, iamID := range iamIDs {
+			members = append(members, iamaccessgroupsv2.AddGroupMembersRequestMembersItem{
+				IamID: core.StringPtr(iamID),
+				Type:  core.StringPtr("user"),
+			})
+		}
+		opts := iamAccessGroupsClient.NewAddMembersToAccessGroupOptions(groupID)
+		opts.SetMembers(members)
+		_, response, err := iamAccessGroupsClient.AddMembersToAccessGroup(opts)
+		if err != nil {
+			return fmt.Errorf("[ERROR] Error adding user(s) %v to access group %s: %s\n%s", targets, groupID, err, response)
+		}
+	}
+
+	for _, groupID := range removed {
+		for i, iamID := range iamIDs {
+			opts := iamAccessGroupsClient.NewRemoveMemberFromAccessGroupOptions(groupID, iamID)
+			response, err := iamAccessGroupsClient.RemoveMemberFromAccessGroup(opts)
+			if err != nil {
+				if response != nil && response.StatusCode == 404 {
+					// Already not a member (or group deleted): desired state reached.
+					log.Printf("[WARN] User %s is not a member of access group %s, skipping removal", targets[i], groupID)
+					continue
+				}
+				return fmt.Errorf("[ERROR] Error removing user %s from access group %s: %s\n%s", targets[i], groupID, err, response)
+			}
+		}
+	}
 	return nil
 }
 
@@ -782,6 +971,7 @@ func resourceIBMIAMUpdateUserProfile(d *schema.ResourceData, meta interface{}) e
 	}
 	Client := userManagement.UserInvite()
 
+	var newlyInvited []string
 	if d.HasChange("users") && !d.IsNewResource() {
 		//var removedUsers, addedUsers []string
 		accountID, err := getAccountID(d, meta)
@@ -794,6 +984,7 @@ func resourceIBMIAMUpdateUserProfile(d *schema.ResourceData, meta interface{}) e
 
 		removed := flex.ExpandStringList(old.Difference(new).List())
 		added := flex.ExpandStringList(new.Difference(old).List())
+		newlyInvited = added
 
 		//Update the added users
 		if len(added) > 0 {
@@ -863,6 +1054,16 @@ func resourceIBMIAMUpdateUserProfile(d *schema.ResourceData, meta interface{}) e
 			}
 		}
 
+	}
+
+	if d.HasChange("access_groups") && !d.IsNewResource() {
+		accountID, err := getAccountID(d, meta)
+		if err != nil {
+			return err
+		}
+		if err := updateUserInviteAccessGroups(d, meta, accountID, newlyInvited); err != nil {
+			return err
+		}
 	}
 	return resourceIBMIAMGetUsers(d, meta)
 }

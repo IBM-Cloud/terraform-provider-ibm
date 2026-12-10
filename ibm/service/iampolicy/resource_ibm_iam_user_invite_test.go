@@ -6,11 +6,15 @@ package iampolicy_test
 import (
 	"fmt"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/iampolicy"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -32,6 +36,144 @@ func TestAccIBMIAMUserInvite_Basic(t *testing.T) {
 			},
 		},
 	})
+}
+
+// TestAccIBMIAMUserInvite_AccessGroupsUpdate verifies that changing
+// access_groups on an existing invite adds and removes access group
+// membership instead of only updating the state.
+func TestAccIBMIAMUserInvite_AccessGroupsUpdate(t *testing.T) {
+	suffix := acctest.RandIntRange(10, 10000)
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMIAMUserInviteDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMIAMUserInviteAccessGroups(suffix, `[ibm_iam_access_group.group_a.id]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckIBMIAMUserInviteExists("ibm_iam_user_invite.invite_user"),
+					resource.TestCheckResourceAttr("ibm_iam_user_invite.invite_user", "access_groups.#", "1"),
+					resource.TestCheckResourceAttrPair("ibm_iam_user_invite.invite_user", "access_groups.0", "ibm_iam_access_group.group_a", "id"),
+				),
+			},
+			{
+				// Add a second access group to the existing invite.
+				Config: testAccCheckIBMIAMUserInviteAccessGroups(suffix, `[ibm_iam_access_group.group_a.id, ibm_iam_access_group.group_b.id]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_iam_user_invite.invite_user", "access_groups.#", "2"),
+					resource.TestCheckResourceAttrPair("ibm_iam_user_invite.invite_user", "access_groups.1", "ibm_iam_access_group.group_b", "id"),
+				),
+			},
+			{
+				// Remove the first access group from the existing invite.
+				Config: testAccCheckIBMIAMUserInviteAccessGroups(suffix, `[ibm_iam_access_group.group_b.id]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_iam_user_invite.invite_user", "access_groups.#", "1"),
+					resource.TestCheckResourceAttrPair("ibm_iam_user_invite.invite_user", "access_groups.0", "ibm_iam_access_group.group_b", "id"),
+				),
+			},
+		},
+	})
+}
+
+func testAccCheckIBMIAMUserInviteAccessGroups(suffix int, groups string) string {
+	return fmt.Sprintf(`
+		resource "ibm_iam_access_group" "group_a" {
+			name = "tf-user-invite-ag-a-%[1]d"
+		}
+		resource "ibm_iam_access_group" "group_b" {
+			name = "tf-user-invite-ag-b-%[1]d"
+		}
+		resource "ibm_iam_user_invite" "invite_user" {
+			users         = ["%[2]s"]
+			access_groups = %[3]s
+		}
+	`, suffix, acc.IAMUser, groups)
+}
+
+func TestIBMIAMUserInviteComputeAccessGroupChanges(t *testing.T) {
+	cases := []struct {
+		name           string
+		oldG, newG     []string
+		added, removed []string
+	}{
+		{"no change", []string{"a", "b"}, []string{"a", "b"}, nil, nil},
+		{"reorder only", []string{"a", "b"}, []string{"b", "a"}, nil, nil},
+		{"add one", []string{"a"}, []string{"a", "b"}, []string{"b"}, nil},
+		{"remove one", []string{"a", "b"}, []string{"b"}, nil, []string{"a"}},
+		{"swap", []string{"a"}, []string{"b"}, []string{"b"}, []string{"a"}},
+		{"from empty", nil, []string{"a", "a", ""}, []string{"a"}, nil},
+		{"to empty", []string{"a", "b"}, nil, nil, []string{"a", "b"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			added, removed := iampolicy.ComputeAccessGroupChanges(c.oldG, c.newG)
+			if !reflect.DeepEqual(added, c.added) || !reflect.DeepEqual(removed, c.removed) {
+				t.Fatalf("got added=%v removed=%v, want added=%v removed=%v", added, removed, c.added, c.removed)
+			}
+		})
+	}
+}
+
+func TestIBMIAMUserInviteReconcileAccessGroups(t *testing.T) {
+	cases := []struct {
+		name       string
+		configured []string
+		states     map[string]string
+		membership map[string]map[string]bool
+		want       []string
+	}{
+		{
+			name:       "active user in all groups",
+			configured: []string{"a", "b"},
+			states:     map[string]string{"u1": "ACTIVE"},
+			membership: map[string]map[string]bool{"u1": {"a": true, "b": true, "c": true}},
+			want:       []string{"a", "b"},
+		},
+		{
+			name:       "active user removed from a group outside terraform",
+			configured: []string{"a", "b"},
+			states:     map[string]string{"u1": "ACTIVE"},
+			membership: map[string]map[string]bool{"u1": {"b": true}},
+			want:       []string{"b"},
+		},
+		{
+			name:       "one of two active users missing a group",
+			configured: []string{"a", "b"},
+			states:     map[string]string{"u1": "ACTIVE", "u2": "ACTIVE"},
+			membership: map[string]map[string]bool{"u1": {"a": true, "b": true}, "u2": {"a": true}},
+			want:       []string{"a"},
+		},
+		{
+			name:       "pending users are skipped",
+			configured: []string{"a", "b"},
+			states:     map[string]string{"u1": "PENDING", "u2": "ACTIVE"},
+			membership: map[string]map[string]bool{"u1": {}, "u2": {"a": true, "b": true}},
+			want:       []string{"a", "b"},
+		},
+		{
+			name:       "no active users keeps configuration",
+			configured: []string{"a"},
+			states:     map[string]string{"u1": "PENDING"},
+			membership: map[string]map[string]bool{"u1": {}},
+			want:       []string{"a"},
+		},
+		{
+			name:       "no users found keeps configuration",
+			configured: []string{"a"},
+			states:     map[string]string{},
+			membership: map[string]map[string]bool{},
+			want:       []string{"a"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := iampolicy.ReconcileUserInviteAccessGroups(c.configured, c.states, c.membership)
+			if !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("got %v, want %v", got, c.want)
+			}
+		})
+	}
 }
 
 func testAccCheckIBMIAMUserInviteDestroy(s *terraform.State) error {
