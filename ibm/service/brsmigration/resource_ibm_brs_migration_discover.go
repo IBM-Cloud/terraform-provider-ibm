@@ -3,7 +3,7 @@
 
 /*
  * IBM OpenAPI Terraform Generator Version: 3.114.3-943fbc81-20260603-173645
-*/
+ */
 
 package brsmigration
 
@@ -24,46 +24,46 @@ import (
 
 func ResourceIbmBrsMigrationDiscover() *schema.Resource {
 	return &schema.Resource{
-		CreateContext:   resourceIbmBrsMigrationDiscoverCreate,
-		ReadContext:     resourceIbmBrsMigrationDiscoverRead,
-		DeleteContext:   resourceIbmBrsMigrationDiscoverDelete,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIbmBrsMigrationDiscoverCreate,
+		ReadContext:   resourceIbmBrsMigrationDiscoverRead,
+		DeleteContext: resourceIbmBrsMigrationDiscoverDelete,
+		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"brs_instance": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "brs_instance"),
-				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
+				Description:  "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "migration_id"),
-				Description: "The migration project ID (uuid4 format).",
+				Description:  "The migration project ID (uuid4 format).",
 			},
 			"env": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "env"),
-				Description: "Infrastructure environment being discovered.",
+				Description:  "Infrastructure environment being discovered.",
 			},
 			"location": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "location"),
-				Description: "Location scope used for this discovery job (datacenter or zone).",
+				Description:  "Location scope used for this discovery job (datacenter or zone).",
 			},
 			"vpc_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_discover", "vpc_id"),
-				Description: "VPC ID used to scope discovery. Present for env=vpc only.",
+				Description:  "VPC ID used to scope discovery. Present for env=vpc only.",
 			},
 			"state": &schema.Schema{
 				Type:        schema.TypeString,

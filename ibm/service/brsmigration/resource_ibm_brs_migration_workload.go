@@ -3,7 +3,7 @@
 
 /*
  * IBM OpenAPI Terraform Generator Version: 3.114.3-943fbc81-20260603-173645
-*/
+ */
 
 package brsmigration
 
@@ -24,32 +24,32 @@ import (
 
 func ResourceIbmBrsMigrationWorkload() *schema.Resource {
 	return &schema.Resource{
-		CreateContext:   resourceIbmBrsMigrationWorkloadCreate,
-		ReadContext:     resourceIbmBrsMigrationWorkloadRead,
-		DeleteContext:   resourceIbmBrsMigrationWorkloadDelete,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIbmBrsMigrationWorkloadCreate,
+		ReadContext:   resourceIbmBrsMigrationWorkloadRead,
+		DeleteContext: resourceIbmBrsMigrationWorkloadDelete,
+		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"brs_instance": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload", "brs_instance"),
-				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
+				Description:  "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload", "migration_id"),
-				Description: "The migration project ID (uuid4 format).",
+				Description:  "The migration project ID (uuid4 format).",
 			},
 			"name": &schema.Schema{
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload", "name"),
-				Description: "Human-readable name for this workload.",
+				Description:  "Human-readable name for this workload.",
 			},
 			"payloads": &schema.Schema{
 				Type:        schema.TypeList,
@@ -146,7 +146,7 @@ func ResourceIbmBrsMigrationWorkload() *schema.Resource {
 				Type:        schema.TypeMap,
 				Computed:    true,
 				Description: "Maps each `vol-*` volume ID to the payload that owns it. Present only when the same volume appears in more than one payload. Null otherwise.",
-				Elem: &schema.Schema{Type: schema.TypeString},
+				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"state": &schema.Schema{
 				Type:        schema.TypeString,

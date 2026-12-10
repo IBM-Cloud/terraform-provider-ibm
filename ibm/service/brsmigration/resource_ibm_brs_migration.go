@@ -3,7 +3,7 @@
 
 /*
  * IBM OpenAPI Terraform Generator Version: 3.114.3-943fbc81-20260603-173645
-*/
+ */
 
 package brsmigration
 
@@ -24,30 +24,30 @@ import (
 
 func ResourceIbmBrsMigration() *schema.Resource {
 	return &schema.Resource{
-		CreateContext:   resourceIbmBrsMigrationCreate,
-		ReadContext:     resourceIbmBrsMigrationRead,
-		UpdateContext:   resourceIbmBrsMigrationUpdate,
-		DeleteContext:   resourceIbmBrsMigrationDelete,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIbmBrsMigrationCreate,
+		ReadContext:   resourceIbmBrsMigrationRead,
+		UpdateContext: resourceIbmBrsMigrationUpdate,
+		DeleteContext: resourceIbmBrsMigrationDelete,
+		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"name": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
+				Type:         schema.TypeString,
+				Required:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration", "name"),
-				Description: "Human-readable name for this migration project.",
+				Description:  "Human-readable name for this migration project.",
 			},
 			"brs_crn": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
+				Type:         schema.TypeString,
+				Required:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration", "brs_crn"),
-				Description: "CRN of the IBM Cloud Backup and Recovery instance backing this migration.",
+				Description:  "CRN of the IBM Cloud Backup and Recovery instance backing this migration.",
 			},
 			"description": &schema.Schema{
-				Type:        schema.TypeString,
-				Optional:    true,
+				Type:         schema.TypeString,
+				Optional:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration", "description"),
-				Description: "Optional human-readable description.",
+				Description:  "Optional human-readable description.",
 			},
 			"crn": &schema.Schema{
 				Type:        schema.TypeString,

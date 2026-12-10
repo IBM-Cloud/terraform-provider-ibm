@@ -26,6 +26,7 @@ import (
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/appid"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/atracker"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/backuprecovery"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/catalogmanagement"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/cdtektonpipeline"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/cdtoolchain"
@@ -42,7 +43,6 @@ import (
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/db2"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/directlink"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/dnsservices"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/drautomationservice"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/enterprise"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/eventnotification"
@@ -1958,10 +1958,10 @@ func Provider() *schema.Provider {
 			"ibm_notification_distribution_list_destination": platformnotifications.ResourceIbmNotificationDistributionListDestination(),
 
 			// BRS Migration Service
-			"ibm_brs_migration":            brsmigration.ResourceIbmBrsMigration(),
-			"ibm_brs_migration_workload":   brsmigration.ResourceIbmBrsMigrationWorkload(),
+			"ibm_brs_migration":              brsmigration.ResourceIbmBrsMigration(),
+			"ibm_brs_migration_workload":     brsmigration.ResourceIbmBrsMigrationWorkload(),
 			"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRun(),
-			"ibm_brs_migration_discover":   brsmigration.ResourceIbmBrsMigrationDiscover(),
+			"ibm_brs_migration_discover":     brsmigration.ResourceIbmBrsMigrationDiscover(),
 		},
 
 		ConfigureFunc: providerConfigure,

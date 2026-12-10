@@ -3,7 +3,7 @@
 
 /*
  * IBM OpenAPI Terraform Generator Version: 3.114.3-943fbc81-20260603-173645
-*/
+ */
 
 package brsmigration
 
@@ -24,39 +24,39 @@ import (
 
 func ResourceIbmBrsMigrationWorkloadRun() *schema.Resource {
 	return &schema.Resource{
-		CreateContext:   resourceIbmBrsMigrationWorkloadRunCreate,
-		ReadContext:     resourceIbmBrsMigrationWorkloadRunRead,
-		DeleteContext:   resourceIbmBrsMigrationWorkloadRunDelete,
-		Importer: &schema.ResourceImporter{},
+		CreateContext: resourceIbmBrsMigrationWorkloadRunCreate,
+		ReadContext:   resourceIbmBrsMigrationWorkloadRunRead,
+		DeleteContext: resourceIbmBrsMigrationWorkloadRunDelete,
+		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"brs_instance": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "brs_instance"),
-				Description: "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
+				Description:  "The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.",
 			},
 			"migration_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "migration_id"),
-				Description: "The migration project ID (uuid4 format).",
+				Description:  "The migration project ID (uuid4 format).",
 			},
 			"workload_id": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "workload_id"),
-				Description: "The migration service workload ID (wl-{uuid4} format).",
+				Description:  "The migration service workload ID (wl-{uuid4} format).",
 			},
 			"backup_type": &schema.Schema{
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Type:         schema.TypeString,
+				Required:     true,
+				ForceNew:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_brs_migration_workload_run", "backup_type"),
-				Description: "Type of backup executed (full or incremental).",
+				Description:  "Type of backup executed (full or incremental).",
 			},
 			"run_type": &schema.Schema{
 				Type:        schema.TypeString,
