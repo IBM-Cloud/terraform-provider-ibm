@@ -80,6 +80,8 @@ func ResourceIbmSmHsmHaGroup() *schema.Resource {
 			"member_serials": &schema.Schema{
 				Type:        schema.TypeList,
 				Required:    true,
+				MinItems:    1,
+				MaxItems:    100,
 				Description: "Ordered list of HSM node member serial numbers for this HA Group. Max 100 unique members.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},

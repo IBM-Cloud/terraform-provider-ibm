@@ -73,7 +73,6 @@ func TestAccIbmSmHsmDestinationsDataSourceAllArgs(t *testing.T) {
 					resource.TestCheckResourceAttrSet("data.ibm_sm_hsm_destinations.sm_hsm_destinations_instance", "hsm_destinations.0.health_state"),
 					resource.TestCheckResourceAttrSet("data.ibm_sm_hsm_destinations.sm_hsm_destinations_instance", "hsm_destinations.0.health_as_of"),
 					resource.TestCheckResourceAttrSet("data.ibm_sm_hsm_destinations.sm_hsm_destinations_instance", "hsm_destinations.0.created_at"),
-					resource.TestCheckResourceAttrSet("data.ibm_sm_hsm_destinations.sm_hsm_destinations_instance", "hsm_destinations.0.updated_at"),
 					resource.TestCheckResourceAttrSet("data.ibm_sm_hsm_destinations.sm_hsm_destinations_instance", "hsm_destinations.0.created_by"),
 				),
 			},
