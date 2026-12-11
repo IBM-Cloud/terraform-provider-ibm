@@ -57,7 +57,7 @@ func getRegion(originalClient *secretsmanagerinstancemanagementv2.SecretsManager
 		return d.Get("region").(string)
 	} else {
 		// extract region from base URL (provider config)
-		// base url is like that : "https://<private.>secrets-manager.<region>.<rest of domain>"
+		// base url is like that : "https://<region>.secrets-manager.<rest of domain>"
 		baseUrl := originalClient.Service.GetServiceURL()
 		schemeParts := strings.SplitN(baseUrl, "://", 2)
 		if len(schemeParts) != 2 { // shouldn't happen

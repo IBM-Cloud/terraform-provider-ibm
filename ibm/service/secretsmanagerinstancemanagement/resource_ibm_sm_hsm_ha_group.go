@@ -80,6 +80,8 @@ func ResourceIbmSmHsmHaGroup() *schema.Resource {
 			"member_serials": &schema.Schema{
 				Type:        schema.TypeList,
 				Required:    true,
+				MinItems:    1,
+				MaxItems:    100,
 				Description: "Ordered list of HSM node member serial numbers for this HA Group. Max 100 unique members.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
@@ -243,6 +245,12 @@ func resourceIbmSmHsmHaGroupRead(context context.Context, d *schema.ResourceData
 	if err != nil {
 		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_ha_group", "read", "initialize-client")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+		return tfErr.GetDiag()
+	}
+
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_ha_group", "read")
 		return tfErr.GetDiag()
 	}
 

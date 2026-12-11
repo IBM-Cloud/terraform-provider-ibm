@@ -159,6 +159,12 @@ func resourceIbmSmHsmClientCertificateActivationRead(context context.Context, d 
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_client_certificate_activation", "read")
+		return tfErr.GetDiag()
+	}
+
 	parts, err := flex.SepIdParts(d.Id(), "/")
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_client_certificate_activation", "read", "sep-id-parts").GetDiag()
@@ -178,6 +184,21 @@ func resourceIbmSmHsmClientCertificateActivationRead(context context.Context, d 
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetInstanceHsmDestinationClientCertificateWithContext failed: %s", err.Error()), "ibm_sm_hsm_client_certificate_activation", "read")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
+	}
+
+	if err = d.Set("instance_id", parts[0]); err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_client_certificate_activation", "read", "set-instance_id").GetDiag()
+	}
+	if err = d.Set("destination_id", parts[1]); err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_client_certificate_activation", "read", "set-destination_id").GetDiag()
+	}
+	if err = d.Set("cert_id", parts[2]); err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_client_certificate_activation", "read", "set-cert_id").GetDiag()
+	}
+	if cert.SignedCert != nil {
+		if err = d.Set("signed_cert", *cert.SignedCert); err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_client_certificate_activation", "read", "set-signed_cert").GetDiag()
+		}
 	}
 
 	if cert.ProvisioningState != nil {

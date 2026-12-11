@@ -225,6 +225,12 @@ func resourceIbmSmHsmClientCertificateRead(context context.Context, d *schema.Re
 		return tfErr.GetDiag()
 	}
 
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_client_certificate", "read")
+		return tfErr.GetDiag()
+	}
+
 	getInstanceHsmDestinationClientCertificateOptions := &secretsmanagerinstancemanagementv2.GetInstanceHsmDestinationClientCertificateOptions{}
 
 	parts, err := flex.SepIdParts(d.Id(), "/")
@@ -381,16 +387,6 @@ func resourceIbmSmHsmClientCertificateUpdate(context context.Context, d *schema.
 		patchVals.Description = &newDescription
 		hasChange = true
 	}
-	if d.HasChange("status") {
-		newStatus := d.Get("status").(string)
-		patchVals.Status = &newStatus
-		hasChange = true
-	}
-	if d.HasChange("signed_cert") {
-		newSignedCert := d.Get("signed_cert").(string)
-		patchVals.SignedCert = &newSignedCert
-		hasChange = true
-	}
 
 	if hasChange {
 		// Fields with `nil` values are omitted from the generic map,
@@ -455,18 +451,6 @@ func ResourceIbmSmHsmClientCertificateClientCertificatePatchAsPatch(patchVals *s
 		patch["description"] = nil
 	} else if !exists {
 		delete(patch, "description")
-	}
-	path = "status"
-	if _, exists := d.GetOk(path); d.HasChange(path) && !exists {
-		patch["status"] = nil
-	} else if !exists {
-		delete(patch, "status")
-	}
-	path = "signed_cert"
-	if _, exists := d.GetOk(path); d.HasChange(path) && !exists {
-		patch["signed_cert"] = nil
-	} else if !exists {
-		delete(patch, "signed_cert")
 	}
 
 	return patch

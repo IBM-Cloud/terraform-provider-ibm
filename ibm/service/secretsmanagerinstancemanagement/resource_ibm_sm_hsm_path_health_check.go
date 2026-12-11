@@ -71,11 +71,6 @@ func ResourceIbmSmHsmPathHealthCheck() *schema.Resource {
 				Computed:    true,
 				Description: "Current provisioning status of the path.",
 			},
-			"vpc_status": &schema.Schema{
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Current VPC endpoint gateway status.",
-			},
 		},
 	}
 }
@@ -168,6 +163,12 @@ func resourceIbmSmHsmPathHealthCheckRead(context context.Context, d *schema.Reso
 	if err != nil {
 		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_sm_hsm_path_health_check", "read", "initialize-client")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+		return tfErr.GetDiag()
+	}
+
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", "ibm_sm_hsm_path_health_check", "read")
 		return tfErr.GetDiag()
 	}
 

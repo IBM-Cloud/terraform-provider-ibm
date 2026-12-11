@@ -133,6 +133,19 @@ func resourceIbmSmAdminTokenCreate(context context.Context, d *schema.ResourceDa
 }
 
 func resourceIbmSmAdminTokenRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	secretsManagerInstanceManagementClient, err := getInstanceManagementClient(d, meta)
+	if err != nil {
+		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), AdminTokenResourceName, "read", "initialize-client")
+		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+		return tfErr.GetDiag()
+	}
+
+	region := getRegion(secretsManagerInstanceManagementClient, d)
+	if err = d.Set("region", region); err != nil {
+		tfErr := flex.TerraformErrorf(err, "Error setting region", AdminTokenResourceName, "read")
+		return tfErr.GetDiag()
+	}
+
 	creationTime, err := time.Parse(time.RFC3339, d.Get("created_at").(string))
 	if err != nil {
 		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), AdminTokenResourceName, "read", "parse-creation-time")
