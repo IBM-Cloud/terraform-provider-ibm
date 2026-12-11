@@ -26,6 +26,7 @@ import (
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/appid"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/atracker"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/backuprecovery"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/brsmigration"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/catalogmanagement"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/cdtektonpipeline"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/cdtoolchain"
@@ -1211,6 +1212,21 @@ func Provider() *schema.Provider {
 			"ibm_pha_powervs_workspaces":  powerhaautomationservice.DataSourceIBMPhaPowervsWorkspace(),
 			"ibm_pha_cluster_nodes":       powerhaautomationservice.DataSourceIBMPhaClusterNodes(),
 			"ibm_pha_deployment":          powerhaautomationservice.DataSourceIBMPhaDeployment(),
+
+			// BRS Migration Service
+			"ibm_brs_migration":                  brsmigration.DataSourceIbmBrsMigration(),
+			"ibm_brs_migrations":                 brsmigration.DataSourceIbmBrsMigrations(),
+			"ibm_brs_migration_host":             brsmigration.DataSourceIbmBrsMigrationHost(),
+			"ibm_brs_migration_hosts":            brsmigration.DataSourceIbmBrsMigrationHosts(),
+			"ibm_brs_migration_volume":           brsmigration.DataSourceIbmBrsMigrationVolume(),
+			"ibm_brs_migration_volumes":          brsmigration.DataSourceIbmBrsMigrationVolumes(),
+			"ibm_brs_migration_workload":         brsmigration.DataSourceIbmBrsMigrationWorkload(),
+			"ibm_brs_migration_workloads":        brsmigration.DataSourceIbmBrsMigrationWorkloads(),
+			"ibm_brs_migration_workload_run":     brsmigration.DataSourceIbmBrsMigrationWorkloadRun(),
+			"ibm_brs_migration_workload_runs":    brsmigration.DataSourceIbmBrsMigrationWorkloadRuns(),
+			"ibm_brs_migration_workload_history": brsmigration.DataSourceIbmBrsMigrationWorkloadHistory(),
+			"ibm_brs_migration_discover":         brsmigration.DataSourceIbmBrsMigrationDiscover(),
+			"ibm_brs_migration_discovers":        brsmigration.DataSourceIbmBrsMigrationDiscovers(),
 		},
 
 		ResourcesMap: map[string]*schema.Resource{
@@ -1940,6 +1956,12 @@ func Provider() *schema.Provider {
 
 			// Platform Notifications
 			"ibm_notification_distribution_list_destination": platformnotifications.ResourceIbmNotificationDistributionListDestination(),
+
+			// BRS Migration Service
+			"ibm_brs_migration":              brsmigration.ResourceIbmBrsMigration(),
+			"ibm_brs_migration_workload":     brsmigration.ResourceIbmBrsMigrationWorkload(),
+			"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRun(),
+			"ibm_brs_migration_discover":     brsmigration.ResourceIbmBrsMigrationDiscover(),
 		},
 
 		ConfigureFunc: providerConfigure,
@@ -2474,6 +2496,11 @@ func Validator() validate.ValidatorDict {
 				"ibm_sds_volume":         sdsaas.ResourceIBMSdsVolumeValidator(),
 				"ibm_sds_volume_mapping": sdsaas.ResourceIBMSdsVolumeValidator(),
 				"ibm_sds_host":           sdsaas.ResourceIBMSdsHostValidator(),
+
+				"ibm_brs_migration":              brsmigration.ResourceIbmBrsMigrationValidator(),
+				"ibm_brs_migration_discover":     brsmigration.ResourceIbmBrsMigrationDiscoverValidator(),
+				"ibm_brs_migration_workload":     brsmigration.ResourceIbmBrsMigrationWorkloadValidator(),
+				"ibm_brs_migration_workload_run": brsmigration.ResourceIbmBrsMigrationWorkloadRunValidator(),
 			},
 			DataSourceValidatorDictionary: map[string]*validate.ResourceValidator{
 				"ibm_is_subnet":                     vpc.DataSourceIBMISSubnetValidator(),

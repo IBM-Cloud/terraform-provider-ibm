@@ -1,0 +1,215 @@
+---
+layout: "ibm"
+page_title: "IBM : ibm_brs_migration_workloads"
+description: |-
+  Get information about brs_migration_workloads
+subcategory: "IBM Cloud Backup and Recovery Migration API"
+---
+
+# ibm_brs_migration_workloads
+
+Provides a read-only data source to retrieve information about brs_migration_workloads. You can then reference the fields of the data source in other resources within the same configuration by using interpolation syntax.
+
+## Example Usage
+
+```hcl
+data "ibm_brs_migration_workloads" "brs_migration_workloads" {
+	brs_instance = ibm_brs_migration_workload.brs_migration_workload_instance.brs_instance
+	migration_id = ibm_brs_migration_workload.brs_migration_workload_instance.migration_id
+}
+```
+
+## Argument Reference
+
+You can specify the following arguments for this data source.
+
+* `brs_instance` - (Required, Forces new resource, String) The BRS service instance ID (UUID) or full service instance CRN. URL-encode the CRN.
+  * Constraints: The maximum length is `512` characters. The minimum length is `36` characters. The value must match regular expression `/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|crn(:|%3A|%3a)v1(:|%3A|%3a)[a-zA-Z0-9_.:\/%-]+)$/`.
+* `migration_id` - (Required, Forces new resource, String) The migration project ID (uuid4 format).
+  * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
+
+## Attribute Reference
+
+After your data source is created, you can read values from the following attributes.
+
+* `id` - The unique identifier of the brs_migration_workloads.
+* `workloads` - (List) The list of workloads on this page.
+  * Constraints: The maximum length is `100` items. The minimum length is `0` items.
+Nested schema for **workloads**:
+	* `completed_at` - (String) Timestamp when `POST /migrations/{migration_id}/workloads/{workload_id}/complete` finished.
+	* `created_at` - (String) Timestamp when this workload was created.
+	* `id` - (String) Migration service workload ID (wl-{uuid4} format).
+	  * Constraints: Length must be `39` characters. The value must match regular expression `/^wl-[0-9a-f-]{36}$/`.
+	* `name` - (String) Human-readable name for this workload.
+	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	* `payloads` - (List) List of source-to-destination payload mappings.
+	  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
+	Nested schema for **payloads**:
+		* `data_specs` - (List) One or more data specifications for this payload.
+		  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
+		Nested schema for **data_specs**:
+			* `data_format` - (String) How this data unit is structured. Use `file_system` to migrate a file system (mount path or directory) and `database` to migrate a database data directory.
+			  * Constraints: Allowable values are: `file_system`, `database`.
+			* `destination` - (List) Destination data location and format for this mapping.
+			Nested schema for **destination**:
+				* `path` - (String) OS mount path or database data directory path.
+				  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+				* `type` - (String) Filesystem type or database engine.
+				  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9._-]+$/`.
+				* `volume_id` - (String) Migration service `vol-*` ID of the volume.
+				  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
+			* `source` - (List) Source data location and format for this mapping.
+			Nested schema for **source**:
+				* `path` - (String) OS mount path or database data directory path.
+				  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+				* `type` - (String) Filesystem type or database engine.
+				  * Constraints: The maximum length is `64` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9._-]+$/`.
+				* `volume_id` - (String) Migration service `vol-*` ID of the volume.
+				  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
+		* `destination_host_id` - (String) Migration service ID of the destination host.
+		  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
+		* `id` - (String) Migration service payload ID (pl-{uuid4} format).
+		  * Constraints: Length must be `39` characters. The value must match regular expression `/^pl-[0-9a-f-]{36}$/`.
+		* `source_host_id` - (String) Migration service ID of the source host.
+		  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
+	* `schedule` - (List) Schedule of the workload. Null until setup completes.
+	Nested schema for **schedule**:
+		* `backup_policy` - (List) Specifies the backup schedule and retentions of a protection policy.
+		Nested schema for **backup_policy**:
+			* `log` - (List) Specifies log backup schedule settings for database workloads.
+			Nested schema for **log**:
+				* `schedule` - (List) Defines how frequently log backup runs are started.
+				Nested schema for **schedule**:
+					* `hour_schedule` - (List) A simple multiplier schedule — repeat every N units.
+					Nested schema for **hour_schedule**:
+						* `frequency` - (Integer) How many units between each run.
+						  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+					* `minute_schedule` - (List) A simple multiplier schedule — repeat every N units.
+					Nested schema for **minute_schedule**:
+						* `frequency` - (Integer) How many units between each run.
+						  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+					* `unit` - (String) Frequency unit for the log backup schedule.
+					  * Constraints: Allowable values are: `minutes`, `hours`.
+			* `regular` - (List) Incremental and full backup schedules with retention. If `incremental` or `full` is set, `retention` is required. If neither is set, a default daily incremental backup with 30-day retention is used.
+			Nested schema for **regular**:
+				* `full` - (List) Specifies full backup schedule settings.
+				Nested schema for **full**:
+					* `schedule` - (List) Defines when full backup runs are started. Provide the sub-schedule that matches `unit`: `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`.
+					Nested schema for **schedule**:
+						* `day_schedule` - (List) A simple multiplier schedule — repeat every N units.
+						Nested schema for **day_schedule**:
+							* `frequency` - (Integer) How many units between each run.
+							  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+						* `month_schedule` - (List) Runs on a specific week and day within a month, or on a fixed day-of-month. Use `week_of_month` + `day_of_week` for a week-relative run (e.g. "first Sunday"), or `day_of_month` alone for a fixed calendar date. These two forms are mutually exclusive; `day_of_month` takes precedence when both are supplied.
+						Nested schema for **month_schedule**:
+							* `day_of_month` - (Integer) Exact day of the month (1-31) for the run. When set, `week_of_month` and `day_of_week` are ignored.
+							  * Constraints: The maximum value is `31`. The minimum value is `1`.
+							* `day_of_week` - (List) Days of the week when runs are started (used with `week_of_month`). Must contain at least one entry.
+							  * Constraints: Allowable list items are: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`. The maximum length is `7` items. The minimum length is `1` item.
+							* `week_of_month` - (String) Which week of the month the run falls on. Use with `day_of_week`.
+							  * Constraints: Allowable values are: `first`, `second`, `third`, `fourth`, `last`.
+						* `unit` - (String) Frequency unit for the full backup schedule.
+						  * Constraints: Allowable values are: `days`, `weeks`, `months`, `years`.
+						* `week_schedule` - (List) Runs on specific days of the week. At least one day must be specified.
+						Nested schema for **week_schedule**:
+							* `day_of_week` - (List) Days of the week on which runs are started. At least one day is required.
+							  * Constraints: Allowable list items are: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`. The maximum length is `7` items. The minimum length is `1` item.
+						* `year_schedule` - (List) Runs on the first or last day of the year.
+						Nested schema for **year_schedule**:
+							* `day_of_year` - (String) Day of the year when the run starts.
+							  * Constraints: Allowable values are: `first`, `last`.
+				* `incremental` - (List) Specifies incremental backup schedule settings.
+				Nested schema for **incremental**:
+					* `schedule` - (List) Defines how frequently incremental backup runs are started. Provide the sub-schedule that matches `unit`: `minutes` → `minute_schedule`, `hours` → `hour_schedule`, `days` → `day_schedule`, `weeks` → `week_schedule` (with at least one day), `months` → `month_schedule`, `years` → `year_schedule`.
+					Nested schema for **schedule**:
+						* `day_schedule` - (List) A simple multiplier schedule — repeat every N units.
+						Nested schema for **day_schedule**:
+							* `frequency` - (Integer) How many units between each run.
+							  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+						* `hour_schedule` - (List) A simple multiplier schedule — repeat every N units.
+						Nested schema for **hour_schedule**:
+							* `frequency` - (Integer) How many units between each run.
+							  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+						* `minute_schedule` - (List) A simple multiplier schedule — repeat every N units.
+						Nested schema for **minute_schedule**:
+							* `frequency` - (Integer) How many units between each run.
+							  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+						* `month_schedule` - (List) Runs on a specific week and day within a month, or on a fixed day-of-month. Use `week_of_month` + `day_of_week` for a week-relative run (e.g. "first Sunday"), or `day_of_month` alone for a fixed calendar date. These two forms are mutually exclusive; `day_of_month` takes precedence when both are supplied.
+						Nested schema for **month_schedule**:
+							* `day_of_month` - (Integer) Exact day of the month (1-31) for the run. When set, `week_of_month` and `day_of_week` are ignored.
+							  * Constraints: The maximum value is `31`. The minimum value is `1`.
+							* `day_of_week` - (List) Days of the week when runs are started (used with `week_of_month`). Must contain at least one entry.
+							  * Constraints: Allowable list items are: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`. The maximum length is `7` items. The minimum length is `1` item.
+							* `week_of_month` - (String) Which week of the month the run falls on. Use with `day_of_week`.
+							  * Constraints: Allowable values are: `first`, `second`, `third`, `fourth`, `last`.
+						* `unit` - (String) Frequency unit for the incremental schedule.
+						  * Constraints: Allowable values are: `minutes`, `hours`, `days`, `weeks`, `months`, `years`.
+						* `week_schedule` - (List) Runs on specific days of the week. At least one day must be specified.
+						Nested schema for **week_schedule**:
+							* `day_of_week` - (List) Days of the week on which runs are started. At least one day is required.
+							  * Constraints: Allowable list items are: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`. The maximum length is `7` items. The minimum length is `1` item.
+						* `year_schedule` - (List) Runs on the first or last day of the year.
+						Nested schema for **year_schedule**:
+							* `day_of_year` - (String) Day of the year when the run starts.
+							  * Constraints: Allowable values are: `first`, `last`.
+				* `retention` - (List) Specifies how long backup snapshots are retained.
+				Nested schema for **retention**:
+					* `duration` - (Integer) Number of `unit`s to retain the snapshot.
+					  * Constraints: The maximum value is `99999`. The minimum value is `1`.
+					* `unit` - (String) Retention time unit.
+					  * Constraints: Allowable values are: `days`, `weeks`, `months`, `years`.
+		* `blackout_window` - (List) Time windows when new runs are not started.
+		  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
+		Nested schema for **blackout_window**:
+			* `day` - (String) Day of the week the blackout applies to.
+			  * Constraints: Allowable values are: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`.
+			* `end_time` - (List) Specifies a time of day used in scheduling and blackout windows.
+			Nested schema for **end_time**:
+				* `hour` - (Integer) Hour of the day (0-23).
+				  * Constraints: The maximum value is `23`. The minimum value is `0`.
+				* `minute` - (Integer) Minute of the hour (0-59).
+				  * Constraints: The maximum value is `59`. The minimum value is `0`.
+				* `timezone` - (String) IANA time zone name. Defaults to `America/Los_Angeles` if omitted.
+				  * Constraints: The default value is `America/Los_Angeles`. The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+			* `start_time` - (List) Specifies a time of day used in scheduling and blackout windows.
+			Nested schema for **start_time**:
+				* `hour` - (Integer) Hour of the day (0-23).
+				  * Constraints: The maximum value is `23`. The minimum value is `0`.
+				* `minute` - (Integer) Minute of the hour (0-59).
+				  * Constraints: The maximum value is `59`. The minimum value is `0`.
+				* `timezone` - (String) IANA time zone name. Defaults to `America/Los_Angeles` if omitted.
+				  * Constraints: The default value is `America/Los_Angeles`. The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		* `description` - (String) Optional description of the schedule.
+		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		* `extended_retention` - (List) Extra retention rules applied on top of regular retention.
+		  * Constraints: The maximum length is `1000` items. The minimum length is `0` items.
+		Nested schema for **extended_retention**:
+			* `retention` - (List) Specifies how long backup snapshots are retained.
+			Nested schema for **retention**:
+				* `duration` - (Integer) Number of `unit`s to retain the snapshot.
+				  * Constraints: The maximum value is `99999`. The minimum value is `1`.
+				* `unit` - (String) Retention time unit.
+				  * Constraints: Allowable values are: `days`, `weeks`, `months`, `years`.
+			* `run_type` - (String) The backup run type this extended retention applies to.
+			  * Constraints: Allowable values are: `regular`, `full`, `log`, `system`, `storage_array_snapshot`.
+			* `schedule` - (List) Frequency at which the extended retention rule applies.
+			Nested schema for **schedule**:
+				* `frequency` - (Integer) Multiplier applied to the unit.
+				  * Constraints: The maximum value is `999999`. The minimum value is `1`.
+				* `unit` - (String) Schedule unit for extended retention.
+				  * Constraints: Allowable values are: `runs`, `hours`, `days`, `weeks`, `months`, `years`.
+		* `name` - (String) Human-readable name for the schedule / protection policy.
+		  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+		* `retry_options` - (List) Controls how failed runs are retried.
+		Nested schema for **retry_options**:
+			* `retries` - (Integer) Number of retry attempts before the run is marked failed.
+			  * Constraints: The maximum value is `10`. The minimum value is `0`.
+			* `retry_interval_mins` - (Integer) Minutes to wait between retry attempts.
+			  * Constraints: The maximum value is `1440`. The minimum value is `1`.
+	* `scheduling_error` - (String) Reason the workload is `failed`, when setup failed.
+	  * Constraints: The maximum length is `1024` characters. The minimum length is `1` character. The value must match regular expression `/^.+$/`.
+	* `state` - (String) Current lifecycle state of the workload.
+	  * Constraints: Allowable values are: `created`, `setting_up`, `scheduled`, `running`, `canceling`, `canceled`, `succeeded`, `failed`, `completing`, `completed`.
+	* `updated_at` - (String) Timestamp of the last update to this workload.
+	* `volume_ownership_map` - (Map) Maps each `vol-*` volume ID to the payload that owns it. Present only when the same volume appears in more than one payload. Null otherwise.
+
