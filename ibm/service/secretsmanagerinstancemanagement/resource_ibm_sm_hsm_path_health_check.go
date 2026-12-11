@@ -71,11 +71,6 @@ func ResourceIbmSmHsmPathHealthCheck() *schema.Resource {
 				Computed:    true,
 				Description: "Current provisioning status of the path.",
 			},
-			"vpc_status": &schema.Schema{
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Current VPC endpoint gateway status.",
-			},
 		},
 	}
 }
