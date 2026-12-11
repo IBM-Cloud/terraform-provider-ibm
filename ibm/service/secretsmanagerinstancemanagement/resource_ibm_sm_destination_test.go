@@ -21,7 +21,7 @@ import (
 )
 
 func TestAccIbmSmDestinationBasic(t *testing.T) {
-	var conf secretsmanagerinstancemanagementv2.IbmCloudDatabaseDestination
+	var conf secretsmanagerinstancemanagementv2.IBMCloudDatabaseDestination
 	instanceID := acc.SecretsManagerDedicatedInstanceID
 	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
 	typeVar := "ibm_cloud_database"
@@ -58,7 +58,7 @@ func TestAccIbmSmDestinationBasic(t *testing.T) {
 }
 
 func TestAccIbmSmDestinationAllArgs(t *testing.T) {
-	var conf secretsmanagerinstancemanagementv2.IbmCloudDatabaseDestination
+	var conf secretsmanagerinstancemanagementv2.IBMCloudDatabaseDestination
 	instanceID := acc.SecretsManagerDedicatedInstanceID
 	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
 	typeVar := "ibm_cloud_database"
@@ -95,9 +95,10 @@ func TestAccIbmSmDestinationAllArgs(t *testing.T) {
 				),
 			},
 			resource.TestStep{
-				ResourceName:      "ibm_sm_destination.sm_destination_instance",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "ibm_sm_destination.sm_destination_instance",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"region"}, // set on create, not readable on import
 			},
 		},
 	})
@@ -127,7 +128,7 @@ func testAccCheckIbmSmDestinationConfig(instanceID string, name string, typeVar 
 	`, instanceID, name, typeVar, description, crn)
 }
 
-func testAccCheckIbmSmDestinationExists(n string, obj secretsmanagerinstancemanagementv2.IbmCloudDatabaseDestination) resource.TestCheckFunc {
+func testAccCheckIbmSmDestinationExists(n string, obj secretsmanagerinstancemanagementv2.IBMCloudDatabaseDestination) resource.TestCheckFunc {
 
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources[n]
@@ -207,8 +208,8 @@ func TestResourceIbmSmDestinationMapToCreateDestinationRequest(t *testing.T) {
 }
 
 func TestResourceIbmSmDestinationMapToCreateDestinationRequestIbmCloudDatabaseDestinationPrototype(t *testing.T) {
-	checkResult := func(result *secretsmanagerinstancemanagementv2.CreateDestinationRequestIbmCloudDatabaseDestinationPrototype) {
-		model := new(secretsmanagerinstancemanagementv2.CreateDestinationRequestIbmCloudDatabaseDestinationPrototype)
+	checkResult := func(result *secretsmanagerinstancemanagementv2.CreateDestinationRequestIBMCloudDatabaseDestinationPrototype) {
+		model := new(secretsmanagerinstancemanagementv2.CreateDestinationRequestIBMCloudDatabaseDestinationPrototype)
 		model.Name = core.StringPtr("testString")
 		model.Type = core.StringPtr("ibm_cloud_database")
 		model.Description = core.StringPtr("Production PostgreSQL database")
