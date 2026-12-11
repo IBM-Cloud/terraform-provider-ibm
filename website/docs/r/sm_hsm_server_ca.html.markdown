@@ -41,6 +41,8 @@ You can specify the following arguments for this resource.
 * `path_id` - (Required, Forces new resource, String) Path ID.
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
 * `region` - (Optional, Forces new resource, String) The region of the Secrets Manager instance. If not provided defaults to the region defined in the IBM provider configuration.
+* `status` - (Optional, String) Only one Server CA can be active per path. Starts inactive on creation. Set to `active` to activate this Server CA.
+  * Constraints: Allowable values are: `active`, `inactive`.
 
 ## Attribute Reference
 
@@ -56,8 +58,6 @@ After your resource is created, you can read values from the listed arguments an
   * Constraints: Allowable values are: `unknown`, `evaluating`, `valid`, `expired`.
 * `server_ca_id` - (String) Server CA ID. Immutable.
   * Constraints: Length must be `36` characters. The value must match regular expression `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/`.
-* `status` - (String) Only one Server CA can be active per path. Starts inactive on creation.
-  * Constraints: Allowable values are: `active`, `inactive`.
 * `updated_at` - (String) Computed field. Omitted until first update.
 * `updated_by` - (String) Computed field. Omitted until first update.
   * Constraints: The maximum length is `256` characters. The minimum length is `1` character. The value must match regular expression `/^[a-zA-Z0-9\\-_@\/:.]+$/`.
