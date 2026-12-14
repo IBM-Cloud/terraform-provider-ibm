@@ -9972,8 +9972,8 @@ func ResourceIbmBackupRecoveryRetrieveArchiveTaskToMap(model *backuprecoveryv1.R
 	return modelMap, nil
 }
 
-func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsDb2Params(modelMap map[string]interface{}) (*backuprecoveryv1.RecoveryRequestParamsDb2Params, error) {
-	model := &backuprecoveryv1.RecoveryRequestParamsDb2Params{}
+func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsDb2Params(modelMap map[string]interface{}) (*backuprecoveryv1.DB2Params, error) {
+	model := &backuprecoveryv1.DB2Params{}
 	if modelMap["recover_db2_params"] != nil && len(modelMap["recover_db2_params"].([]interface{})) > 0 && modelMap["recover_db2_params"].([]interface{})[0] != nil {
 		RecoverDB2ParamsModel, err := ResourceIbmBackupRecoveryMapToDB2ParamsRecoverDB2Params(modelMap["recover_db2_params"].([]interface{})[0].(map[string]interface{}))
 		if err != nil {
@@ -9987,8 +9987,8 @@ func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsDb2Params(modelMap map[s
 	return model, nil
 }
 
-func ResourceIbmBackupRecoveryMapToDB2ParamsRecoverDB2Params(modelMap map[string]interface{}) (*backuprecoveryv1.DB2ParamsRecoverDB2Params, error) {
-	model := &backuprecoveryv1.DB2ParamsRecoverDB2Params{}
+func ResourceIbmBackupRecoveryMapToDB2ParamsRecoverDB2Params(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverDB2Params, error) {
+	model := &backuprecoveryv1.RecoverDB2Params{}
 	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
 		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
 	}
@@ -10040,8 +10040,8 @@ func ResourceIbmBackupRecoveryMapToKeyValuePair(modelMap map[string]interface{})
 	return model, nil
 }
 
-func ResourceIbmBackupRecoveryMapToRecoverDB2ParamsRecoveryTargetConfig(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig, error) {
-	model := &backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig{}
+func ResourceIbmBackupRecoveryMapToRecoverDB2ParamsRecoveryTargetConfig(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverDB2TargetConfig, error) {
+	model := &backuprecoveryv1.RecoverDB2TargetConfig{}
 	SourceModel, err := ResourceIbmBackupRecoveryMapToRecoveryObjectIdentifier(modelMap["source"].([]interface{})[0].(map[string]interface{}))
 	if err != nil {
 		return model, err
@@ -10098,8 +10098,8 @@ func ResourceIbmBackupRecoveryMapToRecoverUdaObjectParams(modelMap map[string]in
 	return model, nil
 }
 
-func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoveryRequestParamsSapHanaParams, error) {
-	model := &backuprecoveryv1.RecoveryRequestParamsSapHanaParams{}
+func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapHanaParams, error) {
+	model := &backuprecoveryv1.SapHanaParams{}
 	if modelMap["recover_sap_hana_params"] != nil && len(modelMap["recover_sap_hana_params"].([]interface{})) > 0 && modelMap["recover_sap_hana_params"].([]interface{})[0] != nil {
 		RecoverSapHanaParamsModel, err := ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap["recover_sap_hana_params"].([]interface{})[0].(map[string]interface{}))
 		if err != nil {
@@ -10113,8 +10113,8 @@ func ResourceIbmBackupRecoveryMapToRecoveryRequestParamsSapHanaParams(modelMap m
 	return model, nil
 }
 
-func ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapHanaParamsRecoverSapHanaParams, error) {
-	model := &backuprecoveryv1.SapHanaParamsRecoverSapHanaParams{}
+func ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverSapHanaParams, error) {
+	model := &backuprecoveryv1.RecoverSapHanaParams{}
 	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
 		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
 	}
@@ -10136,18 +10136,9 @@ func ResourceIbmBackupRecoveryMapToSapHanaParamsRecoverSapHanaParams(modelMap ma
 	return model, nil
 }
 
-func ResourceIbmBackupRecoveryRecoveryDb2ParamsToMap(model backuprecoveryv1.RecoveryDb2ParamsIntf) (map[string]interface{}, error) {
+func ResourceIbmBackupRecoveryRecoveryDb2ParamsToMap(model *backuprecoveryv1.DB2Params) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
-	var recoverDB2Params backuprecoveryv1.DB2ParamsRecoverDB2ParamsIntf
-	var recoveryAction *string
-	switch m := model.(type) {
-	case *backuprecoveryv1.RecoveryDb2Params:
-		recoverDB2Params, recoveryAction = m.RecoverDB2Params, m.RecoveryAction
-	case *backuprecoveryv1.RecoveryDb2ParamsDB2Params:
-		recoverDB2Params, recoveryAction = m.RecoverDB2Params, m.RecoveryAction
-	default:
-		return nil, nil
-	}
+	recoverDB2Params, recoveryAction := model.RecoverDB2Params, model.RecoveryAction
 	if !core.IsNil(recoverDB2Params) {
 		recoverDB2ParamsMap, err := ResourceIbmBackupRecoveryRecoverDB2ParamsToMap(recoverDB2Params)
 		if err != nil {
@@ -10163,25 +10154,8 @@ func ResourceIbmBackupRecoveryRecoveryDb2ParamsToMap(model backuprecoveryv1.Reco
 	return modelMap, nil
 }
 
-func ResourceIbmBackupRecoveryRecoverDB2ParamsToMap(model backuprecoveryv1.DB2ParamsRecoverDB2ParamsIntf) (map[string]interface{}, error) {
-	var params *backuprecoveryv1.DB2ParamsRecoverDB2Params
-	switch m := model.(type) {
-	case *backuprecoveryv1.DB2ParamsRecoverDB2Params:
-		params = m
-	case *backuprecoveryv1.DB2ParamsRecoverDB2ParamsRecoverDB2Params:
-		params = &backuprecoveryv1.DB2ParamsRecoverDB2Params{
-			Concurrency:          m.Concurrency,
-			Mounts:               m.Mounts,
-			RecoverToNewSource:   m.RecoverToNewSource,
-			RecoveryJobArguments: m.RecoveryJobArguments,
-			RecoveryTargetConfig: m.RecoveryTargetConfig,
-			RollforwardDatabase:  m.RollforwardDatabase,
-			Snapshots:            m.Snapshots,
-			Warnings:             m.Warnings,
-		}
-	default:
-		return nil, nil
-	}
+func ResourceIbmBackupRecoveryRecoverDB2ParamsToMap(model *backuprecoveryv1.RecoverDB2Params) (map[string]interface{}, error) {
+	params := model
 	modelMap := make(map[string]interface{})
 	if params.Concurrency != nil {
 		modelMap["concurrency"] = flex.IntValue(params.Concurrency)
@@ -10241,16 +10215,8 @@ func ResourceIbmBackupRecoveryKeyValuePairToMap(model *backuprecoveryv1.KeyValue
 	return modelMap, nil
 }
 
-func ResourceIbmBackupRecoveryRecoverDB2TargetConfigToMap(model backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfigIntf) (map[string]interface{}, error) {
-	var source *backuprecoveryv1.RecoveryObjectIdentifier
-	switch m := model.(type) {
-	case *backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfig:
-		source = m.Source
-	case *backuprecoveryv1.RecoverDB2ParamsRecoveryTargetConfigRecoverDB2TargetConfig:
-		source = m.Source
-	default:
-		return nil, nil
-	}
+func ResourceIbmBackupRecoveryRecoverDB2TargetConfigToMap(model *backuprecoveryv1.RecoverDB2TargetConfig) (map[string]interface{}, error) {
+	source := model.Source
 	modelMap := make(map[string]interface{})
 	if source != nil {
 		sourceMap, err := ResourceIbmBackupRecoveryObjectIdentifierToMap(source)
@@ -10348,18 +10314,9 @@ func ResourceIbmBackupRecoveryRecoverUdaObjectParamsToMap(model *backuprecoveryv
 	return modelMap, nil
 }
 
-func ResourceIbmBackupRecoveryRecoverySapHanaParamsToMap(model backuprecoveryv1.RecoverySapHanaParamsIntf) (map[string]interface{}, error) {
+func ResourceIbmBackupRecoveryRecoverySapHanaParamsToMap(model *backuprecoveryv1.SapHanaParams) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
-	var recoverSapHanaParams backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsIntf
-	var recoveryAction *string
-	switch m := model.(type) {
-	case *backuprecoveryv1.RecoverySapHanaParams:
-		recoverSapHanaParams, recoveryAction = m.RecoverSapHanaParams, m.RecoveryAction
-	case *backuprecoveryv1.RecoverySapHanaParamsSapHanaParams:
-		recoverSapHanaParams, recoveryAction = m.RecoverSapHanaParams, m.RecoveryAction
-	default:
-		return nil, nil
-	}
+	recoverSapHanaParams, recoveryAction := model.RecoverSapHanaParams, model.RecoveryAction
 	if !core.IsNil(recoverSapHanaParams) {
 		recoverSapHanaParamsMap, err := ResourceIbmBackupRecoveryRecoverSapHanaParamsToMap(recoverSapHanaParams)
 		if err != nil {
@@ -10375,22 +10332,8 @@ func ResourceIbmBackupRecoveryRecoverySapHanaParamsToMap(model backuprecoveryv1.
 	return modelMap, nil
 }
 
-func ResourceIbmBackupRecoveryRecoverSapHanaParamsToMap(model backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsIntf) (map[string]interface{}, error) {
-	var params *backuprecoveryv1.SapHanaParamsRecoverSapHanaParams
-	switch m := model.(type) {
-	case *backuprecoveryv1.SapHanaParamsRecoverSapHanaParams:
-		params = m
-	case *backuprecoveryv1.SapHanaParamsRecoverSapHanaParamsRecoverSapHanaParams:
-		params = &backuprecoveryv1.SapHanaParamsRecoverSapHanaParams{
-			Concurrency:   m.Concurrency,
-			RecoverTo:     m.RecoverTo,
-			Snapshots:     m.Snapshots,
-			StartDatabase: m.StartDatabase,
-			Warnings:      m.Warnings,
-		}
-	default:
-		return nil, nil
-	}
+func ResourceIbmBackupRecoveryRecoverSapHanaParamsToMap(model *backuprecoveryv1.RecoverSapHanaParams) (map[string]interface{}, error) {
+	params := model
 	modelMap := make(map[string]interface{})
 	if params.Concurrency != nil {
 		modelMap["concurrency"] = flex.IntValue(params.Concurrency)
