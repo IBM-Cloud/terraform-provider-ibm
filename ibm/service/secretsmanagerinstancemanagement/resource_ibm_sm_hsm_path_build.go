@@ -25,7 +25,6 @@ func ResourceIbmSmHsmPathBuild() *schema.Resource {
 		CreateContext: resourceIbmSmHsmPathBuildCreate,
 		ReadContext:   resourceIbmSmHsmPathBuildRead,
 		DeleteContext: resourceIbmSmHsmPathBuildDelete,
-		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"region": &schema.Schema{

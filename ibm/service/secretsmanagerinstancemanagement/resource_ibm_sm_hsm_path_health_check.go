@@ -25,7 +25,6 @@ func ResourceIbmSmHsmPathHealthCheck() *schema.Resource {
 		CreateContext: resourceIbmSmHsmPathHealthCheckCreate,
 		ReadContext:   resourceIbmSmHsmPathHealthCheckRead,
 		DeleteContext: resourceIbmSmHsmPathHealthCheckDelete,
-		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"region": &schema.Schema{

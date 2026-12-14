@@ -43,21 +43,3 @@ After your resource is created, you can read values from the listed arguments an
   * Constraints: Allowable values are: `provisioning`.
 
 
-## Import
-
-You can import the `ibm_sm_hsm_path_build` resource by using `id`.
-The `id` property can be formed from `instance_id`, `destination_id`, `path_id`, and `path_id` in the following format:
-
-<pre>
-&lt;instance_id&gt;/&lt;destination_id&gt;/&lt;path_id&gt;/&lt;path_id&gt;
-</pre>
-* `instance_id`: A string in the format `fe5c5c27-3e44-474a-9484-55892e12d6d1`. Secrets Manager instance ID.
-* `destination_id`: A string in the format `b2c3d4e5-f6a7-8901-bcde-f12345678901`. Destination ID.
-* `path_id`: A string in the format `fa3d1234-0000-0000-0000-000000000001`. Path ID.
-* `path_id`: A string in the format `fa3d1234-0000-0000-0000-000000000001`. ID of the path being provisioned.
-For more information, see [the documentation](https://cloud.ibm.com/docs/secrets-manager).
-
-# Syntax
-<pre>
-$ terraform import ibm_sm_hsm_path_build.sm_hsm_path_build &lt;instance_id&gt;/&lt;destination_id&gt;/&lt;path_id&gt;/&lt;path_id&gt;
-</pre>
