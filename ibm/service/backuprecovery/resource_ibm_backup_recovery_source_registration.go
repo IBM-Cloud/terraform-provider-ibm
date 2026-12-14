@@ -1239,6 +1239,131 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 								},
 							},
 						},
+						"oracle_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							Description: "Object details for Oracle.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"database_entity_info": &schema.Schema{
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										Description: "Object details about Oracle database entity info.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"container_database_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the information about container database.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"pluggable_database_list": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the list of Pluggable databases within a container database.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"database_id": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the database Id of the Pluggable DB.",
+																		},
+																		"database_name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the name of the Pluggable DB.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"data_guard_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the dataguard information about container database.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"role": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the role of the Oracle DataGuard database.",
+															},
+															"standby_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the type of the standby oracle database.",
+															},
+														},
+													},
+												},
+												"db_type": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies database type of oracle database.",
+												},
+												"tde_encrypted_ts_count": &schema.Schema{
+													Type:        schema.TypeInt,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the number of TDE encrypted tablespaces found in the database.",
+												},
+												"version": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies version of oracle database.",
+												},
+											},
+										},
+									},
+									"host_info": &schema.Schema{
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										Description: "Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"id": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the id of the host object.",
+												},
+												"name": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the name of the host object.",
+												},
+												"environment": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the environment of the object.",
+												},
+											},
+										},
+									},
+									"rman_backup_type": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the type of Oracle RMAN backup type.",
+									},
+								},
+							},
+						},
 						"physical_params": &schema.Schema{
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -2687,6 +2812,13 @@ func ResourceIbmBackupRecoverySourceRegistrationObjectToMap(model *backuprecover
 		}
 		modelMap["mssql_params"] = []map[string]interface{}{mssqlParamsMap}
 	}
+	if model.OracleParams != nil {
+		oracleParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationOracleObjectEntityParamsToMap(model.OracleParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["oracle_params"] = []map[string]interface{}{oracleParamsMap}
+	}
 	if model.PhysicalParams != nil {
 		physicalParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationObjectPhysicalParamsToMap(model.PhysicalParams)
 		if err != nil {
@@ -3107,6 +3239,94 @@ func ResourceIbmBackupRecoverySourceRegistrationHostInformationToMap(model *back
 	}
 	if model.Environment != nil {
 		modelMap["environment"] = *model.Environment
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationOracleObjectEntityParamsToMap(model *backuprecoveryv1.OracleObjectEntityParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseEntityInfo != nil {
+		databaseEntityInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoToMap(model.DatabaseEntityInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["database_entity_info"] = []map[string]interface{}{databaseEntityInfoMap}
+	}
+	if model.HostInfo != nil {
+		hostInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationHostInformationToMap(model.HostInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["host_info"] = []map[string]interface{}{hostInfoMap}
+	}
+	if model.RmanBackupType != nil {
+		modelMap["rman_backup_type"] = *model.RmanBackupType
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoToMap(model *backuprecoveryv1.DatabaseEntityInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ContainerDatabaseInfo != nil {
+		containerDatabaseInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoContainerDatabaseInfoToMap(model.ContainerDatabaseInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["container_database_info"] = []map[string]interface{}{containerDatabaseInfoMap}
+	}
+	if model.DataGuardInfo != nil {
+		dataGuardInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoDataGuardInfoToMap(model.DataGuardInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["data_guard_info"] = []map[string]interface{}{dataGuardInfoMap}
+	}
+	if model.DbType != nil {
+		modelMap["db_type"] = *model.DbType
+	}
+	if model.TdeEncryptedTsCount != nil {
+		modelMap["tde_encrypted_ts_count"] = flex.IntValue(model.TdeEncryptedTsCount)
+	}
+	if model.Version != nil {
+		modelMap["version"] = *model.Version
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoContainerDatabaseInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoContainerDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.PluggableDatabaseList != nil {
+		pluggableDatabaseList := []map[string]interface{}{}
+		for _, pluggableDatabaseListItem := range model.PluggableDatabaseList {
+			pluggableDatabaseListItemMap, err := ResourceIbmBackupRecoverySourceRegistrationPluggableDatabaseInfoToMap(&pluggableDatabaseListItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			pluggableDatabaseList = append(pluggableDatabaseList, pluggableDatabaseListItemMap)
+		}
+		modelMap["pluggable_database_list"] = pluggableDatabaseList
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationPluggableDatabaseInfoToMap(model *backuprecoveryv1.PluggableDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseID != nil {
+		modelMap["database_id"] = *model.DatabaseID
+	}
+	if model.DatabaseName != nil {
+		modelMap["database_name"] = *model.DatabaseName
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoDataGuardInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoDataGuardInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Role != nil {
+		modelMap["role"] = *model.Role
+	}
+	if model.StandbyType != nil {
+		modelMap["standby_type"] = *model.StandbyType
 	}
 	return modelMap, nil
 }

@@ -59,6 +59,41 @@ func DataSourceIbmBackupRecoveryDownloadAgent() *schema.Resource {
 					},
 				},
 			},
+			"sap_hana_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Description: "SapHana agent parameters.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"agent_type": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Specifies the type of agent. kJava agent type is supported only for kScript package type.",
+						},
+						"package_type": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Specifies the type of installer.",
+						},
+					},
+				},
+			},
+			"sap_oracle_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Description: "SapOracle agent parameters.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"package_type": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Specifies the type of installer.",
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -93,6 +128,20 @@ func DataSourceIbmBackupRecoveryDownloadAgentRead(context context.Context, d *sc
 		}
 		downloadAgentOptions.SetLinuxParams(linuxParamsModel)
 	}
+	if _, ok := d.GetOk("sap_hana_params"); ok {
+		sapHanaParamsModel, err := dataSourceIbmBackupRecoveryDownloadAgentMapToSapHanaAgentParams(d.Get("sap_hana_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_download_agent", "read", "parse-sap_hana_params").GetDiag()
+		}
+		downloadAgentOptions.SetSapHanaParams(sapHanaParamsModel)
+	}
+	if _, ok := d.GetOk("sap_oracle_params"); ok {
+		sapOracleParamsModel, err := dataSourceIbmBackupRecoveryDownloadAgentMapToSapOracleAgentParams(d.Get("sap_oracle_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_download_agent", "read", "parse-sap_oracle_params").GetDiag()
+		}
+		downloadAgentOptions.SetSapOracleParams(sapOracleParamsModel)
+	}
 
 	typeString, _, err := backupRecoveryClient.DownloadAgentWithContext(context, downloadAgentOptions)
 	if err != nil {
@@ -113,6 +162,19 @@ func DataSourceIbmBackupRecoveryDownloadAgentRead(context context.Context, d *sc
 
 func dataSourceIbmBackupRecoveryDownloadAgentMapToLinuxAgentParams(modelMap map[string]interface{}) (*backuprecoveryv1.LinuxAgentParams, error) {
 	model := &backuprecoveryv1.LinuxAgentParams{}
+	model.PackageType = core.StringPtr(modelMap["package_type"].(string))
+	return model, nil
+}
+
+func dataSourceIbmBackupRecoveryDownloadAgentMapToSapHanaAgentParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapHanaAgentParams, error) {
+	model := &backuprecoveryv1.SapHanaAgentParams{}
+	model.AgentType = core.StringPtr(modelMap["agent_type"].(string))
+	model.PackageType = core.StringPtr(modelMap["package_type"].(string))
+	return model, nil
+}
+
+func dataSourceIbmBackupRecoveryDownloadAgentMapToSapOracleAgentParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapOracleAgentParams, error) {
+	model := &backuprecoveryv1.SapOracleAgentParams{}
 	model.PackageType = core.StringPtr(modelMap["package_type"].(string))
 	return model, nil
 }

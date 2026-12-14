@@ -337,8 +337,74 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
 			}
 		}
   }
-  name = "name"
-    
+  name = "create-protection-group"
+  oracle_params {
+		full_auto_kill_timeout_secs = 1
+		incr_auto_kill_timeout_secs = 1
+		log_auto_kill_timeout_secs = 1
+		nfs_protocol = "kNoProtocol"
+		objects {
+			db_params {
+				database_id = 1
+				db_channels {
+					archive_log_retention_days = 1
+					archive_log_retention_hours = 1
+					credentials {
+						username = "username"
+						password = "password"
+					}
+					database_node_list {
+						channel_count = 1
+						host_id = "host_id"
+						port = 1
+						sbt_host_params {
+							sbt_library_path = "sbt_library_path"
+							view_fs_path = "view_fs_path"
+							vip_list = [ "vipList" ]
+							vlan_info_list {
+								gateway = "gateway"
+								id = 1
+								ip_list = [ "ipList" ]
+								subnet_ip = "subnet_ip"
+							}
+						}
+					}
+					database_unique_name = "database_unique_name"
+					database_uuid = "database_uuid"
+					default_channel_count = 1
+					dg_role_based_backup {
+						allow_backup_archivelog_on_any_role = true
+						backup_on_dg_role = "kPrimary"
+					}
+					enable_dg_primary_backup = true
+					max_host_count = 1
+					rman_backup_type = "kImageCopy"
+				}
+			}
+			source_id = 1
+		}
+		persist_mountpoints = true
+		pre_post_script {
+			pre_script {
+				path = "path"
+				params = "params"
+				timeout_secs = 1
+				is_active = true
+				continue_on_error = true
+			}
+			post_script {
+				path = "path"
+				params = "params"
+				timeout_secs = 1
+				is_active = true
+			}
+		}
+		vlan_params {
+			disable_vlan = true
+			interface_name = "interface_name"
+			vlan_id = 1
+		}
+  }
   physical_params {
 		protection_type = "kFile"
 		volume_protection_type_params {
@@ -466,10 +532,27 @@ Nested schema for **alert_policy**:
 	* `raise_object_level_failure_alert` - (Optional, Boolean) Specifies whether object level alerts are raised for backup failures after the backup run.
 	* `raise_object_level_failure_alert_after_each_attempt` - (Optional, Boolean) Specifies whether object level alerts are raised for backup failures after each backup attempt.
 	* `raise_object_level_failure_alert_after_last_attempt` - (Optional, Boolean) Specifies whether object level alerts are raised for backup failures after last backup attempt.
+* `db2_params` - (Optional, List) Specifies parameters related to the DB2 Protection job.
+Nested schema for **db2_params**:
+	* `backup_job_arguments` - (Optional, List) Specifies the map of custom arguments to be supplied to the various backup scripts.
+	Nested schema for **backup_job_arguments**:
+		* `key` - (Required, String) key.
+		* `value` - (Required, String) value.
+	* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+	  * Constraints: The default value is `8`.
+	* `exclude_object_ids` - (Optional, List) Specifies the objects to be excluded in the Protection Group.
+	* `mounts` - (Optional, Integer) Specifies the maximum number of view mounts per host. If not specified, the default value is taken as 1.
+	  * Constraints: The default value is `1`.
+	* `objects` - (Required, List) Specifies a list of fully qualified names of the objects to be protected.
+	  * Constraints: The minimum length is `1` item.
+	Nested schema for **objects**:
+		* `id` - (Optional, Integer) Specifies the ID of the object.
+		* `name` - (Optional, String) Specifies the fully qualified name of the object.
+	* `source_id` - (Required, Integer) Specifies the source Id of the objects to be protected.
 * `description` - (Optional, String) Specifies a description of the Protection Group.
 * `end_time_usecs` - (Optional, Integer) Specifies the end time in micro seconds for this Protection Group. If this is not specified, the Protection Group won't be ended.
 * `environment` - (Required, String) Specifies the environment of the Protection Group.
-  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kKubernetes`, `kDB2`, `kSAPHANA`.
+  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kKubernetes`, `kOracle`, `kSAPHANA`, `kDB2`.
 * `is_paused` - (Optional, Boolean) Specifies if the the Protection Group is paused. New runs are not scheduled for the paused Protection Groups. Active run if any is not impacted.
 * `delete_snapshots` - (Optional, Boolean) Specifies whether to delete snapshots when deleting the Protection Group. If true, all snapshots associated with this Protection Group will be deleted. Default is false.
 * `db2_params` - (Optional, List) Specifies parameters related to the DB2 Protection job.
@@ -824,6 +907,83 @@ Nested schema for **mssql_params**:
 		* `user_db_backup_preference_type` - (Optional, String) Specifies the preference type for backing up user databases on the host.
 		  * Constraints: Allowable values are: `kBackupAllDatabases`, `kBackupAllExceptAAGDatabases`, `kBackupOnlyAAGDatabases`.
 * `name` - (Required, String) Specifies the name of the Protection Group.
+* `oracle_params` - (Optional, List) Specifies the parameters to create Oracle Protection Group.
+Nested schema for **oracle_params**:
+	* `full_auto_kill_timeout_secs` - (Optional, Integer) Time in seconds after which the full backup of the database in given backup job should be auto-killed.
+	* `incr_auto_kill_timeout_secs` - (Optional, Integer) Time in seconds after which the incremental backup of the database in given backup job should be auto-killed.
+	* `log_auto_kill_timeout_secs` - (Optional, Integer) Time in seconds after which the log backup of the database in given backup job should be auto-killed.
+	* `nfs_protocol` - (Optional, String) Specifies the preferred protocol to use if this device supports multiple protocols.
+	  * Constraints: Allowable values are: `kNoProtocol`, `kNfs3`, `kNfs4_1`, `kCifs1`, `kCifs2`, `kCifs3`.
+	* `objects` - (Required, List) Specifies the list of object ids to be protected.
+	  * Constraints: The minimum length is `1` item.
+	Nested schema for **objects**:
+		* `db_params` - (Optional, List) Specifies the properties of the Oracle databases.
+		Nested schema for **db_params**:
+			* `database_id` - (Optional, Integer) Specifies the id of the Oracle database.
+			* `database_name` - (Computed, String) Specifies the name of the Oracle database.
+			* `db_channels` - (Optional, List) Specifies the Oracle database node channels info. If not specified, the default values assigned by the server are applied to all the databases.
+			Nested schema for **db_channels**:
+				* `archive_log_retention_days` - (Optional, Integer) Specifies the number of days archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after n days, set this to n.
+				* `archive_log_retention_hours` - (Optional, Integer) Specifies the number of hours archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after k hours, set this to k.
+				* `credentials` - (Optional, List) Specifies the object to hold username and password.
+				Nested schema for **credentials**:
+					* `password` - (Required, String) Specifies the password to access target entity.
+					* `username` - (Required, String) Specifies the username to access target entity.
+				* `database_node_list` - (Optional, List) Specifies the Node info from where we are allowed to take the backup/restore.
+				Nested schema for **database_node_list**:
+					* `channel_count` - (Optional, Integer) Specifies the number of channels to be created for this host. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host.
+					* `host_id` - (Optional, String) Specifies the id of the database host from which backup is allowed.
+					* `port` - (Optional, Integer) Specifies the port where the Database is listening.
+					* `sbt_host_params` - (Optional, List) Specifies details about capturing Oracle SBT host info.
+					Nested schema for **sbt_host_params**:
+						* `sbt_library_path` - (Optional, String) Specifies the path of sbt library.
+						* `view_fs_path` - (Optional, String) Specifies the IBM view path.
+						* `vip_list` - (Optional, List) Specifies the list of IBM primary VIPs.
+						* `vlan_info_list` - (Optional, List) Specifies the Vlan information for IBM cluster.
+						Nested schema for **vlan_info_list**:
+							* `gateway` - (Optional, String) Specifies the gateway of this VLAN.
+							* `id` - (Optional, Integer) Specifies the Id of this VLAN.
+							* `ip_list` - (Optional, List) Specifies the list of Ips in this VLAN.
+							* `subnet_ip` - (Optional, String) Specifies the subnet Ip for this VLAN.
+				* `database_unique_name` - (Optional, String) Specifies the unique Name of the database.
+				* `database_uuid` - (Optional, String) Specifies the database unique id. This is an internal field and is filled by magneto master based on corresponding app entity id.
+				* `default_channel_count` - (Optional, Integer) Specifies the default number of channels to use per node per database. This value is used on all Oracle Database Nodes unless databaseNodeList item's channelCount is specified for the node. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host. If the number of channels is unspecified here and unspecified within databaseNodeList, the above formula will be used to determine the same.
+				* `dg_role_based_backup` - (Optional, List) Control the Oracle Data Guard role based backup.
+				Nested schema for **dg_role_based_backup**:
+					* `allow_backup_archivelog_on_any_role` - (Optional, Boolean) Specifies if the archive log backup is allowed on all the roles.
+					  * Constraints: The default value is `false`.
+					* `backup_on_dg_role` - (Optional, String) Specifies the Data Guard role for which backup is allowed.
+					  * Constraints: Allowable values are: `kPrimary`, `kStandby`.
+				* `enable_dg_primary_backup` - (Optional, Boolean) Specifies whether the database having the Primary role within Data Guard configuration is to be backed up.
+				* `max_host_count` - (Optional, Integer) Specifies the maximum number of hosts from which backup/restore is allowed in parallel. This will be less than or equal to the number of databaseNode specified within databaseNodeList.
+				* `rman_backup_type` - (Optional, String) Specifies the type of Oracle RMAN backup requested.
+				  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
+		* `source_id` - (Required, Integer) Specifies the id of the host on which databases are hosted.
+		* `source_name` - (Computed, String) Specifies the name of the host on which databases are hosted.
+	* `persist_mountpoints` - (Optional, Boolean) Specifies whether the mountpoints created while backing up Oracle DBs should be persisted. Defaults to true if value is null to handle the backward compatibility for the upgrade case.
+	  * Constraints: The default value is `true`.
+	* `pre_post_script` - (Optional, List) Specifies the params for pre and post scripts.
+	Nested schema for **pre_post_script**:
+		* `post_script` - (Optional, List) Specifies the common params for PostBackup scripts.
+		Nested schema for **post_script**:
+			* `is_active` - (Optional, Boolean) Specifies whether the script should be enabled, default value set to true.
+			* `params` - (Optional, String) Specifies the arguments or parameters and values to pass into the remote script. For example if the script expects values for the 'database' and 'user' parameters, specify the parameters and values using the following string: "database=myDatabase user=me".
+			* `path` - (Required, String) Specifies the absolute path to the script on the remote host.
+			* `timeout_secs` - (Optional, Integer) Specifies the timeout of the script in seconds. The script will be killed if it exceeds this value. By default, no timeout will occur if left empty.
+			  * Constraints: The minimum value is `1`.
+		* `pre_script` - (Optional, List) Specifies the common params for PreBackup scripts.
+		Nested schema for **pre_script**:
+			* `continue_on_error` - (Optional, Boolean) Specifies if the script needs to continue even if there is an occurence of an error. If this flag is set to true, then Backup Run will start even if the pre backup script fails. If not specified or false, then backup run will not start when script fails.
+			* `is_active` - (Optional, Boolean) Specifies whether the script should be enabled, default value set to true.
+			* `params` - (Optional, String) Specifies the arguments or parameters and values to pass into the remote script. For example if the script expects values for the 'database' and 'user' parameters, specify the parameters and values using the following string: "database=myDatabase user=me".
+			* `path` - (Required, String) Specifies the absolute path to the script on the remote host.
+			* `timeout_secs` - (Optional, Integer) Specifies the timeout of the script in seconds. The script will be killed if it exceeds this value. By default, no timeout will occur if left empty.
+			  * Constraints: The minimum value is `1`.
+	* `vlan_params` - (Optional, List) Specifies VLAN params associated with the backup/restore operation.
+	Nested schema for **vlan_params**:
+		* `disable_vlan` - (Optional, Boolean) If this is set to true, then even if VLANs are configured on the system, the partition VIPs will be used for the restore.
+		* `interface_name` - (Optional, String) Interface group to use for backup/restore. If this is not specified, primary interface group for the cluster will be used.
+		* `vlan_id` - (Optional, Integer) If this is set, then the Cohesity host name or the IP address associated with this VLAN is used for mounting Cohesity's view on the remote host.
 * `pause_in_blackouts` - (Optional, Boolean) Specifies whether currently executing jobs should be paused if a blackout period specified by a policy starts. Available only if the selected policy has at least one blackout period. Default value is false. This field should not be set to true if 'abortInBlackouts' is sent as true.
 * `physical_params` - (Optional, List) 
 Nested schema for **physical_params**:
@@ -929,6 +1089,18 @@ Nested schema for **physical_params**:
   * Constraints: Allowable values are: `kLow`, `kMedium`, `kHigh`.
 * `qos_policy` - (Optional, String) Specifies whether the Protection Group will be written to HDD or SSD.
   * Constraints: Allowable values are: `kBackupHDD`, `kBackupSSD`, `kTestAndDevHigh`, `kBackupAll`.
+* `sap_hana_params` - (Optional, List) Specifies parameters related to the SAP HANA Protection job.
+Nested schema for **sap_hana_params**:
+	* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+	  * Constraints: The default value is `8`.
+	* `delta` - (Required, String) Specifies the incremental backup delta (incremental/differential).
+	* `exclude_object_ids` - (Optional, List) Specifies the objects to be excluded in the Protection Group.
+	* `objects` - (Required, List) Specifies a list of fully qualified names of the objects to be protected.
+	  * Constraints: The minimum length is `1` item.
+	Nested schema for **objects**:
+		* `id` - (Optional, Integer) Specifies the ID of the object.
+		* `name` - (Optional, String) Specifies the fully qualified name of the object.
+	* `source_id` - (Required, Integer) Specifies the source Id of the objects to be protected.
 * `sla` - (Optional, List) Specifies the SLA parameters for this Protection Group.
 Nested schema for **sla**:
 	* `backup_run_type` - (Optional, String) Specifies the type of run this rule should apply to.
@@ -1352,7 +1524,7 @@ Nested schema for **last_run**:
 			* `child_objects` - (List) Specifies child object details.
 			Nested schema for **child_objects**:
 			* `environment` - (String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Integer) Specifies object id.
 			* `logical_size_bytes` - (Integer) Specifies the logical size of object in bytes.

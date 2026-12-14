@@ -242,6 +242,9 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
   is_paused = var.backup_recovery_protection_group_is_paused
   environment = var.backup_recovery_protection_group_environment
   advanced_configs = var.backup_recovery_protection_group_advanced_configs
+  db2_params = var.backup_recovery_protection_group_db2_params
+  oracle_params = var.backup_recovery_protection_group_oracle_params
+  sap_hana_params = var.backup_recovery_protection_group_sap_hana_params
   physical_params = var.backup_recovery_protection_group_physical_params
   mssql_params = var.backup_recovery_protection_group_mssql_params
 }
@@ -268,6 +271,9 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
 | is_paused | Specifies if the the Protection Group is paused. New runs are not scheduled for the paused Protection Groups. Active run if any is not impacted. | `bool` | false |
 | environment | Specifies the environment of the Protection Group. | `string` | true |
 | advanced_configs | Specifies the advanced configuration for a protection job. | `list()` | false |
+| db2_params | Specifies parameters related to the DB2 Protection job. | `object` | false |
+| oracle_params | Specifies the parameters to create Oracle Protection Group. | `object` | false |
+| sap_hana_params | Specifies parameters related to the SAP HANA Protection job. | `object` | false |
 | physical_params | Specifies the parameters for Physical object. | `object` | false |
 | mssql_params | Specifies the parameters specific to MSSQL Protection Group. | `object` | false |
 
@@ -344,6 +350,9 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
   request_initiator_type = var.backup_recovery_request_initiator_type
   name = var.backup_recovery_name
   snapshot_environment = var.backup_recovery_snapshot_environment
+  db2_params = var.backup_recovery_db2_params
+  oracle_params = var.backup_recovery_oracle_params
+  sap_hana_params = var.backup_recovery_sap_hana_params
   physical_params = var.backup_recovery_physical_params
   mssql_params = var.backup_recovery_mssql_params
 }
@@ -358,6 +367,9 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
 | request_initiator_type | Specifies the type of request from UI, which is used for services like magneto to determine the priority of requests. | `string` | false |
 | name | Specifies the name of the Recovery. | `string` | true |
 | snapshot_environment | Specifies the type of snapshot environment for which the Recovery was performed. | `string` | true |
+| db2_params | Specifies the recovery options specific to DB2 environment. | `object` | false |
+| oracle_params | Specifies the recovery options specific to oracle environment. | `object` | false |
+| sap_hana_params | Specifies the recovery options specific to SAP HANA environment. | `object` | false |
 | physical_params | Specifies the recovery options specific to Physical environment. | `object` | false |
 | mssql_params | Specifies the recovery options specific to Sql environment. | `object` | false |
 
@@ -617,6 +629,8 @@ data "ibm_backup_recovery_download_agent" "backup_recovery_download_agent_instan
   platform = var.backup_recovery_download_agent_platform
   linux_params = var.backup_recovery_download_agent_linux_params
   file_path = ""
+  sap_hana_params = var.backup_recovery_download_agent_sap_hana_params
+  sap_oracle_params = var.backup_recovery_download_agent_sap_oracle_params
 }
 ```
 
@@ -628,6 +642,8 @@ data "ibm_backup_recovery_download_agent" "backup_recovery_download_agent_instan
 | file_path | Specifies file path. | `string` | true |
 | platform | Specifies the platform for which agent needs to be downloaded. | `string` | true |
 | linux_params | Linux agent parameters. | `object` | false |
+| sap_hana_params | SapHana agent parameters. | `object` | false |
+| sap_oracle_params | SapOracle agent parameters. | `object` | false |
 
 ### Data source: ibm_backup_recovery_object_snapshots
 

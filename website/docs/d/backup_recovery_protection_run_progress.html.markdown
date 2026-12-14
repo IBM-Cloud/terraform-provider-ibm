@@ -56,7 +56,7 @@ Nested schema for **archival_run**:
 	Nested schema for **objects**:
 		* `end_time_usecs` - (Integer) Specifies the end time of the progress task in Unix epoch Timestamp(in microseconds).
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `events` - (List) Specifies the event log created for progress Task.
 		Nested schema for **events**:
 			* `message` - (String) Specifies the log message describing the current event.
@@ -163,7 +163,7 @@ Nested schema for **local_run**:
 	Nested schema for **objects**:
 		* `end_time_usecs` - (Integer) Specifies the end time of the progress task in Unix epoch Timestamp(in microseconds).
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `events` - (List) Specifies the event log created for progress Task.
 		Nested schema for **events**:
 			* `message` - (String) Specifies the log message describing the current event.
@@ -241,7 +241,7 @@ Nested schema for **replication_run**:
 	Nested schema for **objects**:
 		* `end_time_usecs` - (Integer) Specifies the end time of the progress task in Unix epoch Timestamp(in microseconds).
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `events` - (List) Specifies the event log created for progress Task.
 		Nested schema for **events**:
 			* `message` - (String) Specifies the log message describing the current event.

@@ -29,7 +29,7 @@ You can specify the following arguments for this data source.
 * `instance_id` - (Optional, String) Backup Recovery instance ID. If provided here along with region, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.
 * `region` - (Optional, String) Backup Recovery region. If provided here along with instance_id, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.  
 * `object_action_keys` - (Optional, List) Filter by ObjectActionKey, which uniquely represents the protection of an object. An object can be protected in multiple ways but at most once for a given combination of ObjectActionKey. When specified, only snapshots matching the given action keys are returned for the corresponding object.
-  * Constraints: Allowable list items are: `kVMware`, `kHyperV`, `kVCD`, `kAzure`, `kGCP`, `kKVM`, `kAcropolis`, `kAWS`, `kAWSNative`, `kAwsS3`, `kAWSSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsRDSPostgresBackup`, `kAwsRDSPostgres`, `kAwsAuroraPostgres`, `kAzureNative`, `kAzureSQL`, `kAzureSnapshotManager`, `kPhysical`, `kPhysicalFiles`, `kGPFS`, `kElastifile`, `kNetapp`, `kGenericNas`, `kIsilon`, `kFlashBlade`, `kPure`, `kIbmFlashSystem`, `kSQL`, `kExchange`, `kAD`, `kOracle`, `kView`, `kRemoteAdapter`, `kO365`, `kO365PublicFolders`, `kO365Teams`, `kO365Group`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKubernetes`, `kCassandra`, `kMongoDB`, `kCouchbase`, `kHdfs`, `kHive`, `kHBase`, `kSAPHANA`, `kUDA`, `kSfdc`, `kO365ExchangeCSM`, `kO365OneDriveCSM`, `kO365SharepointCSM`.
+  * Constraints: Allowable list items are: `kVMware`, `kHyperV`, `kVCD`, `kAzure`, `kGCP`, `kKVM`, `kAcropolis`, `kAWS`, `kAWSNative`, `kAwsS3`, `kAWSSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsRDSPostgresBackup`, `kAwsRDSPostgres`, `kAwsAuroraPostgres`, `kAzureNative`, `kAzureSQL`, `kAzureSnapshotManager`, `kPhysical`, `kPhysicalFiles`, `kGPFS`, `kElastifile`, `kNetapp`, `kGenericNas`, `kIsilon`, `kFlashBlade`, `kPure`, `kIbmFlashSystem`, `kSQL`, `kExchange`, `kAD`, `kOracle`, `kView`, `kRemoteAdapter`, `kO365`, `kO365PublicFolders`, `kO365Teams`, `kO365Group`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKubernetes`, `kCassandra`, `kMongoDB`, `kCouchbase`, `kHdfs`, `kHive`, `kHBase`, `kSAPHANA`, `kDB2`, `kUDA`, `kSfdc`, `kO365ExchangeCSM`, `kO365OneDriveCSM`, `kO365SharepointCSM`.
 * `protection_group_ids` - (Optional, List) If specified, this returns only the snapshots of the specified object ID, which belong to the provided protection group IDs.
 * `region_ids` - (Optional, List) Filter by a list of region IDs.
 * `run_instance_ids` - (Optional, List) Filter by a list of run instance IDs. If specified, only snapshots created by these protection runs will be returned.
@@ -64,7 +64,7 @@ Nested schema for **snapshots**:
 		* `supported_nas_mount_protocols` - (List) Specifies a list of NAS mount protocols supported by this object.
 		  * Constraints: Allowable list items are: `kNoProtocol`, `kNfs3`, `kNfs4_1`, `kCifs1`, `kCifs2`, `kCifs3`.
 	* `environment` - (String) Specifies the snapshot environment.
-	  * Constraints: Allowable values are: `kVMware`, `kHyperV`, `kAzure`, `kKVM`, `kAWS`, `kAcropolis`, `kGCP`, `kPhysical`, `kPhysicalFiles`, `kIsilon`, `kNetapp`, `kGenericNas`, `kFlashBlade`, `kElastifile`, `kGPFS`, `kPure`, `kIbmFlashSystem`, `kNimble`, `kSQL`, `kOracle`, `kExchange`, `kAD`, `kView`, `kO365`, `kHyperFlex`, `kKubernetes`, `kCassandra`, `kMongoDB`, `kCouchbase`, `kHdfs`, `kHive`, `kHBase`, `kSAPHANA`, `kUDA`, `kSfdc`.
+	  * Constraints: Allowable values are: `kVMware`, `kHyperV`, `kAzure`, `kKVM`, `kAWS`, `kAcropolis`, `kGCP`, `kPhysical`, `kPhysicalFiles`, `kIsilon`, `kNetapp`, `kGenericNas`, `kFlashBlade`, `kElastifile`, `kGPFS`, `kPure`, `kIbmFlashSystem`, `kNimble`, `kSQL`, `kOracle`, `kExchange`, `kAD`, `kView`, `kO365`, `kHyperFlex`, `kKubernetes`, `kCassandra`, `kMongoDB`, `kCouchbase`, `kHdfs`, `kHive`, `kHBase`, `kSAPHANA`, `kDB2`, `kUDA`, `kSfdc`.
 	* `expiry_time_usecs` - (Integer) Specifies the expiry time of the snapshot in Unix timestamp epoch in microseconds. If the snapshot has no expiry, this property will not be set.
 	* `external_target_info` - (List) Specifies archival target summary information.
 	Nested schema for **external_target_info**:
@@ -154,6 +154,10 @@ Nested schema for **snapshots**:
 	* `object_id` - (Integer) Specifies the object id which the snapshot is taken from.
 	* `object_name` - (String) Specifies the object name which the snapshot is taken from.
 	* `on_legal_hold` - (Boolean) Specifies if this snapshot is on legalhold.
+	* `oracle_params` - (List) Specifies the common parameters for Oracle database objects.
+	Nested schema for **oracle_params**:
+		* `rman_backup_type` - (String) Specifies the type of Oracle RMAN backup type.
+		  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
 	* `ownership_context` - (String) Specifies the ownership context for the target.
 	  * Constraints: Allowable values are: `Local`, `FortKnox`.
 	* `physical_params` - (List) Specifies parameters of Physical type snapshots.

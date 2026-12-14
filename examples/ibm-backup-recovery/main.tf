@@ -256,6 +256,97 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
     key = "key"
     value = "value"
   }
+  db2_params {
+    backup_job_arguments {
+      key = "key"
+      value = "value"
+    }
+    concurrency = 1
+    exclude_object_ids = [ 1 ]
+    mounts = 1
+    objects {
+      id = 1
+      name = "name"
+    }
+    source_id = 1
+  }
+  oracle_params {
+    full_auto_kill_timeout_secs = 1
+    incr_auto_kill_timeout_secs = 1
+    log_auto_kill_timeout_secs = 1
+    nfs_protocol = "kNoProtocol"
+    objects {
+      db_params {
+        database_id = 1
+        db_channels {
+          archive_log_retention_days = 1
+          archive_log_retention_hours = 1
+          credentials {
+            username = "username"
+            password = "password"
+          }
+          database_node_list {
+            channel_count = 1
+            host_id = "host_id"
+            port = 1
+            sbt_host_params {
+              sbt_library_path = "sbt_library_path"
+              view_fs_path = "view_fs_path"
+              vip_list = [ "vipList" ]
+              vlan_info_list {
+                gateway = "gateway"
+                id = 1
+                ip_list = [ "ipList" ]
+                subnet_ip = "subnet_ip"
+              }
+            }
+          }
+          database_unique_name = "database_unique_name"
+          database_uuid = "database_uuid"
+          default_channel_count = 1
+          dg_role_based_backup {
+            allow_backup_archivelog_on_any_role = true
+            backup_on_dg_role = "kPrimary"
+          }
+          enable_dg_primary_backup = true
+          max_host_count = 1
+          rman_backup_type = "kImageCopy"
+        }
+      }
+      source_id = 1
+    }
+    persist_mountpoints = true
+    pre_post_script {
+      pre_script {
+        path = "path"
+        params = "params"
+        timeout_secs = 1
+        is_active = true
+        continue_on_error = true
+      }
+      post_script {
+        path = "path"
+        params = "params"
+        timeout_secs = 1
+        is_active = true
+      }
+    }
+    vlan_params {
+      disable_vlan = true
+      interface_name = "interface_name"
+      vlan_id = 1
+    }
+  }
+  sap_hana_params {
+    concurrency = 1
+    delta = "delta"
+    exclude_object_ids = [ 1 ]
+    objects {
+      id = 1
+      name = "name"
+    }
+    source_id = 1
+  }
   physical_params {
     protection_type = "kFile"
     volume_protection_type_params {
@@ -483,30 +574,6 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
         id = 1
       }
     }
-  }
-  db2_params {
-    backup_job_arguments {
-      key = "key"
-      value = "value"
-    }
-    concurrency = 1
-    exclude_object_ids = [ 1 ]
-    mounts = 1
-    objects {
-      id = 1
-      name = "name"
-    }
-    source_id = 1
-  }
-  sap_hana_params {
-    concurrency = 1
-    delta = "delta"
-    exclude_object_ids = [ 1 ]
-    objects {
-      id = 1
-      name = "name"
-    }
-    source_id = 1
   }
 }
 
@@ -1311,6 +1378,327 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
   request_initiator_type = var.backup_recovery_request_initiator_type
   name = var.backup_recovery_name
   snapshot_environment = var.backup_recovery_snapshot_environment
+  db2_params {
+    recover_db2_params {
+      concurrency = 1
+      mounts = 1
+      recover_to_new_source = true
+      recovery_job_arguments {
+        key = "key"
+        value = "value"
+      }
+      recovery_target_config {
+        source {
+          id = 1
+        }
+      }
+      rollforward_database = true
+      snapshots {
+        snapshot_id = "snapshot_id"
+        point_in_time_usecs = 1
+        protection_group_id = "protection_group_id"
+        protection_group_name = "protection_group_name"
+        recover_from_standby = true
+        objects {
+          object_id = 1
+          object_name = "object_name"
+          overwrite = true
+          rename_to = "rename_to"
+        }
+      }
+    }
+    recovery_action = "RecoverObjects"
+  }
+  oracle_params {
+    objects {
+      snapshot_id = "snapshot_id"
+      point_in_time_usecs = 1
+      protection_group_id = "protection_group_id"
+      protection_group_name = "protection_group_name"
+      recover_from_standby = true
+    }
+    recover_app_params {
+      oracle_target_params {
+        new_source_config {
+          host {
+            id = 1
+          }
+          recover_database_params {
+            db_channels {
+              archive_log_retention_days = 1
+              archive_log_retention_hours = 1
+              credentials {
+                username = "username"
+                password = "password"
+              }
+              database_node_list {
+                channel_count = 1
+                host_id = "host_id"
+                port = 1
+                sbt_host_params {
+                  sbt_library_path = "sbt_library_path"
+                  view_fs_path = "view_fs_path"
+                  vip_list = [ "vipList" ]
+                  vlan_info_list {
+                    gateway = "gateway"
+                    id = 1
+                    ip_list = [ "ipList" ]
+                    subnet_ip = "subnet_ip"
+                  }
+                }
+              }
+              database_unique_name = "database_unique_name"
+              database_uuid = "database_uuid"
+              default_channel_count = 1
+              dg_role_based_backup {
+                allow_backup_archivelog_on_any_role = true
+                backup_on_dg_role = "kPrimary"
+              }
+              enable_dg_primary_backup = true
+              max_host_count = 1
+              rman_backup_type = "kImageCopy"
+            }
+            granular_restore_info {
+              granularity_type = "kPDB"
+              pdb_restore_params {
+                drop_duplicate_pdb = true
+                include_in_restore = true
+                pdb_objects {
+                  db_id = "db_id"
+                  db_name = "db_name"
+                }
+                rename_pdb_map {
+                  key = "key"
+                  value = "value"
+                }
+                restore_to_existing_cdb = true
+                source_cdb_keystore_password = "source_cdb_keystore_password"
+                target_cdb_keystore_password = "target_cdb_keystore_password"
+              }
+            }
+            nfs_protocol = "kNoProtocol"
+            oracle_archive_log_info {
+              archive_log_restore_dest = "archive_log_restore_dest"
+              range_info_vec {
+                end_of_range = 1
+                incarnation_id = 1
+                protection_group_id = "protection_group_id"
+                reset_log_id = 1
+                start_of_range = 1
+                thread_id = 1
+              }
+              range_type = "Time"
+            }
+            oracle_recovery_validation_info {
+              create_dummy_instance = true
+            }
+            recovery_mode = true
+            restore_spfile_or_pfile_info {
+              file_location = "file_location"
+              should_restore_spfile_or_pfile = true
+            }
+            restore_time_usecs = 1
+            shell_evironment_vars {
+              key = "key"
+              value = "value"
+            }
+            use_scn_for_restore = true
+          }
+          recover_view_params {
+            db_channels {
+              archive_log_retention_days = 1
+              archive_log_retention_hours = 1
+              credentials {
+                username = "username"
+                password = "password"
+              }
+              database_node_list {
+                channel_count = 1
+                host_id = "host_id"
+                port = 1
+                sbt_host_params {
+                  sbt_library_path = "sbt_library_path"
+                  view_fs_path = "view_fs_path"
+                  vip_list = [ "vipList" ]
+                  vlan_info_list {
+                    gateway = "gateway"
+                    id = 1
+                    ip_list = [ "ipList" ]
+                    subnet_ip = "subnet_ip"
+                  }
+                }
+              }
+              database_unique_name = "database_unique_name"
+              database_uuid = "database_uuid"
+              default_channel_count = 1
+              dg_role_based_backup {
+                allow_backup_archivelog_on_any_role = true
+                backup_on_dg_role = "kPrimary"
+              }
+              enable_dg_primary_backup = true
+              max_host_count = 1
+              rman_backup_type = "kImageCopy"
+            }
+            granular_restore_info {
+              granularity_type = "kPDB"
+              pdb_restore_params {
+                drop_duplicate_pdb = true
+                include_in_restore = true
+                pdb_objects {
+                  db_id = "db_id"
+                  db_name = "db_name"
+                }
+                rename_pdb_map {
+                  key = "key"
+                  value = "value"
+                }
+                restore_to_existing_cdb = true
+                source_cdb_keystore_password = "source_cdb_keystore_password"
+                target_cdb_keystore_password = "target_cdb_keystore_password"
+              }
+            }
+            nfs_protocol = "kNoProtocol"
+            oracle_archive_log_info {
+              archive_log_restore_dest = "archive_log_restore_dest"
+              range_info_vec {
+                end_of_range = 1
+                incarnation_id = 1
+                protection_group_id = "protection_group_id"
+                reset_log_id = 1
+                start_of_range = 1
+                thread_id = 1
+              }
+              range_type = "Time"
+            }
+            oracle_recovery_validation_info {
+              create_dummy_instance = true
+            }
+            recovery_mode = true
+            restore_spfile_or_pfile_info {
+              file_location = "file_location"
+              should_restore_spfile_or_pfile = true
+            }
+            restore_time_usecs = 1
+            shell_evironment_vars {
+              key = "key"
+              value = "value"
+            }
+            use_scn_for_restore = true
+          }
+          recovery_target = "RecoverDatabase"
+        }
+        original_source_config {
+          db_channels {
+            archive_log_retention_days = 1
+            archive_log_retention_hours = 1
+            credentials {
+              username = "username"
+              password = "password"
+            }
+            database_node_list {
+              channel_count = 1
+              host_id = "host_id"
+              port = 1
+              sbt_host_params {
+                sbt_library_path = "sbt_library_path"
+                view_fs_path = "view_fs_path"
+                vip_list = [ "vipList" ]
+                vlan_info_list {
+                  gateway = "gateway"
+                  id = 1
+                  ip_list = [ "ipList" ]
+                  subnet_ip = "subnet_ip"
+                }
+              }
+            }
+            database_unique_name = "database_unique_name"
+            database_uuid = "database_uuid"
+            default_channel_count = 1
+            dg_role_based_backup {
+              allow_backup_archivelog_on_any_role = true
+              backup_on_dg_role = "kPrimary"
+            }
+            enable_dg_primary_backup = true
+            max_host_count = 1
+            rman_backup_type = "kImageCopy"
+          }
+          granular_restore_info {
+            granularity_type = "kPDB"
+            pdb_restore_params {
+              drop_duplicate_pdb = true
+              include_in_restore = true
+              pdb_objects {
+                db_id = "db_id"
+                db_name = "db_name"
+              }
+              rename_pdb_map {
+                key = "key"
+                value = "value"
+              }
+              restore_to_existing_cdb = true
+              source_cdb_keystore_password = "source_cdb_keystore_password"
+              target_cdb_keystore_password = "target_cdb_keystore_password"
+            }
+          }
+          nfs_protocol = "kNoProtocol"
+          oracle_archive_log_info {
+            archive_log_restore_dest = "archive_log_restore_dest"
+            range_info_vec {
+              end_of_range = 1
+              incarnation_id = 1
+              protection_group_id = "protection_group_id"
+              reset_log_id = 1
+              start_of_range = 1
+              thread_id = 1
+            }
+            range_type = "Time"
+          }
+          oracle_recovery_validation_info {
+            create_dummy_instance = true
+          }
+          recovery_mode = true
+          restore_spfile_or_pfile_info {
+            file_location = "file_location"
+            should_restore_spfile_or_pfile = true
+          }
+          restore_time_usecs = 1
+          shell_evironment_vars {
+            key = "key"
+            value = "value"
+          }
+          use_scn_for_restore = true
+        }
+        recover_to_new_source = true
+      }
+      target_environment = "kOracle"
+      vlan_config {
+        id = 1
+        disable_vlan = true
+      }
+    }
+    recovery_action = "RecoverApps"
+  }
+  sap_hana_params {
+    recover_sap_hana_params {
+      concurrency = 1
+      recover_to = 1
+      snapshots {
+        snapshot_id = "snapshot_id"
+        point_in_time_usecs = 1
+        protection_group_id = "protection_group_id"
+        protection_group_name = "protection_group_name"
+        recover_from_standby = true
+        objects {
+          object_id = 1
+          object_name = "object_name"
+          overwrite = true
+          rename_to = "rename_to"
+        }
+      }
+      start_database = true
+    }
+    recovery_action = "RecoverObjects"
+  }
   physical_params {
     objects {
       snapshot_id = "snapshot_id"
@@ -2008,6 +2396,8 @@ data "ibm_backup_recovery_download_agent" "backup_recovery_download_agent_instan
   platform = var.backup_recovery_download_agent_platform
   linux_params = var.backup_recovery_download_agent_linux_params
   file_path = "./Cohesity_Agent_ibm_rm_20240824_Win_x64_Installer_3.exe"
+  sap_hana_params = var.backup_recovery_download_agent_sap_hana_params
+  sap_oracle_params = var.backup_recovery_download_agent_sap_oracle_params
 }
 
 

@@ -452,7 +452,7 @@ Nested schema for **runs**:
 			* `child_objects` - (List) Specifies child object details.
 			Nested schema for **child_objects**:
 			* `environment` - (String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Integer) Specifies object id.
 			* `logical_size_bytes` - (Integer) Specifies the logical size of object in bytes.

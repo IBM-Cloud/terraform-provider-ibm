@@ -60,7 +60,7 @@ func TestProtectionGroupSapHanaParamsMapper(t *testing.T) {
 
 func TestProtectionGroupDbParamsSchema(t *testing.T) {
 	r := backuprecovery.ResourceIbmBackupRecoveryProtectionGroup()
-	for _, k := range []string{"db2_params", "sap_hana_params"} {
+	for _, k := range []string{"db2_params", "oracle_params", "sap_hana_params"} {
 		s, ok := r.Schema[k]
 		if !ok || !s.Optional || s.MaxItems != 1 {
 			t.Fatalf("%s missing or misconfigured: %+v", k, s)

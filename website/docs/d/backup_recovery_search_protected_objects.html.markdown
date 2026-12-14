@@ -27,7 +27,7 @@ You can specify the following arguments for this data source.
 * `instance_id` - (Optional, String) Backup Recovery instance ID. If provided here along with region, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.
 * `region` - (Optional, String) Backup Recovery region. If provided here along with instance_id, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.  
 * `environments` - (Optional, List) Specifies the environment type to filter objects.
-  * Constraints: Allowable list items are: `kPhysical`, `kSQL`.
+  * Constraints: Allowable list items are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 * `filter_snapshot_from_usecs` - (Optional, Integer) Specifies the timestamp in Unix time epoch in microseconds to filter the objects if the Object has a successful snapshot after this value.
 * `filter_snapshot_to_usecs` - (Optional, Integer) Specifies the timestamp in Unix time epoch in microseconds to filter the objects if the Object has a successful snapshot before this value.
 * `object_action_key` - (Optional, String) Filter by ObjectActionKey, which uniquely represents protection of an object. An object can be protected in multiple ways but atmost once for a given combination of ObjectActionKey. When specified, latest snapshot info matching the objectActionKey is for corresponding object.
@@ -66,7 +66,7 @@ Nested schema for **objects**:
 		* `child_objects` - (List) Specifies child object details.
 		Nested schema for **child_objects**:
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 		* `id` - (Integer) Specifies object id.
 		* `logical_size_bytes` - (Integer) Specifies the logical size of object in bytes.
@@ -91,7 +91,7 @@ Nested schema for **objects**:
 		Nested schema for **windows_cluster_summary**:
 			* `cluster_source_type` - (String) Specifies the type of cluster resource this source represents.
 	* `environment` - (String) Specifies the environment of the object.
-	  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+	  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 	* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 	* `id` - (Integer) Specifies object id.
 	* `latest_snapshots_info` - (List) Specifies the latest snapshot information for every Protection Group for a given object.
@@ -176,7 +176,7 @@ Nested schema for **objects**:
 		* `host_info` - (List) Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.
 		Nested schema for **host_info**:
 			* `environment` - (String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `id` - (String) Specifies the id of the host object.
 			* `name` - (String) Specifies the name of the host object.
 		* `is_encrypted` - (Boolean) Specifies whether the database is TDE enabled.
@@ -184,6 +184,34 @@ Nested schema for **objects**:
 	* `object_hash` - (String) Specifies the hash identifier of the object.
 	* `object_type` - (String) Specifies the type of the object.
 	  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+	* `oracle_params` - (List) Object details for Oracle.
+	Nested schema for **oracle_params**:
+		* `database_entity_info` - (List) Object details about Oracle database entity info.
+		Nested schema for **database_entity_info**:
+			* `container_database_info` - (List) Specifies the information about container database.
+			Nested schema for **container_database_info**:
+				* `pluggable_database_list` - (List) Specifies the list of Pluggable databases within a container database.
+				Nested schema for **pluggable_database_list**:
+					* `database_id` - (String) Specifies the database Id of the Pluggable DB.
+					* `database_name` - (String) Specifies the name of the Pluggable DB.
+			* `data_guard_info` - (List) Specifies the dataguard information about container database.
+			Nested schema for **data_guard_info**:
+				* `role` - (String) Specifies the role of the Oracle DataGuard database.
+				  * Constraints: Allowable values are: `kPrimary`, `kStandby`.
+				* `standby_type` - (String) Specifies the type of the standby oracle database.
+				  * Constraints: Allowable values are: `kPhysical`, `kLogical`, `kSnapshot`.
+			* `db_type` - (String) Specifies database type of oracle database.
+			  * Constraints: Allowable values are: `kSingleInstance`, `kRACDatabase`.
+			* `tde_encrypted_ts_count` - (Integer) Specifies the number of TDE encrypted tablespaces found in the database.
+			* `version` - (String) Specifies version of oracle database.
+		* `host_info` - (List) Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.
+		Nested schema for **host_info**:
+			* `environment` - (String) Specifies the environment of the object.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+			* `id` - (String) Specifies the id of the host object.
+			* `name` - (String) Specifies the name of the host object.
+		* `rman_backup_type` - (String) Specifies the type of Oracle RMAN backup type.
+		  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
 	* `os_type` - (String) Specifies the operating system type of the object.
 	  * Constraints: Allowable values are: `kLinux`, `kWindows`.
 	* `permissions` - (List) Specifies the list of users, groups and users that have permissions for a given object.
@@ -256,7 +284,7 @@ Nested schema for **objects**:
 	Nested schema for **protection_stats**:
 		* `deleted_protected_count` - (Integer) Specifies the count of protected leaf objects which were deleted from the source after being protected.
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `protected_count` - (Integer) Specifies the count of the protected leaf objects.
 		* `protected_size_bytes` - (Integer) Specifies the protected logical size in bytes.
 		* `unprotected_count` - (Integer) Specifies the count of the unprotected leaf objects.
@@ -274,7 +302,7 @@ Nested schema for **objects**:
 			* `child_objects` - (List) Specifies child object details.
 			Nested schema for **child_objects**:
 			* `environment` - (String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Integer) Specifies object id.
 			* `logical_size_bytes` - (Integer) Specifies the logical size of object in bytes.
@@ -299,7 +327,7 @@ Nested schema for **objects**:
 			Nested schema for **windows_cluster_summary**:
 				* `cluster_source_type` - (String) Specifies the type of cluster resource this source represents.
 		* `environment` - (String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `global_id` - (String) Specifies the global id which is a unique identifier of the object.
 		* `id` - (Integer) Specifies object id.
 		* `logical_size_bytes` - (Integer) Specifies the logical size of object in bytes.
