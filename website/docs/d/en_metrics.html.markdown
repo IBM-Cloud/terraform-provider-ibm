@@ -25,9 +25,9 @@ data "ibm_en_metrics" "en_metrics" {
 
 You can specify the following arguments for this data source.
 
-* `destination_id` - (Optional, String) Unique identifier for Destination.
+* `destination_id` - (Optional, String) Unique identifier for Destination. Sent to the API as a single-item list.
   * Constraints: The maximum length is `36` characters. The minimum length is `36` characters. The value must match regular expression `/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]/`.
-* `smtp_config_id` - (Optional, String) Unique identifier for SMTP config id.
+* `smtp_config_id` - (Optional, String) Unique identifier for SMTP config id. Sent to the API as a single-item list.
   * Constraints: The maximum length is `36` characters. The minimum length is `36` characters. The value must match regular expression `/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]/`.  
 * `destination_type` - (Optional, String) Destination type. Allowed values are [smtp_custom].
   * Constraints: Allowable values are: `smtp_custom`.
@@ -41,7 +41,7 @@ You can specify the following arguments for this data source.
   * Constraints: The maximum length is `28` characters. The minimum length is `1` character. The value must match regular expression `/[0-9]{1,4}-[0-9]{1,2}-[0-9]{1,2}T[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}Z/`.
 * `notification_id` - (Optional, String) Notification Id.
   * Constraints: The maximum length is `36` characters. The minimum length is `36` characters. The value must match regular expression `/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}/`.
-* `source_id` - (Optional, String) Unique identifier for Source.
+* `source_id` - (Optional, String) Unique identifier for Source. Sent to the API as a single-item list.
   * Constraints: The maximum length is `100` characters. The minimum length is `1` character. The value must match regular expression `/[a-zA-Z0-9-:_]*/`.
 * `subject` - (Optional, String) Email subject.
   * Constraints: The maximum length is `256` characters. The minimum length is `0` characters. The value must match regular expression `/[a-zA-Z0-9]/`.

@@ -30,6 +30,25 @@ resource "ibm_en_destination_custom_email" "custom_domain_en_destination" {
 }
 ```
 
+### Production Custom Email Destination using a domain ID
+
+Use `domain_id` to reference a domain created with the `ibm_en_domain` resource (or the Domains API) instead of passing the domain name. Specify either `domain` or `domain_id`, not both.
+
+```terraform
+resource "ibm_en_destination_custom_email" "custom_domain_id_en_destination" {
+  instance_guid = ibm_resource_instance.en_terraform_test_resource.guid
+  name          = "Custom Email EN Destination"
+  type          = "smtp_custom"
+  is_sandbox    = false
+  description   = "Production custom email destination using a domain ID"
+  config {
+    params {
+      domain_id = ibm_en_domain.domain.domain_id
+    }
+  }
+}
+```
+
 ### Sandbox Custom Email Destination
 
 ```terraform
@@ -111,7 +130,7 @@ resource "ibm_en_destination_custom_email" "upgradeable_destination" {
 - Can be upgraded to production (one-way operation)
 
 **Production Destinations:**
-- Domain is **immutable** after creation (cannot be changed)
+- Domain is **immutable** after creation (cannot be changed). Changing `config` of an existing production destination returns an error
 - Requires DNS verification (SPF and DKIM records)
 - Cannot be downgraded to sandbox mode
 - Must complete domain verification before sending emails
@@ -165,7 +184,7 @@ Review the argument reference that you can specify for your resource.
   - **Downgrade**: Cannot be changed from `false` to `true` (production to sandbox downgrade is not supported)
   - **Domain Updates**:
     - Sandbox destinations: Domain can be updated at any time
-    - Production destinations: Domain is immutable after creation
+    - Production destinations: Domain is immutable after creation. Any change to `config` returns an error
 
 - `config` - (Optional, List) Payload describing a destination configuration.
 
@@ -175,7 +194,8 @@ Review the argument reference that you can specify for your resource.
 
   Nested scheme for **params**:
 
-  - `domain` - (Required, String) The Custom Domain.
+  - `domain` - (Optional, String) The Custom Domain. Either `domain` or `domain_id` must be provided; do not pass both. When `domain_id` is provided, the domain resolved by the API is stored here.
+  - `domain_id` - (Optional, String) Domain ID from the Domains API (see `ibm_en_domain`). Either `domain` or `domain_id` must be provided; do not pass both.
   - `spf` - (Optional, List) The SPF attributes.
 		Nested schema for **spf**:
 			* `txt_name` - (Optional, String) spf text name.

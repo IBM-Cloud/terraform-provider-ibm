@@ -65,7 +65,12 @@ func DataSourceIBMEnCustomEmailDestination() *schema.Resource {
 									"domain": {
 										Type:        schema.TypeString,
 										Computed:    true,
-										Description: "The custom doamin",
+										Description: "The custom domain",
+									},
+									"domain_id": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Domain ID from the Domains API",
 									},
 									"dkim": &schema.Schema{
 										Type:        schema.TypeList,
@@ -240,25 +245,58 @@ func enCustomEmailDestinationConfigToMap(configItem en.DestinationConfig) (confi
 func enCustomEmailDestinationConfigParamsToMap(paramsItem en.DestinationConfigOneOfIntf) (paramsMap map[string]interface{}) {
 	paramsMap = map[string]interface{}{}
 
-	params := paramsItem.(*en.DestinationConfigOneOf)
-
-	if params.Domain != nil {
-		paramsMap["domain"] = params.Domain
-	}
-
-	if params.Dkim != nil {
-		dkimMap, err := dataSourceIBMEnDestinationDkimAttributesToMap(params.Dkim)
-		if err != nil {
-			return paramsMap
+	switch params := paramsItem.(type) {
+	case *en.DestinationConfigOneOf:
+		if params.Domain != nil {
+			paramsMap["domain"] = params.Domain
 		}
-		paramsMap["dkim"] = []map[string]interface{}{dkimMap}
-	}
-	if params.Spf != nil {
-		spfMap, err := dataSourceIBMEnDestinationSpfAttributesToMap(params.Spf)
-		if err != nil {
-			return paramsMap
+		if params.Dkim != nil {
+			dkimMap, err := dataSourceIBMEnDestinationDkimAttributesToMap(params.Dkim)
+			if err == nil {
+				paramsMap["dkim"] = []map[string]interface{}{dkimMap}
+			}
 		}
-		paramsMap["spf"] = []map[string]interface{}{spfMap}
+		if params.Spf != nil {
+			spfMap, err := dataSourceIBMEnDestinationSpfAttributesToMap(params.Spf)
+			if err == nil {
+				paramsMap["spf"] = []map[string]interface{}{spfMap}
+			}
+		}
+	case *en.DestinationConfigOneOfCustomDomainEmailDestinationConfig:
+		if params.Domain != nil {
+			paramsMap["domain"] = params.Domain
+		}
+		if params.DomainID != nil {
+			paramsMap["domain_id"] = params.DomainID
+		}
+		if params.Dkim != nil {
+			dkimMap, err := dataSourceIBMEnDestinationDkimAttributesToMap(params.Dkim)
+			if err == nil {
+				paramsMap["dkim"] = []map[string]interface{}{dkimMap}
+			}
+		}
+		if params.Spf != nil {
+			spfMap, err := dataSourceIBMEnDestinationSpfAttributesToMap(params.Spf)
+			if err == nil {
+				paramsMap["spf"] = []map[string]interface{}{spfMap}
+			}
+		}
+	case *en.DestinationConfigOneOfCustomEmailSandboxDestinationConfig:
+		if params.Domain != nil {
+			paramsMap["domain"] = params.Domain
+		}
+		if params.Dkim != nil {
+			dkimMap, err := dataSourceIBMEnDestinationDkimAttributesToMap(params.Dkim)
+			if err == nil {
+				paramsMap["dkim"] = []map[string]interface{}{dkimMap}
+			}
+		}
+		if params.Spf != nil {
+			spfMap, err := dataSourceIBMEnDestinationSpfAttributesToMap(params.Spf)
+			if err == nil {
+				paramsMap["spf"] = []map[string]interface{}{spfMap}
+			}
+		}
 	}
 
 	return paramsMap

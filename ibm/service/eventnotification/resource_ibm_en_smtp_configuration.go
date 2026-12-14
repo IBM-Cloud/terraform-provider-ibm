@@ -48,9 +48,21 @@ func ResourceIBMEnSMTPConfiguration() *schema.Resource {
 			},
 			"domain": &schema.Schema{
 				Type:         schema.TypeString,
-				Required:     true,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ExactlyOneOf: []string{"domain", "domain_id"},
 				ValidateFunc: validate.InvokeValidator("ibm_en_smtp_configuration", "domain"),
-				Description:  "Domain Name.",
+				Description:  "Domain name. Either domain or domain_id must be provided; do not pass both.",
+			},
+			"domain_id": &schema.Schema{
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ForceNew:     true,
+				ExactlyOneOf: []string{"domain", "domain_id"},
+				ValidateFunc: validate.InvokeValidator("ibm_en_smtp_configuration", "domain_id"),
+				Description:  "Domain ID from the Domains API. Either domain or domain_id must be provided; do not pass both.",
 			},
 			"verification_type": &schema.Schema{
 				Type:        schema.TypeString,
@@ -176,10 +188,19 @@ func ResourceIBMEnSMTPConfigurationValidator() *validate.ResourceValidator {
 			Identifier:                 "domain",
 			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
 			Type:                       validate.TypeString,
-			Required:                   true,
+			Optional:                   true,
 			Regexp:                     `.*`,
 			MinValueLength:             1,
 			MaxValueLength:             512,
+		},
+		validate.ValidateSchema{
+			Identifier:                 "domain_id",
+			ValidateFunctionIdentifier: validate.ValidateRegexpLen,
+			Type:                       validate.TypeString,
+			Optional:                   true,
+			Regexp:                     `[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}`,
+			MinValueLength:             32,
+			MaxValueLength:             100,
 		},
 	)
 
@@ -199,7 +220,12 @@ func resourceIBMEnSMTPConfigurationCreate(context context.Context, d *schema.Res
 
 	createSMTPConfigurationOptions.SetInstanceID(d.Get("instance_id").(string))
 	createSMTPConfigurationOptions.SetName(d.Get("name").(string))
-	createSMTPConfigurationOptions.SetDomain(d.Get("domain").(string))
+	if v, ok := d.GetOk("domain"); ok {
+		createSMTPConfigurationOptions.SetDomain(v.(string))
+	}
+	if v, ok := d.GetOk("domain_id"); ok {
+		createSMTPConfigurationOptions.SetDomainID(v.(string))
+	}
 	if _, ok := d.GetOk("description"); ok {
 		createSMTPConfigurationOptions.SetDescription(d.Get("description").(string))
 	}
@@ -254,8 +280,10 @@ func resourceIBMEnSMTPConfigurationRead(context context.Context, d *schema.Resou
 			return diag.FromErr(fmt.Errorf("Error setting description: %s", err))
 		}
 	}
-	if err = d.Set("domain", smtpConfiguration.Domain); err != nil {
-		return diag.FromErr(fmt.Errorf("Error setting domain: %s", err))
+	if !core.IsNil(smtpConfiguration.Domain) {
+		if err = d.Set("domain", smtpConfiguration.Domain); err != nil {
+			return diag.FromErr(fmt.Errorf("Error setting domain: %s", err))
+		}
 	}
 	configMap, err := resourceIBMEnSMTPConfigurationSMTPConfigToMap(smtpConfiguration.Config)
 	if err != nil {

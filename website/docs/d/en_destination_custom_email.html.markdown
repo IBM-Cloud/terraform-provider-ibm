@@ -71,4 +71,6 @@ In addition to all argument references listed, you can access the following attr
 
   - `domain` - (String) The Custom Domain.
 
+  - `domain_id` - (String) Domain ID from the Domains API (see `ibm_en_domain`). Set when the destination is configured with a domain ID.
+
 - `updated_at` - (String) Last updated time.

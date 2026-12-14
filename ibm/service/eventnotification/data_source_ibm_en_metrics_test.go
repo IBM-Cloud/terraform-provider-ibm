@@ -37,8 +37,9 @@ func testAccCheckIBMEnMetricsDataSourceConfigBasic() string {
 		data "ibm_en_metrics" "en_metrics_instance" {
 			instance_id = "instance_id"
 			destination_type = "smtp_custom"
-			gte = "gte"
-			lte = "lte"
+			gte = "2026-01-01T00:00:00Z"
+			lte = "2026-12-31T23:59:59Z"
+			smtp_config_id = "smtp_config_id"
 			destination_id = "destination_id"
 			source_id = "source_id"
 			email_to = "email_to"

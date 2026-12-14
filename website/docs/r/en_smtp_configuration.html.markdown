@@ -22,6 +22,17 @@ resource "ibm_en_smtp_configuration" "en_smtp_configuration_instance" {
 }
 ```
 
+### Using a domain created with `ibm_en_domain`
+
+```hcl
+resource "ibm_en_smtp_configuration" "en_smtp_configuration_instance" {
+  domain_id   = ibm_en_domain.domain.domain_id
+  instance_id = "instance_id"
+  name        = "name"
+  description = "SMTP Configuration"
+}
+```
+
 **NOTE:**
 - To perform the verification for spf, dkim and en_authorization please follow the instructions here: https://cloud.ibm.com/docs/event-notifications?topic=event-notifications-en-smtp-configurations#en-smtp-configurations-verify
 - `verification_type` is SMTP Configuration update parameter which can be used to verify the status of verfication depending on the type of verification.
@@ -32,8 +43,9 @@ You can specify the following arguments for this resource.
 
 * `description` - (Optional, String) SMTP description.
   * Constraints: The maximum length is `250` characters. The minimum length is `1` character. The value must match regular expression `/[a-zA-Z 0-9-_\/.?:'";,+=!#@$%^&*() ]*/`.
-* `domain` - (Required, String) Domain Name.
+* `domain` - (Optional, Forces new resource, String) Domain Name. Either `domain` or `domain_id` must be provided; do not pass both. When `domain_id` is provided, the domain resolved by the API is stored here.
   * Constraints: The maximum length is `512` characters. The minimum length is `1` character. The value must match regular expression `/.*/`.
+* `domain_id` - (Optional, Forces new resource, String) Domain ID from the Domains API (see `ibm_en_domain`). Either `domain` or `domain_id` must be provided; do not pass both.
 * `instance_id` - (Required, Forces new resource, String) Unique identifier for IBM Cloud Event Notifications instance.
   * Constraints: The maximum length is `256` characters. The minimum length is `10` characters. The value must match regular expression `/[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]/`.
 * `name` - (Required, String) SMTP name.
