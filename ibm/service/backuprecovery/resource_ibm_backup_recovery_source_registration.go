@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
@@ -100,7 +101,8 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 			"connector_group_id": &schema.Schema{
 				Type:        schema.TypeInt,
 				Optional:    true,
-				Description: "Specifies the connector group id of connector groups.",
+				Computed:    true,
+				Description: "Specifies the connector group id of connector groups. If not set, the value reported by the service is kept. The service reports -1 when no connector group is assigned.",
 			},
 			"data_source_connection_id": &schema.Schema{
 				Type:        schema.TypeString,
@@ -1806,8 +1808,10 @@ func resourceIbmBackupRecoverySourceRegistrationUpdate(context context.Context, 
 			}
 			updateProtectionSourceRegistrationOptions.SetConnections(connections)
 		}
-		if _, ok := d.GetOk("connector_group_id"); ok {
-			updateProtectionSourceRegistrationOptions.SetConnectorGroupID(int64(d.Get("connector_group_id").(int)))
+		// The service reports -1 when no connector group is assigned, and that value is
+		// kept in state. Only send a real connector group ID back to the service.
+		if v, ok := d.GetOk("connector_group_id"); ok && v.(int) > 0 {
+			updateProtectionSourceRegistrationOptions.SetConnectorGroupID(int64(v.(int)))
 		}
 		if _, ok := d.GetOk("advanced_configs"); ok {
 			var advancedConfigs []backuprecoveryv1.KeyValuePair
@@ -1834,6 +1838,7 @@ func resourceIbmBackupRecoverySourceRegistrationUpdate(context context.Context, 
 			if err != nil {
 				return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "update", "parse-kubernetes_params").GetDiag()
 			}
+			ResourceIbmBackupRecoverySourceRegistrationOverlayKubernetesParamsFromConfig(d.GetRawConfig(), kubernetesParams)
 			updateProtectionSourceRegistrationOptions.SetKubernetesParams(kubernetesParams)
 		}
 		updateProtectionSourceRegistrationOptions.SetID(int64(id))
@@ -2039,6 +2044,42 @@ func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesSourceRegistratio
 		model.VlanInfoVec = vlanInfoVec
 	}
 	return model, nil
+}
+
+// ResourceIbmBackupRecoverySourceRegistrationOverlayKubernetesParamsFromConfig sets the
+// kubernetes_params endpoint and client_private_key on model from the raw configuration.
+// The service does not return these values on read, so state holds them empty, and
+// suppressParameterDuringRefresh keeps the configured values out of most plans.
+func ResourceIbmBackupRecoverySourceRegistrationOverlayKubernetesParamsFromConfig(rawConfig cty.Value, model *backuprecoveryv1.KubernetesSourceRegistrationParams) {
+	if rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("kubernetes_params") {
+		return
+	}
+	blocks := rawConfig.GetAttr("kubernetes_params")
+	if blocks.IsNull() || !blocks.IsKnown() || !blocks.CanIterateElements() || blocks.LengthInt() == 0 {
+		return
+	}
+	it := blocks.ElementIterator()
+	it.Next()
+	_, params := it.Element()
+	if params.IsNull() || !params.IsKnown() || !params.Type().IsObjectType() {
+		return
+	}
+	configString := func(name string) (string, bool) {
+		if !params.Type().HasAttribute(name) {
+			return "", false
+		}
+		v := params.GetAttr(name)
+		if v.IsNull() || !v.IsKnown() || !v.Type().Equals(cty.String) || v.AsString() == "" {
+			return "", false
+		}
+		return v.AsString(), true
+	}
+	if endpoint, ok := configString("endpoint"); ok {
+		model.Endpoint = core.StringPtr(endpoint)
+	}
+	if clientPrivateKey, ok := configString("client_private_key"); ok {
+		model.ClientPrivateKey = core.StringPtr(clientPrivateKey)
+	}
 }
 
 func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesAutoProtectConfig(modelMap map[string]interface{}) (*backuprecoveryv1.KubernetesAutoProtectConfig, error) {

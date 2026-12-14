@@ -99,7 +99,7 @@ Nested schema for **connections**:
 	* `connector_group_id` - (Optional, Integer) Specifies the connector group id of connector groups.
 	* `data_source_connection_id` - (Optional, String) Specifies the id of the connection in string format.
 	* `entity_id` - (Optional, Integer) Specifies the entity id of the source. The source can a non-root entity.
-* `connector_group_id` - (Optional, Integer) Specifies the connector group id of connector groups.
+* `connector_group_id` - (Optional, Integer) Specifies the connector group id of connector groups. If you do not set this argument, the provider keeps the value that the service reports. The service reports `-1` when no connector group is assigned.
 * `data_source_connection_id` - (Optional, String) Specifies the id of the connection from where this source is reachable. This should only be set for a source being registered by a tenant user. Also, this is the 'string' of connectionId. This property was added to accommodate for ID values that exceed 2^53 - 1, which is the max value for which JS maintains precision.
 * `environment` - (Required, String) Specifies the environment type of the Protection Source.
   * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kKubernetes`.
@@ -112,7 +112,7 @@ Nested schema for **kubernetes_params**:
 		* `policy_id` - (Required, String) Specifies the protection policy to auto protect the source with.
 		* `protection_group_id` - (Optional, String) Specifies the protection group Id after it is successfully created.
 		* `storage_domain_id` - (Optional, Integer) Specifies the storage domain id for the protection job.
-	* `client_private_key` - (Required, String) Specifies the bearer token or private key of Kubernetes source.
+	* `client_private_key` - (Required, String) Specifies the bearer token or private key of Kubernetes source. The service does not return this value on read. On update, the provider sends the value from your configuration.
 	* `cohesity_dataprotect_plugin_image_location` - (Optional, String) Specifies the custom Cohesity Dataprotect plugin image location of the Kubernetes source.
 	* `data_mover_image_location` - (Optional, String) Specifies the datamover image location of Kubernetes source.
 	* `datamover_hostport_number` - (Optional, Integer) Specifies the port number to use when using the HostPort model for datamover communication. If user specifies a port number, that value is set here. If no port number was specified by the user, the gflag controlled value is set here.
@@ -123,7 +123,7 @@ Nested schema for **kubernetes_params**:
 		* `disable_vlan` - (Optional, Boolean) If this is set to true, then even if VLANs are configured on the system, the partition VIPs will be used for the restore.
 		* `interface_name` - (Optional, String) Interface group to use for backup/restore. If this is not specified, primary interface group for the cluster will be used.
 		* `vlan_id` - (Optional, Integer) If this is set, then the Cohesity host name or the IP address associated with this VLAN is used for mounting Cohesity's view on the remote host.
-	* `endpoint` - (Required, String) Specifies the endpoint of Kubernetes source.
+	* `endpoint` - (Required, String) Specifies the endpoint of Kubernetes source. The service does not return this value on read. On update, the provider sends the value from your configuration.
 	* `init_container_image_location` - (Optional, String) Specifies the initial container image location of Kubernetes source.
 	* `kubernetes_distribution` - (Required, String) Specifies the distribution type of Kubernetes source.
 	  * Constraints: Allowable values are: `kOpenshift`, `kMainline`, `kVMwareTanzu`, `kRancher`, `kEKS`, `kGKE`, `kAKS`, `kIKS`, `kROKS`.

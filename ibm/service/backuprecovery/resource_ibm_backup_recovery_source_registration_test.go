@@ -4,11 +4,13 @@
 package backuprecovery_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -289,6 +291,187 @@ func TestAccIbmBackupRecoveryKubernetesSourceRegistrationNodePort(t *testing.T) 
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(name, "id"),
 					resource.TestCheckResourceAttr(name, "kubernetes_params.0.datamover_service_type", "kNodePort"),
+				),
+			},
+		},
+	})
+}
+
+func TestBackupRecoverySourceRegistrationConnectorGroupIDDiff(t *testing.T) {
+	// State after a read where the service reported connector_group_id as -1.
+	state := &terraform.InstanceState{
+		ID: "tenant/::42",
+		Attributes: map[string]string{
+			"id":                 "tenant/::42",
+			"x_ibm_tenant_id":    "tenant/",
+			"environment":        "kKubernetes",
+			"connector_group_id": "-1",
+		},
+	}
+	cases := []struct {
+		name    string
+		config  map[string]interface{}
+		wantNew string // empty means no planned change
+	}{
+		{
+			name:   "unset in config does not drift",
+			config: map[string]interface{}{"x_ibm_tenant_id": "tenant/", "environment": "kKubernetes"},
+		},
+		{
+			name:    "set in config is planned",
+			config:  map[string]interface{}{"x_ibm_tenant_id": "tenant/", "environment": "kKubernetes", "connector_group_id": 7},
+			wantNew: "7",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := backuprecovery.ResourceIbmBackupRecoverySourceRegistration()
+			diff, err := res.Diff(context.Background(), state, terraform.NewResourceConfigRaw(tc.config), nil)
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			var attr *terraform.ResourceAttrDiff
+			if diff != nil {
+				attr = diff.Attributes["connector_group_id"]
+			}
+			if tc.wantNew == "" {
+				if attr != nil {
+					t.Fatalf("expected no change for connector_group_id, got %q -> %q", attr.Old, attr.New)
+				}
+				return
+			}
+			if attr == nil || attr.New != tc.wantNew {
+				t.Fatalf("expected connector_group_id to change to %q, got %+v", tc.wantNew, attr)
+			}
+		})
+	}
+}
+
+func TestBackupRecoverySourceRegistrationOverlayKubernetesParamsFromConfig(t *testing.T) {
+	const endpoint = "https://c100.example.com:30000"
+	const clientPrivateKey = "config-token" // pragma: allowlist secret
+
+	paramsType := cty.Object(map[string]cty.Type{
+		"endpoint":           cty.String,
+		"client_private_key": cty.String, // pragma: allowlist secret
+	})
+	config := func(endpointVal, clientPrivateKeyVal cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{
+			"kubernetes_params": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{
+				"endpoint":           endpointVal,
+				"client_private_key": clientPrivateKeyVal, // pragma: allowlist secret
+			})}),
+		})
+	}
+
+	cases := []struct {
+		name          string
+		rawConfig     cty.Value
+		wantEndpoint  string
+		wantClientKey string
+	}{
+		{
+			name:          "configured values replace state values",
+			rawConfig:     config(cty.StringVal(endpoint), cty.StringVal(clientPrivateKey)),
+			wantEndpoint:  endpoint,
+			wantClientKey: clientPrivateKey,
+		},
+		{
+			name:          "null config keeps state values",
+			rawConfig:     cty.NullVal(cty.Object(map[string]cty.Type{"kubernetes_params": cty.List(paramsType)})),
+			wantEndpoint:  "state-endpoint",
+			wantClientKey: "state-key",
+		},
+		{
+			name:          "empty kubernetes_params keeps state values",
+			rawConfig:     cty.ObjectVal(map[string]cty.Value{"kubernetes_params": cty.ListValEmpty(paramsType)}),
+			wantEndpoint:  "state-endpoint",
+			wantClientKey: "state-key",
+		},
+		{
+			name:          "unknown or empty values keep state values",
+			rawConfig:     config(cty.UnknownVal(cty.String), cty.StringVal("")),
+			wantEndpoint:  "state-endpoint",
+			wantClientKey: "state-key",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			model := &backuprecoveryv1.KubernetesSourceRegistrationParams{
+				Endpoint:         core.StringPtr("state-endpoint"),
+				ClientPrivateKey: core.StringPtr("state-key"), // pragma: allowlist secret
+			}
+			backuprecovery.ResourceIbmBackupRecoverySourceRegistrationOverlayKubernetesParamsFromConfig(tc.rawConfig, model)
+			if *model.Endpoint != tc.wantEndpoint {
+				t.Errorf("expected endpoint %q, got %q", tc.wantEndpoint, *model.Endpoint)
+			}
+			if *model.ClientPrivateKey != tc.wantClientKey {
+				t.Errorf("expected client key %q, got %q", tc.wantClientKey, *model.ClientPrivateKey)
+			}
+		})
+	}
+}
+
+// Registers a Kubernetes source without connector_group_id and then changes only name.
+// The plan after each step must be empty, and the in-place update must succeed.
+func TestAccIbmBackupRecoveryKubernetesSourceRegistrationNoConnectorGroup(t *testing.T) {
+	tenantId := os.Getenv("BRS_TENANT_ID")
+	connectionId := os.Getenv("BRS_CONNECTION_ID")
+	instanceId := os.Getenv("BRS_INSTANCE_ID")
+	region := os.Getenv("BRS_REGION")
+	clusterEndpoint := os.Getenv("BRS_K8S_ENDPOINT")
+	clusterToken := os.Getenv("BRS_K8S_TOKEN")
+	serviceName := os.Getenv("BRS_SERVICE_NAME")
+	if serviceName == "" {
+		serviceName = "backup-recovery"
+	}
+	distribution := os.Getenv("BRS_K8S_DISTRIBUTION")
+	if distribution == "" {
+		distribution = "kROKS"
+	}
+	if tenantId == "" || connectionId == "" || instanceId == "" || region == "" || clusterEndpoint == "" || clusterToken == "" {
+		t.Skip("set BRS_TENANT_ID, BRS_CONNECTION_ID, BRS_INSTANCE_ID, BRS_REGION, BRS_K8S_ENDPOINT, BRS_K8S_TOKEN to run")
+	}
+	name := "ibm_backup_recovery_source_registration.k8s_no_connector_group"
+	config := func(sourceName string) string {
+		return fmt.Sprintf(`
+		resource "ibm_backup_recovery_source_registration" "k8s_no_connector_group" {
+			x_ibm_tenant_id = "%s"
+			environment     = "kKubernetes"
+			connection_id   = "%s"
+			name            = "%s"
+			endpoint_type   = "public"
+			instance_id     = "%s"
+			region          = "%s"
+			service_name    = "%s"
+			kubernetes_params {
+				endpoint                = "%s"
+				kubernetes_distribution = "%s"
+				kubernetes_type         = "kCluster"
+				client_private_key      = "%s" # pragma: allowlist secret
+				datamover_service_type  = "kNodePort"
+			}
+		}`, tenantId, connectionId, sourceName, instanceId, region, serviceName, clusterEndpoint, distribution, clusterToken)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { acc.TestAccPreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: config("tf-brs-k8s-no-connector-group"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(name, "id"),
+					resource.TestCheckResourceAttrSet(name, "connector_group_id"),
+				),
+			},
+			{
+				Config: config("tf-brs-k8s-no-connector-group-updated"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "name", "tf-brs-k8s-no-connector-group-updated"),
+					resource.TestCheckResourceAttrSet(name, "connector_group_id"),
 				),
 			},
 		},
