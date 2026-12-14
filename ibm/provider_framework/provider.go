@@ -9,8 +9,12 @@ import (
 	"time"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/accountmanagement"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/codeengine"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/kubernetes"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/registry"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/resourcecontroller"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/rhaii"
 	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -499,15 +503,29 @@ func (p *frameworkProvider) Configure(ctx context.Context, req provider.Configur
 }
 
 // Resources defines the resources implemented in the provider.
-// Initially empty - all resources remain in SDKv2 provider.
+// All other resources remain in the SDKv2 provider. A type name must be
+// registered in only one of the two providers.
 func (p *frameworkProvider) Resources(ctx context.Context) []func() resource.Resource {
-	return []func() resource.Resource{}
+	return []func() resource.Resource{
+		resourcecontroller.NewResourceInstanceParametersResource,
+		// Red Hat AI Inference
+		rhaii.NewRhaiiProjectResource,
+		registry.NewCrQuotaResource,
+		accountmanagement.NewAccountTraitsResource,
+	}
 }
 
 // DataSources defines the data sources implemented in the provider.
-// Initially empty - all data sources remain in SDKv2 provider.
+// All other data sources remain in the SDKv2 provider. A type name must be
+// registered in only one of the two providers.
 func (p *frameworkProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{}
+	return []func() datasource.DataSource{
+		// Red Hat AI Inference
+		rhaii.NewRhaiiProjectDataSource,
+		rhaii.NewRhaiiInferenceModelsDataSource,
+		rhaii.NewRhaiiInferenceModelDataSource,
+		accountmanagement.NewAccountTraitsDataSource,
+	}
 }
 
 // Actions defines the actions implemented in the provider.
@@ -515,5 +533,7 @@ func (p *frameworkProvider) Actions(ctx context.Context) []func() action.Action 
 	return []func() action.Action{
 		codeengine.NewCodeEngineBuildRunAction,
 		kubernetes.NewContainerVpcBareMetalWorkerReloadAction,
+		registry.NewCrPlanUpgradeAction,
+		kubernetes.NewContainerVpcWorkerReloadAction,
 	}
 }
