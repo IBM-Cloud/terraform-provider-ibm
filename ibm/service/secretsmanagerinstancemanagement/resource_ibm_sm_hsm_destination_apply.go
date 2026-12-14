@@ -27,7 +27,6 @@ func ResourceIbmSmHsmDestinationApply() *schema.Resource {
 		CreateContext: resourceIbmSmHsmDestinationApplyCreate,
 		ReadContext:   resourceIbmSmHsmDestinationApplyRead,
 		DeleteContext: resourceIbmSmHsmDestinationApplyDelete,
-		Importer:      &schema.ResourceImporter{},
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(10 * time.Minute),
