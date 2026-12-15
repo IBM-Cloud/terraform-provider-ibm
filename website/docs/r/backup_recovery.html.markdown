@@ -1246,7 +1246,6 @@ Nested schema for **kubernetes_params**:
 				* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
 				* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
 				* `recover_pvcs_only` - (Optional, Boolean) Specifies whether to recover PVCs only during recovery. Default: false.
-				* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
 				* `restore_hooks` - (Optional, List) Specifies the restore hooks to run while the namespace is being recovered. Each hook rule is applied to the restored pods whose labels match every key-value pair in the rule's 'labelSelector'. Not supported when 'recoverPvcsOnly' is true, when pods are excluded or not part of the selected resources, or when virtual machines are included or excluded. Hooks are skipped for pods that already exist in the destination namespace or that carry Velero restore hook annotations.
 				Nested schema for **restore_hooks**:
 					* `label_selector` - (Required, List) Specifies a non-empty list of pod label key-value pairs. A pod is selected only if every pair matches. Keys and values must be non-empty and use valid Kubernetes label syntax.

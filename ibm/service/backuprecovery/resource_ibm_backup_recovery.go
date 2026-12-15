@@ -3947,6 +3947,7 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																					"command_timeout_secs": &schema.Schema{
 																						Type:        schema.TypeInt,
 																						Optional:    true,
+																						Computed:    true,
 																						Description: "Specifies the maximum command execution time in seconds. Default: 60. Valid range: 1 through 10800.",
 																					},
 																					"container_name": &schema.Schema{
@@ -3957,11 +3958,13 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																					"wait_for_ready": &schema.Schema{
 																						Type:        schema.TypeBool,
 																						Optional:    true,
+																						Default:     true,
 																						Description: "Specifies whether to wait for the target container to become Ready before running the command. Default: true.",
 																					},
 																					"wait_timeout_secs": &schema.Schema{
 																						Type:        schema.TypeInt,
 																						Optional:    true,
+																						Computed:    true,
 																						Description: "Specifies the maximum readiness wait in seconds. Default: 600. Valid range: 1 through 10800. Must not be specified when waitForReady is false.",
 																					},
 																				},
@@ -3970,6 +3973,7 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																		"pre_recovery_hook_timeout_secs": &schema.Schema{
 																			Type:        schema.TypeInt,
 																			Optional:    true,
+																			Computed:    true,
 																			Description: "Specifies the maximum initialization time in seconds for each matching pod, including image pulls and volume setup. Default: 600. Valid range: 31 through 10800.",
 																		},
 																		"pre_recovery_hooks": &schema.Schema{
@@ -6373,7 +6377,12 @@ func ResourceIbmBackupRecoveryMapToRecoverClusterScopedResourcesParams(modelMap 
 	if modelMap["snapshot_id"] != nil && modelMap["snapshot_id"].(string) != "" {
 		model.SnapshotID = core.StringPtr(modelMap["snapshot_id"].(string))
 	}
-	if modelMap["included_cluster_scoped_resources"] != nil && len(modelMap["included_cluster_scoped_resources"].([]interface{})) > 0 {
+	includedSet := modelMap["included_cluster_scoped_resources"] != nil && len(modelMap["included_cluster_scoped_resources"].([]interface{})) > 0
+	excludedSet := modelMap["excluded_cluster_scoped_resources"] != nil && len(modelMap["excluded_cluster_scoped_resources"].([]interface{})) > 0
+	if includedSet && excludedSet {
+		return model, fmt.Errorf("'included_cluster_scoped_resources' and 'excluded_cluster_scoped_resources' are mutually exclusive; specify only one of them")
+	}
+	if includedSet {
 		if filter, ok := modelMap["included_cluster_scoped_resources"].([]interface{})[0].(map[string]interface{}); ok {
 			includedModel, err := ResourceIbmBackupRecoveryMapToKubernetesFilterParams(filter)
 			if err != nil {
@@ -6382,7 +6391,7 @@ func ResourceIbmBackupRecoveryMapToRecoverClusterScopedResourcesParams(modelMap 
 			model.IncludedClusterScopedResources = includedModel
 		}
 	}
-	if modelMap["excluded_cluster_scoped_resources"] != nil && len(modelMap["excluded_cluster_scoped_resources"].([]interface{})) > 0 {
+	if excludedSet {
 		if filter, ok := modelMap["excluded_cluster_scoped_resources"].([]interface{})[0].(map[string]interface{}); ok {
 			excludedModel, err := ResourceIbmBackupRecoveryMapToKubernetesFilterParams(filter)
 			if err != nil {
@@ -8866,7 +8875,7 @@ func ResourceIbmBackupRecoveryMapToRestoreHookParams(modelMap map[string]interfa
 		}
 		model.PostRecoveryHooks = postRecoveryHooks
 	}
-	if modelMap["pre_recovery_hook_timeout_secs"] != nil {
+	if modelMap["pre_recovery_hook_timeout_secs"] != nil && modelMap["pre_recovery_hook_timeout_secs"].(int) != 0 {
 		model.PreRecoveryHookTimeoutSecs = core.Int64Ptr(int64(modelMap["pre_recovery_hook_timeout_secs"].(int)))
 	}
 	if modelMap["pre_recovery_hooks"] != nil {
@@ -8886,16 +8895,19 @@ func ResourceIbmBackupRecoveryMapToRestoreHookParams(modelMap map[string]interfa
 func ResourceIbmBackupRecoveryMapToPostRecoveryHookParams(modelMap map[string]interface{}) (*backuprecoveryv1.PostRecoveryHookParams, error) {
 	model := &backuprecoveryv1.PostRecoveryHookParams{}
 	model.Command = core.StringPtr(modelMap["command"].(string))
-	if modelMap["command_timeout_secs"] != nil {
+	if modelMap["command_timeout_secs"] != nil && modelMap["command_timeout_secs"].(int) != 0 {
 		model.CommandTimeoutSecs = core.Int64Ptr(int64(modelMap["command_timeout_secs"].(int)))
 	}
 	if modelMap["container_name"] != nil && modelMap["container_name"].(string) != "" {
 		model.ContainerName = core.StringPtr(modelMap["container_name"].(string))
 	}
+	waitForReady := true
 	if modelMap["wait_for_ready"] != nil {
-		model.WaitForReady = core.BoolPtr(modelMap["wait_for_ready"].(bool))
+		waitForReady = modelMap["wait_for_ready"].(bool)
+		model.WaitForReady = core.BoolPtr(waitForReady)
 	}
-	if modelMap["wait_timeout_secs"] != nil {
+	// wait_timeout_secs must not be sent when wait_for_ready is false, and 0 means "not set".
+	if waitForReady && modelMap["wait_timeout_secs"] != nil && modelMap["wait_timeout_secs"].(int) != 0 {
 		model.WaitTimeoutSecs = core.Int64Ptr(int64(modelMap["wait_timeout_secs"].(int)))
 	}
 	return model, nil

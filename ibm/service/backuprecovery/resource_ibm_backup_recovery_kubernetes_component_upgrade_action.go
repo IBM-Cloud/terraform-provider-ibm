@@ -28,7 +28,6 @@ func ResourceIbmBackupRecoveryKubernetesComponentUpgradeAction() *schema.Resourc
 		ReadContext:   resourceIbmBackupRecoveryKubernetesComponentUpgradeActionRead,
 		UpdateContext: resourceIbmBackupRecoveryKubernetesComponentUpgradeActionUpdate,
 		DeleteContext: resourceIbmBackupRecoveryKubernetesComponentUpgradeActionDelete,
-		Importer:      &schema.ResourceImporter{},
 
 		Schema: map[string]*schema.Schema{
 			"source_id": &schema.Schema{
