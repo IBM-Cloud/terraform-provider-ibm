@@ -1027,7 +1027,24 @@ func isTruthy(v interface{}) bool {
 const (
 	backupsPreservePath = "backups.0.preserve"
 	backupsCopyPath     = "backups.0.automatic_backups.0.copy.0"
+	backupsRetentionKey = "backups.0.retention"
 )
+
+// parseBackupsRetention converts an API retention value to a string format (e.g. "30d").
+// It accepts a duration string such as "45d" or a plain number (JSON numbers decode as float64).
+func parseBackupsRetention(v interface{}) (string, bool) {
+	switch val := v.(type) {
+	case string:
+		if val != "" {
+			return val, true
+		}
+	case float64:
+		return fmt.Sprintf("%dd", int(val)), true
+	case int:
+		return fmt.Sprintf("%dd", val), true
+	}
+	return "", false
+}
 
 // suppressBackupsTargetReorder hides diffs on backups copy targets when the configured regions are
 // the same as the stored ones in a different order. target is a list (a set cannot be planned with
@@ -1069,6 +1086,10 @@ func buildBackupsConfig(d *schema.ResourceData, onlyChanged bool) map[string]int
 	}
 
 	backups := map[string]interface{}{}
+
+	if v, ok := d.GetOk(backupsRetentionKey); ok && include(backupsRetentionKey) {
+		backups["retention"] = v.(string)
+	}
 
 	if v, ok := d.GetOkExists(backupsPreservePath); ok && include(backupsPreservePath) {
 		backups["preserve"] = v.(bool)
@@ -1126,6 +1147,10 @@ func flattenBackupsFromExtensions(extensions map[string]interface{}) []interface
 	}
 
 	result := map[string]interface{}{}
+
+	if ret, ok := parseBackupsRetention(backups["retention"]); ok {
+		result["retention"] = ret
+	}
 
 	if v, exists := backups["preserve"]; exists && v != nil {
 		result["preserve"] = isTruthy(v)
