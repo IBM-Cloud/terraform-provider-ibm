@@ -524,9 +524,9 @@ Nested schema for **kubernetes_params**:
 				* `version` - (Optional, String) The version under the API group for the resource. This field is ignored for resource selection during recovery.
 		* `exclude_pvcs` - (Optional, List) Specifies a list of pvcs to exclude from being protected. This is only applicable to kubernetes.
 		Nested schema for **exclude_pvcs**:
-			* `id` - (Computed, Integer) Specifies the id of the pvc.
+			* `id` - (Optional, Computed, Integer) Specifies the id of the pvc.
 			* `metadata_only` - (Optional, Boolean) This field will be used only for PVCs to indicate whether only metadata is present inside PVCs. Default: false (Both data and metadata present).
-			* `name` - (Computed, String) Name of the pvc.
+			* `name` - (Optional, Computed, String) Name of the pvc.
 		* `excluded_resources` - (Optional, List) Specifies the resources to exclude during backup.
 		* `fail_backup_on_hook_failure` - (Optional, Boolean) If true, fail backups when quiesce hook executions fail.
 		* `id` - (Required, Integer) Specifies the id of the object.
@@ -553,9 +553,9 @@ Nested schema for **kubernetes_params**:
 				* `version` - (Optional, String) The version under the API group for the resource. This field is ignored for resource selection during recovery.
 		* `include_pvcs` - (Optional, List) Specifies a list of Pvcs to include in the protection. This is only applicable to kubernetes.
 		Nested schema for **include_pvcs**:
-			* `id` - (Computed, Integer) Specifies the id of the pvc.
+			* `id` - (Optional, Computed, Integer) Specifies the id of the pvc.
 			* `metadata_only` - (Optional, Boolean) This field will be used only for PVCs to indicate whether only metadata is present inside PVCs. Default: false (Both data and metadata present).
-			* `name` - (Computed, String) Name of the pvc.
+			* `name` - (Optional, Computed, String) Name of the pvc.
 		* `included_resources` - (Optional, List) Specifies the resources to include during backup.
 		* `name` - (Computed, String) Specifies the name of the object.
 		* `quiesce_groups` - (Optional, List) Specifies the quiescing rules are which specified by the user for doing backup.

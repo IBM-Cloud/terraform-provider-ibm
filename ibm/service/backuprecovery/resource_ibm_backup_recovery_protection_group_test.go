@@ -10,10 +10,12 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
+	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/backuprecovery"
 	"github.com/IBM/ibm-backup-recovery-sdk-go/backuprecoveryv1"
 )
 
@@ -134,6 +136,103 @@ func testAccCheckIbmBackupRecoveryProtectionKubernetesGroupConfigBasic() string 
 		}
 }
 	`)
+}
+
+// PVC used by the exclude_pvcs acceptance test. Update to a PVC that exists in
+// the kubernetes namespace object 3120 of the test tenant.
+const (
+	pvcId   = 3121
+	pvcName = "terra-test-exclude-pvc"
+)
+
+func TestAccIbmBackupRecoveryProtectionGroupKubernetesExcludePvcs(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { acc.TestAccPreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
+			resource.TestStep{
+				Config: testAccCheckIbmBackupRecoveryProtectionKubernetesGroupConfigExcludePvcs(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_exclude_pvcs", "name", "terra-test-group-exclude-pvcs"),
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_exclude_pvcs", "kubernetes_params.0.objects.0.exclude_pvcs.#", "1"),
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_exclude_pvcs", "kubernetes_params.0.objects.0.exclude_pvcs.0.name", pvcName),
+					resource.TestCheckResourceAttr("ibm_backup_recovery_protection_group.baas_protection_group_exclude_pvcs", "kubernetes_params.0.objects.0.exclude_pvcs.0.id", fmt.Sprintf("%d", pvcId)),
+				),
+			},
+		},
+	})
+}
+
+func testAccCheckIbmBackupRecoveryProtectionKubernetesGroupConfigExcludePvcs() string {
+	return fmt.Sprintf(`
+	resource "ibm_backup_recovery_protection_group" "baas_protection_group_exclude_pvcs" {
+		x_ibm_tenant_id = "wkk1yqrdce/"
+		policy_id = "8305184241232842:1757331781254:65366"
+		name = "terra-test-group-exclude-pvcs"
+		environment = "kKubernetes"
+		priority = "kMedium"
+		qos_policy = "kBackupHDD"
+		kubernetes_params {
+			objects {
+				id = 3120
+				exclude_pvcs {
+					id = %d
+					name = "%s"
+				}
+			}
+		}
+	}
+	`, pvcId, pvcName)
+}
+
+// TestUnitIbmBackupRecoveryProtectionGroupPvcSchemaConfigurable guards against
+// exclude_pvcs and include_pvcs id/name becoming Computed-only again, which makes
+// any config that sets them fail with "Value for unconfigurable attribute".
+func TestUnitIbmBackupRecoveryProtectionGroupPvcSchemaConfigurable(t *testing.T) {
+	r := backuprecovery.ResourceIbmBackupRecoveryProtectionGroup()
+	objects := r.Schema["kubernetes_params"].Elem.(*schema.Resource).Schema["objects"].Elem.(*schema.Resource).Schema
+	for _, block := range []string{"exclude_pvcs", "include_pvcs"} {
+		fields := objects[block].Elem.(*schema.Resource).Schema
+		for _, attr := range []string{"id", "name"} {
+			s := fields[attr]
+			if !s.Optional || !s.Computed {
+				t.Errorf("%s.%s must be Optional and Computed, got Optional=%v Computed=%v", block, attr, s.Optional, s.Computed)
+			}
+		}
+	}
+}
+
+func TestUnitIbmBackupRecoveryProtectionGroupMapToKubernetesPvcInfo(t *testing.T) {
+	// Name only: id is left unset so the API resolves it, instead of sending id 0.
+	model, err := backuprecovery.ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesPvcInfo(map[string]interface{}{
+		"id": 0, "name": "my-ephemeral-pvc", "metadata_only": false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if model.ID != nil {
+		t.Errorf("expected nil ID for zero value, got %d", *model.ID)
+	}
+	if model.Name == nil || *model.Name != "my-ephemeral-pvc" {
+		t.Errorf("unexpected name: %v", model.Name)
+	}
+
+	// Id and name both set.
+	model, err = backuprecovery.ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesPvcInfo(map[string]interface{}{
+		"id": 42, "name": "", "metadata_only": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if model.ID == nil || *model.ID != 42 {
+		t.Errorf("unexpected id: %v", model.ID)
+	}
+	if model.Name != nil {
+		t.Errorf("expected nil name for empty string, got %s", *model.Name)
+	}
+	if model.MetadataOnly == nil || !*model.MetadataOnly {
+		t.Errorf("unexpected metadata_only: %v", model.MetadataOnly)
+	}
 }
 
 func testAccCheckIbmBackupRecoveryProtectionGroupExists(n string, obj backuprecoveryv1.ProtectionGroupResponse) resource.TestCheckFunc {
