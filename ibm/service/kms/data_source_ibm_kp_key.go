@@ -5,7 +5,9 @@ package kms
 
 import (
 	"context"
+	"fmt"
 
+	kp "github.com/IBM/keyprotect-go-client/ibmkeyprotectapiv2"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -59,15 +61,46 @@ func DataSourceIBMkey() *schema.Resource {
 
 func dataSourceIBMKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	var diags diag.Diagnostics
+	var keyName string
 
-	// Emit a deprecation warning
-	diags = append(diags, diag.Diagnostic{
-		Severity: diag.Error,
-		Summary:  "Resource or behavior is deprecated",
-		Detail:   "This resource/configuration is deprecated. Please migrate to data_source_ibm_kms_key instead.",
-	})
+	instanceID, ok := d.Get("instance_id").(string)
+	if !ok {
+		return diag.Errorf("instance_id not defined")
+	}
+	kpAPI, _, err := initKPClient(d, meta, instanceID)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	keyConf, ok := d.GetOk("key_name")
+	if ok {
+		if keyStr, ok := keyConf.(string); ok {
+			keyName = keyStr
+		}
+	}
 
-	// ... rest of your Read logic ...
+	opts := &kp.GetKeysOptions{
+		BluemixInstance: &instanceID,
+	}
+	if keyName != "" {
+		searchTerm := fmt.Sprintf("name:%s", keyName)
+		opts.Search = &searchTerm
+	}
+	keys, _, err := kpAPI.GetKeysWithContext(ctx, opts)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	keyList := make([]map[string]interface{}, 0)
+	for _, key := range keys.Resources {
+		keyInstance := map[string]interface{}{}
+		keyInstance["id"] = key.ID
+		keyInstance["name"] = key.Name
+		keyInstance["crn"] = key.Crn
+		keyInstance["standard_key"] = key.Extractable
+		keyList = append(keyList, keyInstance)
+	}
+	d.Set("keys", keyList)
+	d.SetId(instanceID)
+	d.Set("instance_id", instanceID)
 
 	return diags
 }
