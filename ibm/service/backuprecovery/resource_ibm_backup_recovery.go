@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"reflect"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -64,10 +65,11 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 				Description: "Specifies the type of snapshot environment for which the Recovery was performed.",
 			},
 			"db2_params": &schema.Schema{
-				Type:        schema.TypeList,
-				MaxItems:    1,
-				Optional:    true,
-				ForceNew:    true,
+				Type:     schema.TypeList,
+				MaxItems: 1,
+				Optional: true,
+				Computed: true,
+				// ForceNew:    true,
 				Description: "Specifies the recovery options specific to DB2 environment.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -712,9 +714,10 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																Description: "Specifies the ID of the object.",
 															},
 															"object_name": &schema.Schema{
-																Type:        schema.TypeString,
-																Optional:    true,
-																Description: "Specifies the fully qualified name of the object to be restored.",
+																Type:             schema.TypeString,
+																Optional:         true,
+																DiffSuppressFunc: suppressRecoveryObjectNameDiff,
+																Description:      "Specifies the fully qualified name of the object to be restored.",
 															},
 															"overwrite": &schema.Schema{
 																Type:        schema.TypeBool,
@@ -750,10 +753,11 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 				},
 			},
 			"oracle_params": &schema.Schema{
-				Type:        schema.TypeList,
-				MaxItems:    1,
-				Optional:    true,
-				ForceNew:    true,
+				Type:     schema.TypeList,
+				MaxItems: 1,
+				Optional: true,
+				Computed: true,
+				// ForceNew:    true,
 				Description: "Specifies the recovery options specific to oracle environment.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -2640,10 +2644,11 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 				},
 			},
 			"sap_hana_params": &schema.Schema{
-				Type:        schema.TypeList,
-				MaxItems:    1,
-				Optional:    true,
-				ForceNew:    true,
+				Type:     schema.TypeList,
+				MaxItems: 1,
+				Optional: true,
+				Computed: true,
+				// ForceNew:    true,
 				Description: "Specifies the recovery options specific to SAP HANA environment.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -2664,6 +2669,7 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 									"recover_to": &schema.Schema{
 										Type:        schema.TypeInt,
 										Optional:    true,
+										Computed:    true,
 										Description: "Specifies the 'Source Registration ID' of the source where the objects are to be recovered. If this is not specified, the recovery job will recover to the original location.",
 									},
 									"snapshots": &schema.Schema{
@@ -2680,16 +2686,19 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 												"point_in_time_usecs": &schema.Schema{
 													Type:        schema.TypeInt,
 													Optional:    true,
+													Computed:    true,
 													Description: "Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.",
 												},
 												"protection_group_id": &schema.Schema{
 													Type:        schema.TypeString,
 													Optional:    true,
+													Computed:    true,
 													Description: "Specifies the protection group id of the object snapshot.",
 												},
 												"protection_group_name": &schema.Schema{
 													Type:        schema.TypeString,
 													Optional:    true,
+													Computed:    true,
 													Description: "Specifies the protection group name of the object snapshot.",
 												},
 												"snapshot_creation_time_usecs": &schema.Schema{
@@ -3226,9 +3235,10 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 																Description: "Specifies the ID of the object.",
 															},
 															"object_name": &schema.Schema{
-																Type:        schema.TypeString,
-																Optional:    true,
-																Description: "Specifies the fully qualified name of the object to be restored.",
+																Type:             schema.TypeString,
+																Optional:         true,
+																DiffSuppressFunc: suppressRecoveryObjectNameDiff,
+																Description:      "Specifies the fully qualified name of the object to be restored.",
 															},
 															"overwrite": &schema.Schema{
 																Type:        schema.TypeBool,
@@ -7751,6 +7761,39 @@ func ResourceIbmBackupRecovery() *schema.Resource {
 	}
 }
 
+// suppressRecoveryObjectNameDiff ignores the host/instance prefix the server adds to object names.
+func suppressRecoveryObjectNameDiff(k, old, new string, d *schema.ResourceData) bool {
+	return old == new || (new != "" && strings.HasSuffix(old, ":"+new))
+}
+
+// normalizeRecoveryObjectNames strips the host/instance prefix the server adds to restored
+// object names (for example "P01:00:P01:PERFDB001" for "PERFDB001") so that a refreshed state
+// is not reported as a user change.
+func normalizeRecoveryObjectNames(v interface{}) interface{} {
+	switch t := v.(type) {
+	case []interface{}:
+		out := make([]interface{}, len(t))
+		for i, e := range t {
+			out[i] = normalizeRecoveryObjectNames(e)
+		}
+		return out
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(t))
+		for k, e := range t {
+			if name, ok := e.(string); ok && k == "object_name" {
+				if idx := strings.LastIndex(name, ":"); idx >= 0 {
+					name = name[idx+1:]
+				}
+				out[k] = name
+				continue
+			}
+			out[k] = normalizeRecoveryObjectNames(e)
+		}
+		return out
+	}
+	return v
+}
+
 func checkDiffResourceIbmBackupRecovery(context context.Context, d *schema.ResourceDiff, meta interface{}) error {
 	// oldId, _ := d.GetChange("x_ibm_tenant_id")
 	// if oldId == "" {
@@ -7764,6 +7807,10 @@ func checkDiffResourceIbmBackupRecovery(context context.Context, d *schema.Resou
 
 	for fieldName := range ResourceIbmBackupRecovery().Schema {
 		if d.HasChange(fieldName) {
+			oldVal, newVal := d.GetChange(fieldName)
+			if reflect.DeepEqual(normalizeRecoveryObjectNames(oldVal), normalizeRecoveryObjectNames(newVal)) {
+				continue
+			}
 			return fmt.Errorf("[ERROR] Resource ibm_backup_recovery_recovery cannot be updated. Field: %s", fieldName)
 		}
 	}
@@ -8148,10 +8195,10 @@ func ResourceIbmBackupRecoveryMapToDB2Params(modelMap map[string]interface{}) (*
 
 func ResourceIbmBackupRecoveryMapToRecoverDB2Params(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverDB2Params, error) {
 	model := &backuprecoveryv1.RecoverDB2Params{}
-	if modelMap["concurrency"] != nil {
+	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
 		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
 	}
-	if modelMap["mounts"] != nil {
+	if modelMap["mounts"] != nil && modelMap["mounts"].(int) != 0 {
 		model.Mounts = core.Int64Ptr(int64(modelMap["mounts"].(int)))
 	}
 	model.RecoverToNewSource = core.BoolPtr(modelMap["recover_to_new_source"].(bool))
@@ -9203,10 +9250,10 @@ func ResourceIbmBackupRecoveryMapToSapHanaParams(modelMap map[string]interface{}
 
 func ResourceIbmBackupRecoveryMapToRecoverSapHanaParams(modelMap map[string]interface{}) (*backuprecoveryv1.RecoverSapHanaParams, error) {
 	model := &backuprecoveryv1.RecoverSapHanaParams{}
-	if modelMap["concurrency"] != nil {
+	if modelMap["concurrency"] != nil && modelMap["concurrency"].(int) != 0 {
 		model.Concurrency = core.Int64Ptr(int64(modelMap["concurrency"].(int)))
 	}
-	if modelMap["recover_to"] != nil {
+	if modelMap["recover_to"] != nil && modelMap["recover_to"].(int) != 0 {
 		model.RecoverTo = core.Int64Ptr(int64(modelMap["recover_to"].(int)))
 	}
 	snapshots := []backuprecoveryv1.RecoverUdaSnapshotParams{}
