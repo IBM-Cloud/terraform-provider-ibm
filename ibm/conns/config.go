@@ -450,10 +450,6 @@ type clientSession struct {
 	kmsErr error
 	kmsAPI *kp.IbmKeyProtectApiV2
 
-	// Shared client so the HTTP connection pool is reused across operations.
-	// kpClientErr error
-	// kpClient    *kp.IbmKeyProtectApiV2
-
 	hpcsEndpointErr error
 	hpcsEndpointAPI hpcs.HPCSV2
 
