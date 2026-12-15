@@ -1878,13 +1878,14 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	if fileMap != nil && c.Visibility != "public-and-private" {
 		kmsurl = fileFallBack(fileMap, c.Visibility, "IBMCLOUD_KP_API_ENDPOINT", c.Region, kmsurl)
 	}
-	kmsurl = EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl)
+	kmsurl = baseURL(EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, kmsurl))
 	session.kmsAPI, err = kp.NewIbmKeyProtectApiV2(
 		&kp.IbmKeyProtectApiV2Options{
 			URL:           kmsurl,
 			Authenticator: authenticator,
 		},
 	)
+	session.kmsAPI.Service.EnableRetries(c.RetryCount, c.RetryDelay)
 	if err != nil {
 		session.kmsErr = fmt.Errorf("[ERROR] Error occured while configuring Key Protect Service: %q", err)
 	}
@@ -4404,6 +4405,16 @@ func RefreshToken(sess *bxsession.Session) error {
 	}
 	err = tokenRefresher.FetchAuthorizationData(config.Authenticator)
 	return err
+}
+
+// baseURL returns scheme://host of rawURL, dropping any path, query or fragment.
+// Returns rawURL unchanged if it has no scheme or host.
+func baseURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return rawURL
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func EnvFallBack(envs []string, defaultValue string) string {
