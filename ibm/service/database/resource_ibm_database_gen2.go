@@ -365,6 +365,13 @@ func (g *resourceIBMDatabaseGen2Backend) buildGen2Parameters(d *schema.ResourceD
 	// Handle maintenance window
 	g.addMaintenanceConfig(d, dataservices)
 
+	// Send backups only on create; updates are handled by applyBackupsWithDiagnostics.
+	if d.Id() == "" {
+		if backups := buildBackupsConfig(d, false); backups != nil {
+			dataservices["backups"] = backups
+		}
+	}
+
 	// Add restore_backup_id if provided (for restore from backup)
 	// Note: Gen2 uses "restore_backup_id" inside dataservices, not "backup_id" at top level
 	if backupID, ok := d.GetOk("backup_id"); ok {
@@ -882,7 +889,20 @@ func (g *resourceIBMDatabaseGen2Backend) applyConfigurationUpdate(configCtx *ins
 	return nil
 }
 
+// gen2UpdatePollInterval is the initial delay and poll interval used when waiting
+// for a Gen2 instance update. It is a variable so unit tests can shorten it.
+var gen2UpdatePollInterval = 10 * time.Second
+
 // waitForGen2InstanceUpdate waits for a Gen2 database instance update to complete.
+// It polls last_operation.state every gen2UpdatePollInterval (default 10 seconds) rather than instance.state, because
+// instance.state flips to "active" as soon as RC accepts the request — well before the
+// underlying database operation (disk resize, shard add, host-flavor change) finishes.
+// last_operation.state reflects the actual operation result:
+//
+//	"in progress" → operation still running
+//	"succeeded"   → operation fully complete
+//	"failed"      → operation failed
+//
 // Unlike Classic databases, Gen2 only uses Resource Controller API and doesn't require ICD API checks.
 func (g *resourceIBMDatabaseGen2Backend) waitForGen2InstanceUpdate(d *schema.ResourceData, meta interface{}) (interface{}, error) {
 	rsConClient, err := meta.(conns.ClientSession).ResourceControllerV2API()
@@ -892,31 +912,48 @@ func (g *resourceIBMDatabaseGen2Backend) waitForGen2InstanceUpdate(d *schema.Res
 	instanceID := d.Id()
 
 	stateConf := &resource.StateChangeConf{
-		Pending: []string{databaseInstanceProgressStatus, databaseInstanceInactiveStatus},
-		Target:  []string{databaseInstanceSuccessStatus},
+		Pending: []string{gen2LastOperationInProgress},
+		Target:  []string{gen2LastOperationSucceeded},
 		Refresh: func() (interface{}, string, error) {
-			rsInst := rc.GetResourceInstanceOptions{
+			instance, response, err := rsConClient.GetResourceInstance(&rc.GetResourceInstanceOptions{
 				ID: &instanceID,
-			}
-			instance, response, err := rsConClient.GetResourceInstance(&rsInst)
+			})
 			if err != nil {
 				if apiErr, ok := err.(bmxerror.RequestFailure); ok && apiErr.StatusCode() == 404 {
 					return nil, "", fmt.Errorf("[ERROR] The resource instance %s does not exist anymore: %s %s", d.Id(), err, response)
 				}
 				return nil, "", fmt.Errorf("[ERROR] GetResourceInstance on %s failed with error %s %s", d.Id(), err, response)
 			}
-			if *instance.State == databaseInstanceFailStatus {
-				return *instance, *instance.State, fmt.Errorf("[ERROR] The resource instance %s failed: %s %s", d.Id(), err, response)
+
+			// Fail fast if the top-level instance state is "failed"
+			if instance.State != nil && *instance.State == databaseInstanceFailStatus {
+				return *instance, gen2LastOperationFailed, fmt.Errorf("[ERROR] The resource instance %s failed", d.Id())
 			}
-			return *instance, *instance.State, nil
+
+			// Poll last_operation.state — this tracks the actual database operation.
+			// Fall back to gen2LastOperationInProgress when last_operation is absent so
+			// the poll keeps running rather than exiting prematurely on a nil pointer.
+			if instance.LastOperation == nil || instance.LastOperation.State == nil {
+				return *instance, gen2LastOperationInProgress, nil
+			}
+
+			lastOpState := *instance.LastOperation.State
+
+			if lastOpState == gen2LastOperationFailed {
+				desc := ""
+				if instance.LastOperation.Description != nil {
+					desc = *instance.LastOperation.Description
+				}
+				return *instance, gen2LastOperationFailed, fmt.Errorf("[ERROR] The resource instance %s update failed: %s", d.Id(), desc)
+			}
+
+			return *instance, lastOpState, nil
 		},
 		Timeout:    d.Timeout(schema.TimeoutUpdate),
-		Delay:      10 * time.Second,
-		MinTimeout: 10 * time.Second,
+		Delay:      gen2UpdatePollInterval,
+		MinTimeout: gen2UpdatePollInterval,
 	}
 
-	// Gen2 databases don't use ICD API - only Resource Controller
-	// No need to call waitForICDReady() like Classic databases do
 	return stateConf.WaitForState()
 }
 
@@ -1007,6 +1044,10 @@ func (g *resourceIBMDatabaseGen2Backend) populateResourceData(d *schema.Resource
 	// Set groups information
 	if err := g.setGroupsInfo(d, instance, meta); err != nil {
 		return diag.FromErr(err)
+	}
+
+	if err := d.Set("backups", flattenBackupsFromExtensions(instance.Extensions)); err != nil {
+		return diag.FromErr(fmt.Errorf("error setting backups: %w", err))
 	}
 	if err := g.setShardsInfo(d, instance); err != nil {
 		return diag.FromErr(err)
@@ -1243,6 +1284,37 @@ func buildPromoteParameters(dbType string) map[string]interface{} {
 	}
 }
 
+// backupsParameters wraps the backups payload in the {"dataservices": {"backups": ...}} envelope.
+func backupsParameters(backups map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{
+		"dataservices": map[string]interface{}{
+			"backups": backups,
+		},
+	}
+}
+
+// applyBackupsWithDiagnostics sends only the changed backups fields to the instance.
+func (g *resourceIBMDatabaseGen2Backend) applyBackupsWithDiagnostics(d *schema.ResourceData, rsConClient *rc.ResourceControllerV2, meta interface{}) diag.Diagnostics {
+	if !d.HasChange("backups") {
+		return nil
+	}
+
+	backups := buildBackupsConfig(d, true)
+	if backups == nil {
+		return nil
+	}
+
+	if err := g.updateResourceInstanceParameters(rsConClient, d.Id(), backupsParameters(backups)); err != nil {
+		return diagError("error applying backups update: %s", err)
+	}
+
+	if _, err := g.waitForGen2InstanceUpdate(d, meta); err != nil {
+		return diagError("error waiting for backups update to complete: %s", err)
+	}
+
+	return nil
+}
+
 // promoteReadReplicaWithDiagnostics promotes a Gen2 read-only replica to a standalone instance.
 // Triggered when remote_leader_id is cleared (set to "") on an existing replica.
 // Uses PATCH /v2/resource_instances/{crn} with parameters.dataservices.<dbType>.read_replica.promoted=true.
@@ -1328,6 +1400,10 @@ func (g *resourceIBMDatabaseGen2Backend) Update(ctx context.Context, d *schema.R
 	}
 
 	if diags := g.applyConfigurationWithDiagnostics(ctx, d, rsConClient, instanceID, meta); len(diags) > 0 {
+		return appendGen2DiagnosticsErrorsThenWarnings(diags, warnings)
+	}
+
+	if diags := g.applyBackupsWithDiagnostics(d, rsConClient, meta); len(diags) > 0 {
 		return appendGen2DiagnosticsErrorsThenWarnings(diags, warnings)
 	}
 
