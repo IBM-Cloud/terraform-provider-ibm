@@ -73,9 +73,12 @@ func privateKMSURL(rawURL string) (string, error) {
 	return u.String(), nil
 }
 
-// Populate KP Client using info from schema
+// initKPClient returns a Key Protect client for the given instance, along with
+// the instance CRN. Use it for all Key Protect API/SDK calls in this package.
 //
-// returns the KP Client, instanceCRN, and err
+// If the resource sets endpoint_type to "private", the returned client is a
+// clone that targets the private endpoint. The shared session client is left
+// unchanged.
 func initKPClient(d *schema.ResourceData, meta interface{}, instanceID string) (kpAPI *kp.IbmKeyProtectApiV2, instanceCRN *string, err error) {
 	kpAPI, err = meta.(conns.ClientSession).KeyManagementAPI()
 	if err != nil {
@@ -140,6 +143,17 @@ func getPolicyRaw(ctx context.Context, api *kp.IbmKeyProtectApiV2, opts *kp.GetP
 	return raw, nil
 }
 
+// decodePolicies decodes the raw body from getPolicyRaw (GET /keys/{id}/policies)
+// into the key policy type that matches its resources. This is for key
+// policies only. For instance policies, see decodeInstancePolicies.
+//
+// The type depends on which policy fields every resource has:
+//   - all rotation only: GetKeyPoliciesOneOfGetKeyPolicyRotation
+//   - all dualAuthDelete only: GetKeyPoliciesOneOfGetKeyPolicyDualAuthDelete
+//   - mixed, or no resources: GetKeyPoliciesOneOfGetMultipleKeyPolicies
+//
+// Use this instead of kp.GetPolicy, which always decodes into the base type
+// and drops the "rotation" field.
 func decodePolicies(raw map[string]json.RawMessage) (kp.GetKeyPoliciesOneOfIntf, error) {
 	var res []map[string]json.RawMessage
 	if err := json.Unmarshal(raw["resources"], &res); err != nil {
