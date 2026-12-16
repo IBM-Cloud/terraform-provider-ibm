@@ -147,7 +147,12 @@ func resourceIbmBrsMigrationRead(context context.Context, d *schema.ResourceData
 
 	getMigrationOptions := &brsmigrationv1.GetMigrationOptions{}
 
-	getMigrationOptions.SetMigrationID(d.Id())
+	brsInstance, migrationID, err := brsMigrationInstanceAndID(d)
+	if err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration", "read", "sep-id-parts").GetDiag()
+	}
+	getMigrationOptions.SetBrsInstance(brsInstance)
+	getMigrationOptions.SetMigrationID(migrationID)
 
 	migration, response, err := brsMigrationClient.GetMigrationWithContext(context, getMigrationOptions)
 	if err != nil {
@@ -206,7 +211,12 @@ func resourceIbmBrsMigrationUpdate(context context.Context, d *schema.ResourceDa
 
 	updateMigrationOptions := &brsmigrationv1.UpdateMigrationOptions{}
 
-	updateMigrationOptions.SetMigrationID(d.Id())
+	brsInstance, migrationID, err := brsMigrationInstanceAndID(d)
+	if err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration", "update", "sep-id-parts").GetDiag()
+	}
+	updateMigrationOptions.SetBrsInstance(brsInstance)
+	updateMigrationOptions.SetMigrationID(migrationID)
 
 	hasChange := false
 
@@ -241,7 +251,12 @@ func resourceIbmBrsMigrationDelete(context context.Context, d *schema.ResourceDa
 
 	deleteMigrationOptions := &brsmigrationv1.DeleteMigrationOptions{}
 
-	deleteMigrationOptions.SetMigrationID(d.Id())
+	brsInstance, migrationID, err := brsMigrationInstanceAndID(d)
+	if err != nil {
+		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration", "delete", "sep-id-parts").GetDiag()
+	}
+	deleteMigrationOptions.SetBrsInstance(brsInstance)
+	deleteMigrationOptions.SetMigrationID(migrationID)
 
 	_, err = brsMigrationClient.DeleteMigrationWithContext(context, deleteMigrationOptions)
 	if err != nil {

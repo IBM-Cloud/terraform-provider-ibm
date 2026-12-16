@@ -281,14 +281,15 @@ func resourceIbmBrsMigrationWorkloadRunRead(context context.Context, d *schema.R
 
 	getWorkloadRunOptions := &brsmigrationv1.GetWorkloadRunOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 3)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload_run", "read", "sep-id-parts").GetDiag()
 	}
 
-	getWorkloadRunOptions.SetBrsInstance(parts[0])
-	getWorkloadRunOptions.SetMigrationID(parts[1])
-	getWorkloadRunOptions.SetWorkloadID(parts[2])
+	getWorkloadRunOptions.SetBrsInstance(brsInstance)
+	getWorkloadRunOptions.SetMigrationID(ids[0])
+	getWorkloadRunOptions.SetWorkloadID(ids[1])
+	getWorkloadRunOptions.SetRunID(ids[2])
 
 	workloadRun, response, err := brsMigrationClient.GetWorkloadRunWithContext(context, getWorkloadRunOptions)
 	if err != nil {
@@ -379,14 +380,15 @@ func resourceIbmBrsMigrationWorkloadRunDelete(context context.Context, d *schema
 
 	cancelWorkloadRunOptions := &brsmigrationv1.CancelWorkloadRunOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 3)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload_run", "delete", "sep-id-parts").GetDiag()
 	}
 
-	cancelWorkloadRunOptions.SetBrsInstance(parts[0])
-	cancelWorkloadRunOptions.SetMigrationID(parts[1])
-	cancelWorkloadRunOptions.SetWorkloadID(parts[2])
+	cancelWorkloadRunOptions.SetBrsInstance(brsInstance)
+	cancelWorkloadRunOptions.SetMigrationID(ids[0])
+	cancelWorkloadRunOptions.SetWorkloadID(ids[1])
+	cancelWorkloadRunOptions.SetRunID(ids[2])
 
 	_, err = brsMigrationClient.CancelWorkloadRunWithContext(context, cancelWorkloadRunOptions)
 	if err != nil {

@@ -274,13 +274,14 @@ func resourceIbmBrsMigrationDiscoverRead(context context.Context, d *schema.Reso
 
 	getDiscoverOptions := &brsmigrationv1.GetDiscoverOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 2)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_discover", "read", "sep-id-parts").GetDiag()
 	}
 
-	getDiscoverOptions.SetBrsInstance(parts[0])
-	getDiscoverOptions.SetMigrationID(parts[1])
+	getDiscoverOptions.SetBrsInstance(brsInstance)
+	getDiscoverOptions.SetMigrationID(ids[0])
+	getDiscoverOptions.SetJobID(ids[1])
 
 	discoverJob, response, err := brsMigrationClient.GetDiscoverWithContext(context, getDiscoverOptions)
 	if err != nil {
@@ -357,13 +358,14 @@ func resourceIbmBrsMigrationDiscoverDelete(context context.Context, d *schema.Re
 
 	cancelDiscoverOptions := &brsmigrationv1.CancelDiscoverOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 2)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_discover", "delete", "sep-id-parts").GetDiag()
 	}
 
-	cancelDiscoverOptions.SetBrsInstance(parts[0])
-	cancelDiscoverOptions.SetMigrationID(parts[1])
+	cancelDiscoverOptions.SetBrsInstance(brsInstance)
+	cancelDiscoverOptions.SetMigrationID(ids[0])
+	cancelDiscoverOptions.SetJobID(ids[1])
 
 	_, err = brsMigrationClient.CancelDiscoverWithContext(context, cancelDiscoverOptions)
 	if err != nil {

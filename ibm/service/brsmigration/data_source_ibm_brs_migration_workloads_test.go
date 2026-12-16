@@ -78,7 +78,6 @@ func testAccCheckIbmBrsMigrationWorkloadsDataSourceConfigBasic(workloadBrsInstan
 			brs_instance = "%s"
 			migration_id = "%s"
 			payloads {
-				id = "pl-c3d4e5f6-a7b8-9012-cdef-012345678901"
 				source_host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 				destination_host_id = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 				data_specs {
@@ -111,7 +110,6 @@ func testAccCheckIbmBrsMigrationWorkloadsDataSourceConfig(workloadBrsInstance st
 			migration_id = "%s"
 			name = "%s"
 			payloads {
-				id = "pl-c3d4e5f6-a7b8-9012-cdef-012345678901"
 				source_host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 				destination_host_id = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 				data_specs {

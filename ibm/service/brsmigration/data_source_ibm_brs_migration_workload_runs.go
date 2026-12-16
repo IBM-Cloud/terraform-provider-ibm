@@ -272,7 +272,9 @@ func DataSourceIbmBrsMigrationWorkloadRunsWorkloadRunToMap(model *brsmigrationv1
 	modelMap["id"] = *model.ID
 	modelMap["workload_id"] = *model.WorkloadID
 	modelMap["run_type"] = *model.RunType
-	modelMap["backup_type"] = *model.BackupType
+	if model.BackupType != nil {
+		modelMap["backup_type"] = *model.BackupType
+	}
 	modelMap["status"] = *model.Status
 	modelMap["started_at"] = model.StartedAt.String()
 	if model.CompletedAt != nil {

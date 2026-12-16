@@ -46,14 +46,17 @@ After your resource is created, you can read values from the listed arguments an
 
 ## Import
 
-You can import the `ibm_brs_migration` resource by using `id`. Migration project ID (uuid4 format).
+You can import the `ibm_brs_migration` resource by using `id`.
+The `id` property can be formed from `brs_instance` and `migration_id` in the following format:
 
 # Syntax
 <pre>
-$ terraform import ibm_brs_migration.brs_migration &lt;id&gt;
+$ terraform import ibm_brs_migration.brs_migration &lt;brs_instance&gt;/&lt;migration_id&gt;
 </pre>
+* `brs_instance`: A string. The BRS service instance ID (UUID) or full service instance CRN.
+* `migration_id`: A string in the format `a1b2c3d4-e5f6-7890-abcd-ef12345678ab`. The migration project ID (uuid4 format).
 
 # Example
 ```
-$ terraform import ibm_brs_migration.brs_migration a1b2c3d4-e5f6-7890-abcd-ef12345678ab
+$ terraform import ibm_brs_migration.brs_migration 00000000-0000-4000-8000-000000000001/a1b2c3d4-e5f6-7890-abcd-ef12345678ab
 ```

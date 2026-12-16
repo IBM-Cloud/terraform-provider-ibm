@@ -3889,6 +3889,7 @@ func (c *Config) ClientSession() (*clientSession, error) {
 	if session.brsMigrationClientErr == nil {
 		brsMigrationClientOptions := &brsmigrationv1.BrsMigrationV1Options{
 			Authenticator: authenticator,
+			URL:           EnvFallBack([]string{"IBMCLOUD_BRS_MIGRATION_API_ENDPOINT"}, ""),
 		}
 		session.brsMigrationClient, err = brsmigrationv1.NewBrsMigrationV1(brsMigrationClientOptions)
 		if err == nil {

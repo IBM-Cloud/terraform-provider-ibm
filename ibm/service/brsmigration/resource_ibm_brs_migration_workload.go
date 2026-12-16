@@ -60,8 +60,8 @@ func ResourceIbmBrsMigrationWorkload() *schema.Resource {
 					Schema: map[string]*schema.Schema{
 						"id": &schema.Schema{
 							Type:        schema.TypeString,
-							Required:    true,
-							Description: "Migration service payload ID (pl-{uuid4} format).",
+							Computed:    true,
+							Description: "Migration service payload ID (pl-{uuid4} format), assigned by the service.",
 						},
 						"source_host_id": &schema.Schema{
 							Type:        schema.TypeString,
@@ -747,14 +747,14 @@ func resourceIbmBrsMigrationWorkloadRead(context context.Context, d *schema.Reso
 
 	getWorkloadOptions := &brsmigrationv1.GetWorkloadOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 2)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload", "read", "sep-id-parts").GetDiag()
 	}
 
-	getWorkloadOptions.SetBrsInstance(parts[0])
-	getWorkloadOptions.SetMigrationID(parts[1])
-	getWorkloadOptions.SetWorkloadID(parts[2])
+	getWorkloadOptions.SetBrsInstance(brsInstance)
+	getWorkloadOptions.SetMigrationID(ids[0])
+	getWorkloadOptions.SetWorkloadID(ids[1])
 
 	workload, response, err := brsMigrationClient.GetWorkloadWithContext(context, getWorkloadOptions)
 	if err != nil {
@@ -849,14 +849,14 @@ func resourceIbmBrsMigrationWorkloadDelete(context context.Context, d *schema.Re
 
 	deleteWorkloadOptions := &brsmigrationv1.DeleteWorkloadOptions{}
 
-	parts, err := flex.SepIdParts(d.Id(), "/")
+	brsInstance, ids, err := splitBrsID(d.Id(), 2)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_brs_migration_workload", "delete", "sep-id-parts").GetDiag()
 	}
 
-	deleteWorkloadOptions.SetBrsInstance(parts[0])
-	deleteWorkloadOptions.SetMigrationID(parts[1])
-	deleteWorkloadOptions.SetWorkloadID(parts[2])
+	deleteWorkloadOptions.SetBrsInstance(brsInstance)
+	deleteWorkloadOptions.SetMigrationID(ids[0])
+	deleteWorkloadOptions.SetWorkloadID(ids[1])
 
 	_, err = brsMigrationClient.DeleteWorkloadWithContext(context, deleteWorkloadOptions)
 	if err != nil {

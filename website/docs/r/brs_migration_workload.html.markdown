@@ -18,7 +18,6 @@ resource "ibm_brs_migration_workload" "brs_migration_workload_instance" {
   migration_id = "a1b2c3d4-e5f6-7890-abcd-ef12345678ab"
   name = "prod-to-vpc-migration"
   payloads {
-		id = "pl-c3d4e5f6-a7b8-9012-cdef-012345678901"
 		source_host_id = "host-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 		destination_host_id = "host-b2c3d4e5-f6a7-8901-bcde-f01234567890"
 		data_specs {
@@ -74,7 +73,7 @@ Nested schema for **payloads**:
 			  * Constraints: Length must be `40` characters. The value must match regular expression `/^vol-[0-9a-f-]{36}$/`.
 	* `destination_host_id` - (Required, String) Migration service ID of the destination host.
 	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
-	* `id` - (Required, String) Migration service payload ID (pl-{uuid4} format).
+	* `id` - (String) Migration service payload ID (pl-{uuid4} format), assigned by the service.
 	  * Constraints: Length must be `39` characters. The value must match regular expression `/^pl-[0-9a-f-]{36}$/`.
 	* `source_host_id` - (Required, String) Migration service ID of the source host.
 	  * Constraints: Length must be `41` characters. The value must match regular expression `/^host-[0-9a-f-]{36}$/`.
