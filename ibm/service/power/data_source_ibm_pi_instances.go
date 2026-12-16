@@ -37,6 +37,11 @@ func DataSourceIBMPIInstances() *schema.Resource {
 				Description: "List of power virtual server instances for the respective cloud instance.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
+						Attr_AllowRemoteRestart: {
+							Computed:    true,
+							Description: "Indicates if the server allows server to be restarted from remote.",
+							Type:        schema.TypeBool,
+						},
 						Attr_CRN: {
 							Computed:    true,
 							Description: "The CRN of this resource.",
@@ -46,6 +51,44 @@ func DataSourceIBMPIInstances() *schema.Resource {
 							Computed:    true,
 							Description: "The dedicated host ID where the shared processor pool resides.",
 							Type:        schema.TypeString,
+						},
+						Attr_DefaultTrustedProfile: {
+							Description: "Default IAM trusted profile to use for this virtual server instance.",
+							Computed:    true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									Attr_Autolink: {
+										Computed:    true,
+										Description: "If set to true, the system will create a link to the specified trusted profile during server creation. Regardless of whether a link is created by the system or manually using the IAM Identity service, it will be automatically deleted when the server is deleted.",
+										Type:        schema.TypeBool,
+									},
+									Attr_Target: {
+										Description: "The target of the trusted profile.",
+										Computed:    true,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												Attr_CRN: {
+													Computed:    true,
+													Description: "The CRN for the trusted profile.",
+													Type:        schema.TypeString,
+												},
+												Attr_ID: {
+													Computed:    true,
+													Description: "Unique identifier for the trusted profile.",
+													Type:        schema.TypeString,
+												},
+												Attr_Name: {
+													Description: "name of the trusted profile.",
+													Optional:    true,
+													Type:        schema.TypeString,
+												},
+											},
+										},
+										Type: schema.TypeList,
+									},
+								},
+							},
+							Type: schema.TypeList,
 						},
 						Attr_EffectiveProcessorCompatibilityMode: {
 							Computed:    true,
@@ -62,6 +105,39 @@ func DataSourceIBMPIInstances() *schema.Resource {
 							Description: "The health of the instance.",
 							Type:        schema.TypeString,
 						},
+
+						// IBM i software licenses (computed; only meaningful for IBM i instances)
+						Attr_IBMiCSS: {
+							Computed:    true,
+							Description: "IBM i Cloud Storage Solution.",
+							Type:        schema.TypeBool,
+						},
+						Attr_IBMiPHA: {
+							Computed:    true,
+							Description: "IBM i Power High Availability.",
+							Type:        schema.TypeBool,
+						},
+						Attr_IBMiPHAFSM: {
+							Computed:    true,
+							Description: "IBM i PHA Full System Manager (FSM) license enabled.",
+							Type:        schema.TypeBool,
+						},
+						Attr_IBMiPHAFSMCount: {
+							Computed:    true,
+							Description: "Number of IBM i PHA FSM managed servers. 0 when FSM is disabled.",
+							Type:        schema.TypeInt,
+						},
+						Attr_IBMiRDS: {
+							Computed:    true,
+							Description: "IBM i Rational Dev Studio.",
+							Type:        schema.TypeBool,
+						},
+						Attr_IBMiRDSUsers: {
+							Computed:    true,
+							Description: "IBM i Rational Dev Studio number of user licenses.",
+							Type:        schema.TypeInt,
+						},
+
 						Attr_LicenseRepositoryCapacity: {
 							Computed:    true,
 							Description: "The VTL license repository capacity TiB value.",
@@ -86,6 +162,20 @@ func DataSourceIBMPIInstances() *schema.Resource {
 							Computed:    true,
 							Description: "The amount of memory that is allocated to the instance.",
 							Type:        schema.TypeFloat,
+						},
+						Attr_MetadataService: {
+							Computed:    true,
+							Description: "The metadata service configuration.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									Attr_Enabled: {
+										Computed:    true,
+										Description: "Indicates whether the metadata service endpoint will be available to the virtual server.",
+										Type:        schema.TypeBool,
+									},
+								},
+							},
+							Type: schema.TypeList,
 						},
 						Attr_MinMem: {
 							Computed:    true,
@@ -138,7 +228,7 @@ func DataSourceIBMPIInstances() *schema.Resource {
 									},
 									Attr_NetworkSecurityGroupIDs: {
 										Computed:    true,
-										Description: "IDs of the network necurity groups that the network interface is a member of.",
+										Description: "IDs of the network security groups that the network interface is a member of.",
 										Elem:        &schema.Schema{Type: schema.TypeString},
 										Type:        schema.TypeSet,
 									},
@@ -273,7 +363,6 @@ func DataSourceIBMPIInstances() *schema.Resource {
 
 func dataSourceIBMPIInstancesAllRead(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
 	sess, err := meta.(conns.ClientSession).IBMPISession()
-
 	if err != nil {
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("IBMPISession failed: %s", err.Error()), "ibm_pi_instances", "read")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
@@ -284,7 +373,6 @@ func dataSourceIBMPIInstancesAllRead(ctx context.Context, d *schema.ResourceData
 
 	powerC := instance.NewIBMPIInstanceClient(ctx, sess, cloudInstanceID)
 	powervmdata, err := powerC.GetAll()
-
 	if err != nil {
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetAll failed: %s", err.Error()), "ibm_pi_instances", "read")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
@@ -325,9 +413,11 @@ func flattenPvmInstances(list []*models.PVMInstanceReference, meta any) []map[st
 			Attr_Status:                              *i.Status,
 			Attr_StorageConnection:                   i.StorageConnection,
 			Attr_StoragePool:                         i.StoragePool,
-			Attr_StoragePoolAffinity:                 i.StoragePoolAffinity,
 			Attr_StorageType:                         i.StorageType,
 			Attr_VirtualCoresAssigned:                i.VirtualCores.Assigned,
+		}
+		if i.AllowRemoteRestart != nil {
+			l[Attr_AllowRemoteRestart] = i.AllowRemoteRestart
 		}
 
 		if i.Crn != "" {
@@ -347,8 +437,42 @@ func flattenPvmInstances(list []*models.PVMInstanceReference, meta any) []map[st
 			l[Attr_Fault] = flattenPvmInstanceFault(i.Fault)
 		}
 
+		if i.StoragePoolAffinity != nil {
+			l[Attr_StoragePoolAffinity] = i.StoragePoolAffinity
+		}
+
 		if i.VirtualSerialNumber != nil {
 			l[Attr_VirtualSerialNumber] = flattenVirtualSerialNumberToList(i.VirtualSerialNumber)
+		}
+
+		if i.DefaultTrustedProfile != nil {
+			l[Attr_DefaultTrustedProfile] = flattenDefaultTrustedProfile(i.DefaultTrustedProfile)
+		}
+
+		if i.MetadataService != nil {
+			l[Attr_MetadataService] = flattenMetadataService(i.MetadataService)
+		}
+		// --- IBM i software licenses (match singular DS semantics) ---
+		if i.SoftwareLicenses != nil {
+			// Set booleans directly (pointers are fine; same as singular DS)
+			l[Attr_IBMiCSS] = i.SoftwareLicenses.IbmiCSS
+			l[Attr_IBMiPHA] = i.SoftwareLicenses.IbmiPHA
+			l[Attr_IBMiPHAFSM] = i.SoftwareLicenses.IbmiPHAFSM
+			l[Attr_IBMiRDS] = i.SoftwareLicenses.IbmiRDS
+
+			// PHAFSM count: API may omit when disabled → set 0 explicitly
+			if i.SoftwareLicenses.IbmiPHAFSM != nil && *i.SoftwareLicenses.IbmiPHAFSM {
+				l[Attr_IBMiPHAFSMCount] = i.SoftwareLicenses.IbmiPHAFSMCount
+			} else {
+				l[Attr_IBMiPHAFSMCount] = 0
+			}
+
+			// RDS users: API may omit when disabled → set 0 explicitly
+			if i.SoftwareLicenses.IbmiRDS != nil && *i.SoftwareLicenses.IbmiRDS {
+				l[Attr_IBMiRDSUsers] = i.SoftwareLicenses.IbmiRDSUsers
+			} else {
+				l[Attr_IBMiRDSUsers] = 0
+			}
 		}
 
 		result = append(result, l)
@@ -395,4 +519,42 @@ func flattenPvmInstanceFault(fault *models.PVMInstanceFault) map[string]any {
 		faultMap[Attr_Message] = fault.Message
 	}
 	return faultMap
+}
+func flattenDefaultTrustedProfile(tp *models.TrustedProfile) []map[string]any {
+	if tp.Target == nil {
+		return nil
+	}
+	targetID := ""
+	if tp.Target.ID != nil {
+		targetID = *tp.Target.ID
+	}
+	targetCRN := ""
+	if tp.Target.Crn != nil {
+		targetCRN = *tp.Target.Crn
+	}
+	targetName := ""
+	if tp.Target.Name != nil {
+		targetName = *tp.Target.Crn
+	}
+	m := map[string]any{
+		Attr_Target: []map[string]any{{
+			Attr_ID:   targetID,
+			Attr_CRN:  targetCRN,
+			Attr_Name: targetName,
+		}},
+	}
+	if tp.Autolink != nil {
+		m[Attr_Autolink] = *tp.Autolink
+	}
+	return []map[string]any{m}
+}
+
+func flattenMetadataService(ms *models.MetadataService) []map[string]any {
+	result := make([]map[string]any, 1)
+	m := map[string]any{}
+	if ms.Enabled != nil {
+		m[Attr_Enabled] = *ms.Enabled
+	}
+	result[0] = m
+	return result
 }

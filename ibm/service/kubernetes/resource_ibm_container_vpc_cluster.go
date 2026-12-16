@@ -205,6 +205,14 @@ func ResourceIBMContainerVpcCluster() *schema.Resource {
 				Computed:    true,
 			},
 
+			"network_plugin": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The Container Network Interface (CNI) plugin for the cluster. Requires OpenShift >= 4.20. Supported values: 'Calico' (default), 'OVNKubernetes'",
+				Computed:    true,
+			},
+
 			"worker_count": {
 				Type:             schema.TypeInt,
 				Optional:         true,
@@ -228,6 +236,14 @@ func ResourceIBMContainerVpcCluster() *schema.Resource {
 				Computed:         true,
 				DiffSuppressFunc: flex.ApplyOnce,
 				Description:      "The operating system of the workers in the default worker pool.",
+			},
+
+			"offering": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"kubernetes", "openshift", "openshift-vs"}, false),
+				Description:  "The cluster offering type.",
 			},
 
 			"secondary_storage": {
@@ -314,6 +330,13 @@ func ResourceIBMContainerVpcCluster() *schema.Resource {
 				Optional:    true,
 				Default:     false,
 				Description: "Force the removal of a cluster and its persistent storage. Deleted data cannot be recovered",
+			},
+
+			"delete_openshift_registry_cos_bucket": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
+				Description: "Remove the COS bucket and the associated service key that holds the OpenShift registry backups on ROKS clusters",
 			},
 
 			flex.ResourceControllerURL: {
@@ -640,6 +663,16 @@ func resourceIBMContainerVpcClusterCreate(d *schema.ResourceData, meta interface
 		DisableOutboundTrafficProtection: disableOutboundTrafficProtection,
 	}
 
+	// Update params with CNI plugin option if provided
+	if v, ok := d.GetOk("network_plugin"); ok {
+		params.NetworkPlugin = v.(string)
+	}
+
+	// Update params with Offering option if provided
+	if v, ok := d.GetOk("offering"); ok {
+		params.Offering = v.(string)
+	}
+
 	// Update params with Entitlement option if provided
 	if v, ok := d.GetOk("entitlement"); ok {
 		params.DefaultWorkerPoolEntitlement = v.(string)
@@ -691,6 +724,17 @@ func resourceIBMContainerVpcClusterCreate(d *schema.ResourceData, meta interface
 }
 
 func resourceIBMContainerVpcClusterUpdate(d *schema.ResourceData, meta interface{}) error {
+
+	if d.HasChange("offering") && !d.IsNewResource() {
+		offeringBeforeChange, _ := d.GetChange("offering")
+		configValue := d.GetRawConfig().GetAttr("offering")
+
+		// Only throw an error if the user explicitly modified 'offering'
+		if configValue.AsString() != fmt.Sprintf("%v", offeringBeforeChange) {
+			return fmt.Errorf("[ERROR] Modifying the 'offering' field after cluster creation is currently unsupported.")
+		}
+
+	}
 
 	csClient, err := meta.(conns.ClientSession).VpcContainerAPI()
 	if err != nil {
@@ -919,6 +963,14 @@ func resourceIBMContainerVpcClusterUpdate(d *schema.ResourceData, meta interface
 		d.Set("force_delete_storage", forceDeleteStorage)
 	}
 
+	if d.HasChange("delete_openshift_registry_cos_bucket") {
+		var deleteRegistryBucket bool
+		if v, ok := d.GetOk("delete_openshift_registry_cos_bucket"); ok {
+			deleteRegistryBucket = v.(bool)
+		}
+		d.Set("delete_openshift_registry_cos_bucket", deleteRegistryBucket)
+	}
+
 	if d.HasChange("image_security_enforcement") && !d.IsNewResource() {
 		var imageSecurity bool
 		if v, ok := d.GetOk("image_security_enforcement"); ok {
@@ -986,6 +1038,8 @@ func resourceIBMContainerVpcClusterRead(d *schema.ResourceData, meta interface{}
 		d.Set("disable_public_service_endpoint", true)
 	}
 	d.Set("image_security_enforcement", cls.ImageSecurityEnabled)
+	d.Set("network_plugin", cls.NetworkPlugin)
+	d.Set("offering", cls.Offering)
 
 	tags, err := flex.GetTagsUsingCRN(meta, cls.CRN)
 	if err != nil {
@@ -1034,7 +1088,8 @@ func resourceIBMContainerVpcClusterDelete(d *schema.ResourceData, meta interface
 	}
 
 	forceDeleteStorage := d.Get("force_delete_storage").(bool)
-	err = csClient.Clusters().Delete(clusterID, targetEnv, forceDeleteStorage)
+	deleteRegistryBucket := d.Get("delete_openshift_registry_cos_bucket").(bool)
+	err = csClient.Clusters().Delete(clusterID, targetEnv, forceDeleteStorage, deleteRegistryBucket)
 	if err != nil {
 		return fmt.Errorf("[ERROR] Error deleting cluster: %s", err)
 	}

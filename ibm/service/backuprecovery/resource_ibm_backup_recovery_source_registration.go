@@ -223,8 +223,14 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 						},
 						"data_mover_image_location": &schema.Schema{
 							Type:        schema.TypeString,
-							Required:    true,
+							Optional:    true,
 							Description: "Specifies the datamover image location of Kubernetes source.",
+						},
+						"datamover_hostport_number": &schema.Schema{
+							Type:        schema.TypeInt,
+							Optional:    true,
+							Computed:    true,
+							Description: "Specifies the port number to use when using the HostPort model for datamover communication. If user specifies a port number, that value is set here. If no port number was specified by the user, the gflag controlled value is set here.",
 						},
 						"datamover_service_type": &schema.Schema{
 							Type:        schema.TypeString,
@@ -357,6 +363,11 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 							Optional:    true,
 							Description: "Specifies the velero image location of the Kubernetes source.",
 						},
+						"velero_kubevirt_plugin_image_location": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Specifies the velero kubevirt plugin image location of the Kubernetes source.",
+						},
 						"velero_openshift_plugin_image_location": &schema.Schema{
 							Type:        schema.TypeString,
 							Optional:    true,
@@ -418,10 +429,16 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 					},
 				},
 			},
+			"auto_protection_group_id": &schema.Schema{
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Id of the protection group created using auto protect config.",
+			},
 			"auto_proetction_group_id": &schema.Schema{
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "The user specified name for this source.",
+				Deprecated:  "Use auto_protection_group_id instead.",
+				Description: "Id of the protection group created using auto protect config.",
 			},
 			"source_id": &schema.Schema{
 				Type:        schema.TypeInt,
@@ -1336,6 +1353,7 @@ func suppressParameterDuringRefresh(k, o, n string, d *schema.ResourceData) bool
 			d.HasChange("kubernetes_params.0.resource_annotations") ||
 			d.HasChange("kubernetes_params.0.resource_labels") ||
 			d.HasChange("kubernetes_params.0.velero_openshift_plugin_image_location") ||
+			d.HasChange("kubernetes_params.0.velero_kubevirt_plugin_image_location") ||
 			d.HasChange("kubernetes_params.0.cohesity_dataprotect_plugin_image_location") ||
 			d.HasChange("kubernetes_params.0.velero_image_location") ||
 			d.HasChange("kubernetes_params.0.velero_aws_plugin_image_location") ||
@@ -1449,7 +1467,13 @@ func resourceIbmBackupRecoverySourceRegistrationCreate(context context.Context, 
 
 	if sourceRegistrationReponseParams.KubernetesParams != nil && sourceRegistrationReponseParams.KubernetesParams.AutoProtectConfig != nil && sourceRegistrationReponseParams.KubernetesParams.AutoProtectConfig.ProtectionGroupID != nil {
 
-		err := d.Set("auto_proetction_group_id", *sourceRegistrationReponseParams.KubernetesParams.AutoProtectConfig.ProtectionGroupID)
+		protectionGroupID := *sourceRegistrationReponseParams.KubernetesParams.AutoProtectConfig.ProtectionGroupID
+		if err := d.Set("auto_protection_group_id", protectionGroupID); err != nil {
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("RegisterProtectionSourceWithContext failed: %s", err.Error()), "ibm_backup_recovery_source_registration", "create")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
+		err := d.Set("auto_proetction_group_id", protectionGroupID)
 		if err != nil {
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("RegisterProtectionSourceWithContext failed: %s", err.Error()), "ibm_backup_recovery_source_registration", "create")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
@@ -1924,7 +1948,12 @@ func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesSourceRegistratio
 	if modelMap["cohesity_dataprotect_plugin_image_location"] != nil && modelMap["cohesity_dataprotect_plugin_image_location"].(string) != "" {
 		model.CohesityDataprotectPluginImageLocation = core.StringPtr(modelMap["cohesity_dataprotect_plugin_image_location"].(string))
 	}
-	model.DataMoverImageLocation = core.StringPtr(modelMap["data_mover_image_location"].(string))
+	if modelMap["data_mover_image_location"] != nil && modelMap["data_mover_image_location"].(string) != "" {
+		model.DataMoverImageLocation = core.StringPtr(modelMap["data_mover_image_location"].(string))
+	}
+	if modelMap["datamover_hostport_number"] != nil && modelMap["datamover_hostport_number"].(int) > 0 {
+		model.DatamoverHostportNumber = core.Int64Ptr(int64(modelMap["datamover_hostport_number"].(int)))
+	}
 	if modelMap["datamover_service_type"] != nil && modelMap["datamover_service_type"].(string) != "" {
 		model.DatamoverServiceType = core.StringPtr(modelMap["datamover_service_type"].(string))
 	}
@@ -1991,6 +2020,9 @@ func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesSourceRegistratio
 	}
 	if modelMap["velero_image_location"] != nil && modelMap["velero_image_location"].(string) != "" {
 		model.VeleroImageLocation = core.StringPtr(modelMap["velero_image_location"].(string))
+	}
+	if modelMap["velero_kubevirt_plugin_image_location"] != nil && modelMap["velero_kubevirt_plugin_image_location"].(string) != "" {
+		model.VeleroKubevirtPluginImageLocation = core.StringPtr(modelMap["velero_kubevirt_plugin_image_location"].(string))
 	}
 	if modelMap["velero_openshift_plugin_image_location"] != nil && modelMap["velero_openshift_plugin_image_location"].(string) != "" {
 		model.VeleroOpenshiftPluginImageLocation = core.StringPtr(modelMap["velero_openshift_plugin_image_location"].(string))
@@ -2165,6 +2197,9 @@ func ResourceIbmBackupRecoverySourceRegistrationKubernetesSourceRegistrationPara
 	if model.DataMoverImageLocation != nil {
 		modelMap["data_mover_image_location"] = *model.DataMoverImageLocation
 	}
+	if model.DatamoverHostportNumber != nil {
+		modelMap["datamover_hostport_number"] = flex.IntValue(model.DatamoverHostportNumber)
+	}
 	if model.DatamoverServiceType != nil {
 		modelMap["datamover_service_type"] = *model.DatamoverServiceType
 	}
@@ -2231,6 +2266,9 @@ func ResourceIbmBackupRecoverySourceRegistrationKubernetesSourceRegistrationPara
 	}
 	if model.VeleroImageLocation != nil {
 		modelMap["velero_image_location"] = *model.VeleroImageLocation
+	}
+	if model.VeleroKubevirtPluginImageLocation != nil {
+		modelMap["velero_kubevirt_plugin_image_location"] = *model.VeleroKubevirtPluginImageLocation
 	}
 	if model.VeleroOpenshiftPluginImageLocation != nil {
 		modelMap["velero_openshift_plugin_image_location"] = *model.VeleroOpenshiftPluginImageLocation

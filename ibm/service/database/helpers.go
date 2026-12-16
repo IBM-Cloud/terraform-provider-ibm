@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,13 +36,21 @@ const (
 	defaultMemberCount = 3
 
 	// Instance states - shared across Classic and Gen2
-	instanceStateRemoved               = "removed"
+	instanceStateRemoved = "removed"
+
+	// Database instance status constants
 	databaseInstanceSuccessStatus      = "active"
 	databaseInstanceProvisioningStatus = "provisioning"
 	databaseInstanceProgressStatus     = "in progress"
 	databaseInstanceInactiveStatus     = "inactive"
 	databaseInstanceFailStatus         = "failed"
 	databaseInstanceRemovedStatus      = "removed"
+
+	// Gen2 LastOperation.State constants (rc.ResourceInstanceLastOperation.State)
+	// These are the SDK-defined values from ResourceInstanceLastOperationState*Const.
+	gen2LastOperationSucceeded  = "succeeded"
+	gen2LastOperationInProgress = "in progress"
+	gen2LastOperationFailed     = "failed"
 
 	// Gen2 database operation keys
 	deploymentKind     = "deployment"
@@ -49,11 +59,33 @@ const (
 	resourcesKey       = "resources"
 	platformOptionsKey = "platform_options"
 	adminUserKey       = "adminuser"
+	autoScalingKey     = "auto_scaling"
 	allowlistKey       = "allowlist"
+	databaseUserType   = "database"
 )
 
 type TimeoutHelper struct {
 	Now time.Time
+}
+
+func sharedSetShardsInfo(d *schema.ResourceData, instance *rc.ResourceInstance) error {
+	service := d.Get("service").(string)
+	plan := d.Get("plan").(string)
+
+	if service != "databases-for-mongodb" || plan != "enterprise-sharding-gen2" {
+		return d.Set("shards", nil)
+	}
+
+	if instance == nil || instance.Extensions == nil {
+		return nil
+	}
+
+	// enterprise-sharding-gen2 stores shard data under "mongodbees" in extensions
+	shards := extractShardsFromExtensions(instance.Extensions)
+	if shards == 0 {
+		return nil
+	}
+	return d.Set("shards", shards)
 }
 
 // Allows mocking
@@ -136,9 +168,94 @@ func isAttrConfiguredInDiff(d *schema.ResourceDiff, k string) bool {
 	}
 }
 
+func isShardAttrConfiguredInDiff(d *schema.ResourceDiff, k string) bool {
+	v, ok := d.GetOkExists(k)
+	if !ok {
+		return false
+	}
+
+	if intVal, isInt := v.(int); isInt {
+		return intVal > 0
+	}
+	return false
+}
+
 func isGen2Plan(plan string) bool {
 	gen2Pattern := regexp.MustCompile(`-gen2($|-.+)`)
 	return gen2Pattern.MatchString(strings.ToLower(plan))
+}
+
+// instanceCRNFromCoupledBackupCRN extracts the source instance CRN from a
+// coupled backup CRN. Returns an error if the instance ID segment is missing.
+func instanceCRNFromCoupledBackupCRN(backupCRN string) (string, error) {
+	parts := strings.Split(backupCRN, ":")
+	if len(parts) < 8 || parts[7] == "" {
+		return "", fmt.Errorf("backup CRN does not contain instance ID and is not a decoupled backup")
+	}
+	return strings.Join(parts[:8], ":") + "::", nil
+}
+
+// validateGen2BackupCRN returns an error if backupCRN is a Classic backup;
+// Gen2 (decoupled) backups are allowed.
+func validateGen2BackupCRN(backupCRN string, meta interface{}) error {
+	if backupCRN == "" {
+		return nil
+	}
+
+	parts := strings.Split(backupCRN, ":")
+	if len(parts) < 10 {
+		return fmt.Errorf("invalid backup CRN format: expected 10 parts, got %d", len(parts))
+	}
+
+	// Check if it's a decoupled backup (databases-independent-backups)
+	serviceName := parts[4]
+	if serviceName == "databases-independent-backups" {
+		// Decoupled backup - ALLOWED
+		return nil
+	}
+
+	// It's a coupled backup - need to check if the source instance is Gen2
+	instanceCRN, err := instanceCRNFromCoupledBackupCRN(backupCRN)
+	if err != nil {
+		return err
+	}
+
+	// Get the instance to check its plan
+	rsConClient, err := meta.(conns.ClientSession).ResourceControllerV2API()
+	if err != nil {
+		return fmt.Errorf("failed to initialize resource controller client: %w", err)
+	}
+
+	instance, response, err := rsConClient.GetResourceInstance(&rc.GetResourceInstanceOptions{
+		ID: &instanceCRN,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to get backup source instance %s: %w (response: %v)", instanceCRN, err, response)
+	}
+
+	if instance.ResourcePlanID == nil {
+		return fmt.Errorf("backup source instance %s has no resource plan ID", instanceCRN)
+	}
+
+	// Get the plan name to check if it's Gen2
+	rsCatClient, err := meta.(conns.ClientSession).ResourceCatalogAPI()
+	if err != nil {
+		return fmt.Errorf("failed to initialize catalog client: %w", err)
+	}
+
+	rsCatRepo := rsCatClient.ResourceCatalog()
+	servicePlan, err := rsCatRepo.GetServicePlanName(*instance.ResourcePlanID)
+	if err != nil {
+		return fmt.Errorf("failed to get service plan for backup source instance: %w", err)
+	}
+
+	// Check if the plan is Gen2
+	if !isGen2Plan(servicePlan) {
+		return fmt.Errorf("backup_id references a Classic backup (plan: %s). Gen2 databases can only restore from Gen2 coupled backups or Gen2 decoupled backups. Please use a Gen2 backup CRN", servicePlan)
+	}
+
+	// Gen2 coupled backup - ALLOWED
+	return nil
 }
 
 // extractLocationFromCRN extracts the location (region) from an IBM Cloud CRN.
@@ -155,6 +272,38 @@ func extractLocationFromCRN(crn *string) (string, error) {
 	return parts[5], nil
 }
 
+// extractDeploymentIDFromCRN extracts the deployment ID from a catalog CRN.
+// Catalog CRN format: crn:v1:bluemix:public:globalcatalog::::deployment:deployment-id
+// Some callers may already provide the deployment ID directly.
+// Returns the deployment ID or an error if the input is invalid.
+func extractDeploymentIDFromCRN(catalogCRN string) (string, error) {
+	if catalogCRN == "" {
+		return "", fmt.Errorf("invalid catalog CRN format: empty CRN")
+	}
+
+	if !strings.HasPrefix(catalogCRN, "crn:") {
+		return catalogCRN, nil
+	}
+
+	// Split by "deployment:" to extract the deployment ID
+	parts := strings.Split(catalogCRN, "deployment:")
+	if len(parts) != 2 {
+		return "", fmt.Errorf("invalid catalog CRN format: expected exactly one 'deployment:' prefix")
+	}
+
+	deploymentID := parts[1]
+	if deploymentID == "" {
+		return "", fmt.Errorf("empty deployment ID in catalog CRN")
+	}
+
+	// Check for multiple deployment prefixes (invalid format)
+	if strings.Contains(deploymentID, "deployment:") {
+		return "", fmt.Errorf("invalid catalog CRN format: multiple 'deployment:' prefixes found")
+	}
+
+	return deploymentID, nil
+}
+
 // wrapAPIError wraps an API error with operation context and response details.
 // Provides consistent error formatting across API calls.
 func wrapAPIError(operation string, err error, response interface{}) error {
@@ -163,26 +312,37 @@ func wrapAPIError(operation string, err error, response interface{}) error {
 
 // Database service name prefixes mapped to their type keys
 var databaseServicePrefixes = map[string]string{
-	"databases-for-etcd":          "etcd",
-	"databases-for-postgresql":    "postgresql",
-	"databases-for-redis":         "redis",
-	"databases-for-elasticsearch": "elasticsearch",
-	"databases-for-mongodb":       "mongodb",
-	"messages-for-rabbitmq":       "rabbitmq",
-	"databases-for-mysql":         "mysql",
-	"databases-for-enterprisedb":  "enterprisedb",
+	"databases-for-etcd":           "etcd",
+	"databases-for-postgresql":     "postgresql",
+	"databases-for-redis":          "redis",
+	"databases-for-valkey":         "valkey",
+	"databases-for-valkey-cdp-dev": "valkey",
+	"databases-for-elasticsearch":  "elasticsearch",
+	"databases-for-mongodb":        "mongodb",
+	"messages-for-rabbitmq":        "rabbitmq",
+	"databases-for-mysql":          "mysql",
+	"databases-for-enterprisedb":   "enterprisedb",
 }
 
 // getDatabaseTypeFromResourceID maps the resource ID or service name to the database type key.
 // Used in extensions for Gen2 and in parameters structure.
 // Returns an empty string if the resource ID doesn't match any known database service.
-func getDatabaseTypeFromResourceID(resourceID string) string {
-	for prefix, dbType := range databaseServicePrefixes {
+// For enterprise-sharding-gen2 MongoDB, returns "mongodbees" instead of "mongodb".
+func getDatabaseTypeFromResourceID(resourceID string, plan string) string {
+	dbType := ""
+	for prefix, t := range databaseServicePrefixes {
 		if strings.HasPrefix(resourceID, prefix) {
-			return dbType
+			dbType = t
+			break
 		}
 	}
-	return ""
+	if dbType == "" {
+		return ""
+	}
+	if plan == "enterprise-sharding-gen2" && dbType == "mongodb" {
+		return "mongodbees"
+	}
+	return dbType
 }
 
 // expandPlatformOptionsFromRCExtension extracts platform options from instance extensions for Gen2.
@@ -217,11 +377,11 @@ func expandPlatformOptionsFromRCExtension(extensions map[string]interface{}) []m
 // flattenIcdGroupsFromInstanceAndCatalog creates groups data from instance extensions and global catalog metadata for Gen2.
 // It combines actual allocation values from the instance with metadata constraints from the catalog.
 // Returns a slice of group configurations including memory, CPU, disk, and host flavor information.
-func flattenIcdGroupsFromInstanceAndCatalog(instance map[string]interface{}, catalogResources []interface{}, resourceID string) []map[string]interface{} {
+func flattenIcdGroupsFromInstanceAndCatalog(instance map[string]interface{}, catalogResources []interface{}, resourceID string, plan string) []map[string]interface{} {
 	groups := make([]map[string]interface{}, 0, len(catalogResources))
 
 	// Extract allocation values from instance extensions
-	allocations := extractDatabaseAllocations(instance, resourceID)
+	allocations := extractDatabaseAllocations(instance, resourceID, plan)
 
 	// Process catalog resources to build group configurations
 	for _, resource := range catalogResources {
@@ -241,12 +401,13 @@ func flattenIcdGroupsFromInstanceAndCatalog(instance map[string]interface{}, cat
 		}
 
 		group := map[string]interface{}{
-			"group_id":    groupID,
-			"count":       count,
-			"memory":      buildMemoryConfig(resourceMap, allocations.memoryGB),
-			"cpu":         buildCPUConfig(resourceMap, allocations.cpuCount),
-			"disk":        buildDiskConfig(resourceMap, allocations.storageGB),
-			"host_flavor": buildHostFlavorConfig(allocations.hostFlavorID),
+			"group_id":     groupID,
+			"count":        count,
+			"memory":       buildMemoryConfig(resourceMap, allocations.memoryGB),
+			"cpu":          buildCPUConfig(resourceMap, allocations.cpuCount),
+			"disk":         buildDiskConfig(resourceMap, allocations.storageGB),
+			"host_flavor":  buildHostFlavorConfig(allocations.hostFlavorID),
+			"member_zones": allocations.memberZones,
 		}
 		groups = append(groups, group)
 	}
@@ -261,14 +422,16 @@ type databaseAllocations struct {
 	memoryGB     float64
 	storageGB    float64
 	members      int64
+	memberZones  []string
+	shards       int64
 	hostFlavorID string
 }
 
 // extractDatabaseAllocations extracts allocation values from instance extensions for a specific database type
-func extractDatabaseAllocations(instance map[string]interface{}, resourceID string) databaseAllocations {
+func extractDatabaseAllocations(instance map[string]interface{}, resourceID string, plan string) databaseAllocations {
 	var alloc databaseAllocations
 
-	dbType := getDatabaseTypeFromResourceID(resourceID)
+	dbType := getDatabaseTypeFromResourceID(resourceID, plan)
 	if dbType == "" {
 		return alloc
 	}
@@ -280,7 +443,13 @@ func extractDatabaseAllocations(instance map[string]interface{}, resourceID stri
 
 	dbTypeData, ok := dataservices[dbType].(map[string]interface{})
 	if !ok {
-		return alloc
+		// enterprise-sharding-gen2 stores data under "mongodbees" instead of "mongodb"
+		if dbType == "mongodb" {
+			dbTypeData, ok = dataservices["mongodbees"].(map[string]interface{})
+		}
+		if !ok {
+			return alloc
+		}
 	}
 
 	if mem, ok := dbTypeData["memory_gb"].(float64); ok {
@@ -295,11 +464,43 @@ func extractDatabaseAllocations(instance map[string]interface{}, resourceID stri
 	if m, ok := dbTypeData["members"].(float64); ok {
 		alloc.members = int64(m)
 	}
+	if s, ok := dbTypeData["shards"].(float64); ok {
+		alloc.shards = int64(s)
+	}
 	if flavor, ok := dbTypeData["host_flavor"].(string); ok {
 		alloc.hostFlavorID = flavor
 	}
+	if zonesRaw, ok := dbTypeData["member_zones"].([]interface{}); ok {
+		alloc.memberZones = stringsFromInterfaceSlice(zonesRaw)
+	}
 
 	return alloc
+}
+
+func extractShardsFromExtensions(extensions map[string]interface{}) int {
+
+	dataservices, ok := extensions[dataservicesKey].(map[string]interface{})
+	if !ok {
+		return 0
+	}
+
+	dbTypeData, ok := dataservices["mongodbees"].(map[string]interface{})
+	if !ok {
+		return 0
+	}
+
+	shards, ok := dbTypeData["shards"]
+	if !ok {
+		return 0
+	}
+
+	switch v := shards.(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
 }
 
 // buildMemoryConfig creates memory configuration from catalog metadata and actual allocation
@@ -373,31 +574,20 @@ func buildHostFlavorConfig(hostFlavorID string) []map[string]interface{} {
 	return []map[string]interface{}{hostflavor}
 }
 
-// extractDeploymentIDFromCRN extracts the deployment ID from a catalog CRN.
-func extractDeploymentIDFromCRN(catalogCRN string) (string, error) {
-	// Split by "deployment:" to get the deployment ID
-	parts := strings.Split(catalogCRN, "deployment:")
-	if len(parts) != 2 {
-		return "", fmt.Errorf("invalid catalog CRN format: %s", catalogCRN)
-	}
-	deploymentID := strings.TrimSpace(parts[1])
-	if deploymentID == "" {
-		return "", fmt.Errorf("empty deployment ID in catalog CRN: %s", catalogCRN)
-	}
-	return deploymentID, nil
-}
-
-// getInitialNodeCountGen2 retrieves the default member count for Gen2 plans from Global Catalog.
-// Returns the member count from the catalog metadata, or a default value of 3 if not found.
-func getInitialNodeCountGen2(catalogCRN string, meta interface{}) (int, error) {
+// getInitialNodeCountGen2 retrieves the default member count for a Gen2 deployment from Global Catalog.
+// The input may be either a deployment catalog CRN or a deployment ID.
+// Returns the member count from the catalog metadata, or a default value if not found.
+// If the deployment reference is not a valid Global Catalog entry ID in the current environment,
+// fall back to the provider default instead of failing create.
+func getInitialNodeCountGen2(deploymentRef string, meta interface{}) (int, error) {
 	globalClient, err := meta.(conns.ClientSession).GlobalCatalogV1API()
 	if err != nil {
 		return 0, fmt.Errorf("failed to get global catalog client: %w", err)
 	}
 
-	deploymentID, err := extractDeploymentIDFromCRN(catalogCRN)
+	deploymentID, err := extractDeploymentIDFromCRN(deploymentRef)
 	if err != nil {
-		return 0, fmt.Errorf("failed to extract deployment ID from catalog CRN: %w", err)
+		return 0, fmt.Errorf("failed to normalize deployment reference: %w", err)
 	}
 
 	options := &globalcatalogv1.GetCatalogEntryOptions{
@@ -406,7 +596,8 @@ func getInitialNodeCountGen2(catalogCRN string, meta interface{}) (int, error) {
 
 	deployment, _, err := globalClient.GetCatalogEntry(options)
 	if err != nil {
-		return 0, fmt.Errorf("error retrieving deployment catalog entry: %w", err)
+		log.Printf("[WARN] Unable to retrieve Gen2 deployment catalog entry %q, using default member count %d: %v", deploymentID, defaultMemberCount, err)
+		return defaultMemberCount, nil
 	}
 
 	// Extract member count from deployment metadata
@@ -452,12 +643,12 @@ func extractMemberCountFromMetadata(deployment *globalcatalogv1.CatalogEntry) in
 
 // extractVersionFromExtensions extracts the database version from instance extensions.
 // Returns an empty string if the version cannot be found.
-func extractVersionFromExtensions(extensions map[string]interface{}, resourceID string) string {
+func extractVersionFromExtensions(extensions map[string]interface{}, resourceID string, plan string) string {
 	if extensions == nil {
 		return ""
 	}
 
-	dbType := getDatabaseTypeFromResourceID(resourceID)
+	dbType := getDatabaseTypeFromResourceID(resourceID, plan)
 	if dbType == "" {
 		return ""
 	}
@@ -532,6 +723,42 @@ func getResourceManagerClient(meta interface{}) (interface{}, error) {
 		return nil, fmt.Errorf("failed to get resource manager client: %w", err)
 	}
 	return client, nil
+}
+
+// setTagsWithLogging retrieves and sets tags for a resource, logging errors instead of failing.
+// Returns error only for critical failures, logs warnings for non-critical issues.
+func setTagsWithLogging(d *schema.ResourceData, crn string, meta interface{}) error {
+	tags, err := flex.GetTagsUsingCRN(meta, crn)
+	if err != nil {
+		log.Printf("[WARN] Failed to retrieve tags for resource %s: %v", crn, err)
+	}
+	return d.Set("tags", tags)
+}
+
+// buildResourceControllerURL constructs the resource controller URL for a given CRN.
+// Standardizes URL building across resources and data sources.
+func buildResourceControllerURL(meta interface{}, crn string) (string, error) {
+	rcontroller, err := flex.GetBaseController(meta)
+	if err != nil {
+		return "", fmt.Errorf("failed to get base controller: %w", err)
+	}
+	return rcontroller + "/services/" + url.QueryEscape(crn), nil
+}
+
+// setResourceControllerAttributes sets common flex resource controller attributes.
+// Reduces duplication of setting name, CRN, status, and controller URL.
+func setResourceControllerAttributes(d *schema.ResourceData, name, crn, state string, meta interface{}) error {
+	d.Set(flex.ResourceName, name)
+	d.Set(flex.ResourceCRN, crn)
+	d.Set(flex.ResourceStatus, state)
+
+	controllerURL, err := buildResourceControllerURL(meta, crn)
+	if err != nil {
+		return err
+	}
+	d.Set(flex.ResourceControllerURL, controllerURL)
+
+	return nil
 }
 
 // setGen2BasicAttributes sets basic instance attributes including tags, name, status, location, and resource controller attributes.
@@ -650,7 +877,8 @@ func setGen2VersionInfo(d *schema.ResourceData, instance *rc.ResourceInstance, i
 	// Extract version from instance.Extensions based on database type
 	version := ""
 	if instance.Extensions != nil && instance.ResourceID != nil {
-		version = extractVersionFromExtensions(instance.Extensions, *instance.ResourceID)
+		plan, _ := d.Get("plan").(string)
+		version = extractVersionFromExtensions(instance.Extensions, *instance.ResourceID, plan)
 	}
 	d.Set(versionKey, version)
 
@@ -703,7 +931,8 @@ func setGen2GroupsInfo(d *schema.ResourceData, instance *rc.ResourceInstance, me
 
 	// Flatten groups using instance extensions and catalog metadata
 	if instance.Extensions != nil && len(catalogResources) > 0 && instance.ResourceID != nil {
-		d.Set("groups", flattenIcdGroupsFromInstanceAndCatalog(instance.Extensions, catalogResources, *instance.ResourceID))
+		plan, _ := d.Get("plan").(string)
+		d.Set("groups", flattenIcdGroupsFromInstanceAndCatalog(instance.Extensions, catalogResources, *instance.ResourceID, plan))
 	}
 
 	return nil
@@ -715,12 +944,466 @@ func setGen2GroupsInfo(d *schema.ResourceData, instance *rc.ResourceInstance, me
 // to avoid drift detection when users have these in their configuration.
 // This function is shared between data source and resource implementations.
 func clearGen2UnsupportedAttributes(d *schema.ResourceData) {
+	// Admin user is not supported in Gen2 (no default admin user)
+	d.Set("adminuser", nil)
+
+	// Admin password is not supported in Gen2
+	d.Set("adminpassword", nil)
+
 	// Allowlist is not supported in Gen2
 	d.Set(allowlistKey, nil)
 
 	// Users management is not supported in Gen2 (use ibm_resource_key instead)
 	d.Set("users", nil)
 
+	// Auto scaling is not supported in Gen2
+	d.Set("auto_scaling", nil)
+
 	// Configuration schema is not supported in Gen2
 	d.Set("configuration_schema", nil)
+
+	// Note: backup_encryption_key_crn within platform_options is also not supported in Gen2,
+	// but platform_options is handled by the data source implementation which only sets
+	// disk_encryption_key_crn for Gen2 instances
+}
+
+const s2sAuthWarningHeader = "Database backup authorization required"
+const s2sAuthWarningDetail = "This database uses Independent Backups.\n" +
+	"Existing backups remain available for 30 days from their creation date. " +
+	"Backup creation and management are unavailable until the required service authorization is completed.\n" +
+	"Complete the required service authorization to enable backup operations.\n\n" +
+	"To configure the required IAM service authorization, please refer to the documentation below: \n" +
+	"https://cloud.ibm.com/docs/cloud-databases-gen2?topic=cloud-databases-gen2-iam&interface=ui#s2s-authorization-backups"
+
+// s2sAuthWarning is a sentinel error that the datasource router converts to a diag.Warning.
+type s2sAuthWarning struct{}
+
+func (s *s2sAuthWarning) Error() string { return s2sAuthWarningHeader }
+
+// hasIndependentBackups reports whether the instance extensions indicate that
+// the instance is using Independent Backups.  This is determined by the presence
+// of a non-nil "backups" object inside extensions["dataservices"].
+// The S2S authorization check is only meaningful for instances that use
+// Independent Backups, so callers should gate checkS2SAuthorization on this.
+func hasIndependentBackups(extensions map[string]interface{}) bool {
+	if extensions == nil {
+		return false
+	}
+	dataservices, ok := extensions["dataservices"].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	backups, exists := dataservices["backups"]
+	return exists && backups != nil
+}
+
+// checkS2SAuthorization returns true only when both "independent_backups" and
+// "resource_group" authorizations are present and truthy in the RC extensions map.
+// The authorizations are nested under extensions["dataservices"]["authorizations"].
+func checkS2SAuthorization(extensions map[string]interface{}) bool {
+	if extensions == nil {
+		return false
+	}
+	dataservices, ok := extensions["dataservices"].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	authsRaw, exists := dataservices["authorizations"]
+	if !exists || authsRaw == nil {
+		return false
+	}
+	auths, ok := authsRaw.(map[string]interface{})
+	if !ok || len(auths) == 0 {
+		return false
+	}
+	return isTruthy(auths["independent_backups"]) && isTruthy(auths["resource_group"])
+}
+
+// isTruthy returns true if v is the boolean true or the string "true".
+func isTruthy(v interface{}) bool {
+	switch val := v.(type) {
+	case bool:
+		return val
+	case string:
+		return val == "true"
+	}
+	return false
+}
+
+const (
+	backupsPreservePath = "backups.0.preserve"
+	backupsCopyPath     = "backups.0.automatic_backups.0.copy.0"
+	backupsRetentionKey = "backups.0.retention"
+)
+
+// parseBackupsRetention converts an API retention value to a string format (e.g. "30d").
+// It accepts a duration string such as "45d" or a plain number (JSON numbers decode as float64).
+func parseBackupsRetention(v interface{}) (string, bool) {
+	switch val := v.(type) {
+	case string:
+		if val != "" {
+			return val, true
+		}
+	case float64:
+		return fmt.Sprintf("%dd", int(val)), true
+	case int:
+		return fmt.Sprintf("%dd", val), true
+	}
+	return "", false
+}
+
+// suppressBackupsTargetReorder hides diffs on backups copy targets when the configured regions are
+// the same as the stored ones in a different order. target is a list (a set cannot be planned with
+// attribute syntax and Computed), so order must not cause a diff on every plan.
+func suppressBackupsTargetReorder(_, _, _ string, d *schema.ResourceData) bool {
+	oldRaw, newRaw := d.GetChange(backupsCopyPath + ".target")
+	oldList, _ := oldRaw.([]interface{})
+	newList, _ := newRaw.([]interface{})
+	if len(oldList) == 0 || len(oldList) != len(newList) {
+		return false
+	}
+	regions := func(list []interface{}) []string {
+		out := make([]string, 0, len(list))
+		for _, raw := range list {
+			m, _ := raw.(map[string]interface{})
+			region, _ := m["region"].(string)
+			out = append(out, region)
+		}
+		sort.Strings(out)
+		return out
+	}
+	return reflect.DeepEqual(regions(oldList), regions(newList))
+}
+
+// isBackupsConfigured reports whether a backups block is present in the resource data.
+func isBackupsConfigured(d interface{ Get(string) interface{} }) bool {
+	list, ok := d.Get("backups").([]interface{})
+	return ok && len(list) > 0
+}
+
+// buildBackupsConfig builds the backups payload. When onlyChanged is true (update),
+// only changed fields are included to avoid overwriting settings managed outside Terraform.
+func buildBackupsConfig(d *schema.ResourceData, onlyChanged bool) map[string]interface{} {
+	if !isBackupsConfigured(d) {
+		return nil
+	}
+	include := func(path string) bool {
+		return !onlyChanged || d.HasChange(path)
+	}
+
+	backups := map[string]interface{}{}
+
+	if v, ok := d.GetOk(backupsRetentionKey); ok && include(backupsRetentionKey) {
+		backups["retention"] = v.(string)
+	}
+
+	if v, ok := d.GetOkExists(backupsPreservePath); ok && include(backupsPreservePath) {
+		backups["preserve"] = v.(bool)
+	}
+
+	copyCfg := map[string]interface{}{}
+	copyEnabled := true
+	if v, ok := d.GetOkExists(backupsCopyPath + ".enabled"); ok {
+		copyEnabled = v.(bool)
+		if include(backupsCopyPath + ".enabled") {
+			copyCfg["enabled"] = copyEnabled
+		}
+	}
+	// Targets are retained from state (Computed) when removed from HCL, so they
+	// must not be sent when copies are disabled.
+	if v, ok := d.GetOk(backupsCopyPath + ".target"); ok && copyEnabled && include(backupsCopyPath+".target") {
+		var targets []interface{}
+		for _, raw := range v.([]interface{}) {
+			if target, ok := raw.(map[string]interface{}); ok {
+				if region, _ := target["region"].(string); region != "" {
+					targets = append(targets, map[string]interface{}{"region": region})
+				}
+			}
+		}
+		// Sort so the payload is deterministic regardless of config order.
+		sort.Slice(targets, func(i, j int) bool {
+			return targets[i].(map[string]interface{})["region"].(string) < targets[j].(map[string]interface{})["region"].(string)
+		})
+		if len(targets) > 0 {
+			copyCfg["target"] = targets
+		}
+	}
+	if len(copyCfg) > 0 {
+		backups["automatic_backups"] = map[string]interface{}{"copy": copyCfg}
+	}
+
+	if len(backups) == 0 {
+		return nil
+	}
+	return backups
+}
+
+// flattenBackupsFromExtensions maps the backups object from instance extensions into the backups schema block.
+func flattenBackupsFromExtensions(extensions map[string]interface{}) []interface{} {
+	if extensions == nil {
+		return nil
+	}
+	dataservices, ok := extensions[dataservicesKey].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	backups, ok := dataservices["backups"].(map[string]interface{})
+	if !ok || backups == nil {
+		return nil
+	}
+
+	result := map[string]interface{}{}
+
+	if ret, ok := parseBackupsRetention(backups["retention"]); ok {
+		result["retention"] = ret
+	}
+
+	if v, exists := backups["preserve"]; exists && v != nil {
+		result["preserve"] = isTruthy(v)
+	}
+
+	if auto, ok := backups["automatic_backups"].(map[string]interface{}); ok {
+		if cp, ok := auto["copy"].(map[string]interface{}); ok {
+			copyBlock := map[string]interface{}{"target": []interface{}{}}
+			if v, exists := cp["enabled"]; exists && v != nil {
+				copyBlock["enabled"] = isTruthy(v)
+			}
+			if rawTargets, ok := cp["target"].([]interface{}); ok {
+				for _, rt := range rawTargets {
+					if t, ok := rt.(map[string]interface{}); ok {
+						if region, _ := t["region"].(string); region != "" {
+							copyBlock["target"] = append(copyBlock["target"].([]interface{}), map[string]interface{}{"region": region})
+						}
+					}
+				}
+			}
+			result["automatic_backups"] = []interface{}{
+				map[string]interface{}{"copy": []interface{}{copyBlock}},
+			}
+		}
+	}
+
+	return []interface{}{result}
+}
+
+// getInstancesNext extracts the "next_url" query parameter from the URL returned
+// in a paginated Resource Controller list response's NextURL field, so it can be
+// used as the "start" token for the next page request. Returns an empty string,
+// with no error, when next is nil (i.e. there is no further page).
+func getInstancesNext(next *string) (string, error) {
+	if next == nil {
+		return "", nil
+	}
+	u, err := url.Parse(*next)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	return q.Get("next_url"), nil
+}
+
+// extractGen2BackupExtensions reads the source deployment CRN and backup type
+// from a Gen2 backup instance's Extensions["dataservices"]["backup"] block.
+// Both return values are empty strings if extensions is nil or the expected
+// structure is missing.
+func extractGen2BackupExtensions(extensions map[string]interface{}) (sourceDataServiceCRN string, backupType string) {
+	if extensions == nil {
+		return
+	}
+	dataservices, ok := extensions["dataservices"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	backupData, ok := dataservices["backup"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	if v, ok := backupData["source_data_service_crn"].(string); ok {
+		sourceDataServiceCRN = v
+	}
+	if v, ok := backupData["type"].(string); ok {
+		backupType = v
+	}
+	return
+}
+
+// validateMemberZones checks that member_zones has allocation_count=1 and exactly one zone.
+func validateMemberZones(zones []string, memberCount int) error {
+	if memberCount != 1 {
+		return fmt.Errorf(
+			"Invalid group configuration: member_zones requires allocation_count = 1, but %d was provided.\n"+
+				"To deploy a single member in a specific availability zone, set:\n"+
+				"  members {\n"+
+				"    allocation_count = 1\n"+
+				"    member_zones     = [\"<zone>\"]\n"+
+				"  }",
+			memberCount,
+		)
+	}
+	if len(zones) != 1 {
+		quoted := make([]string, 0, len(zones))
+		for _, z := range zones {
+			quoted = append(quoted, fmt.Sprintf("%q", z))
+		}
+		return fmt.Errorf(
+			"Invalid group configuration: member_zones must contain exactly one availability zone, but %d were provided [%s].\n"+
+				"Please specify a single availability zone.",
+			len(zones),
+			strings.Join(quoted, ", "),
+		)
+	}
+	return nil
+}
+
+// stringsFromInterfaceSlice converts []interface{} to []string, skipping non-string elements.
+func stringsFromInterfaceSlice(in []interface{}) []string {
+	out := make([]string, 0, len(in))
+	for _, v := range in {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// memberZonesInRawConfig calls fn for each group that has member_zones set in the raw config.
+func memberZonesInRawConfig(d *schema.ResourceDiff, fn func(zones []string, allocationCount int) error) error {
+	raw := d.GetRawConfig()
+	if raw.IsNull() || !raw.IsKnown() {
+		return nil
+	}
+	groupsVal := raw.GetAttr("group")
+	if groupsVal.IsNull() || !groupsVal.IsKnown() {
+		return nil
+	}
+	it := groupsVal.ElementIterator()
+	for it.Next() {
+		_, groupVal := it.Element()
+		if groupVal.IsNull() || !groupVal.IsKnown() {
+			continue
+		}
+		membersVal := groupVal.GetAttr("members")
+		if membersVal.IsNull() || !membersVal.IsKnown() || membersVal.LengthInt() == 0 {
+			continue
+		}
+		mit := membersVal.ElementIterator()
+		if !mit.Next() {
+			continue
+		}
+		_, memberVal := mit.Element() // first (only) element
+		if memberVal.IsNull() || !memberVal.IsKnown() {
+			continue
+		}
+		zonesVal := memberVal.GetAttr("member_zones")
+		if zonesVal.IsNull() || !zonesVal.IsKnown() || zonesVal.LengthInt() == 0 {
+			continue
+		}
+		var zones []string
+		zit := zonesVal.ElementIterator()
+		for zit.Next() {
+			_, zv := zit.Element()
+			if !zv.IsNull() && zv.IsKnown() {
+				zones = append(zones, zv.AsString())
+			}
+		}
+		allocationCount := 0
+		allocVal := memberVal.GetAttr("allocation_count")
+		if !allocVal.IsNull() && allocVal.IsKnown() {
+			n, _ := allocVal.AsBigFloat().Int64()
+			allocationCount = int(n)
+		}
+		if err := fn(zones, allocationCount); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// gen2GetOperationDescription extracts a human-readable description from the instance's last operation or state.
+func gen2GetOperationDescription(instance *rc.ResourceInstance) string {
+	if instance.LastOperation != nil {
+		if instance.LastOperation.Description != nil && *instance.LastOperation.Description != "" {
+			return *instance.LastOperation.Description
+		}
+		if instance.LastOperation.Type != nil && *instance.LastOperation.Type != "" {
+			return fmt.Sprintf("Operation: %s", *instance.LastOperation.Type)
+		}
+	}
+
+	if instance.State != nil {
+		return fmt.Sprintf("Instance state: %s", *instance.State)
+	}
+
+	return "Gen2 database instance operation"
+}
+
+// gen2MapStateToStatus converts Resource Controller instance state to task status.
+// Maps Gen2 instance states to standardized task statuses for consistency with classic databases.
+func gen2MapStateToStatus(instance *rc.ResourceInstance) string {
+	if instance.State == nil {
+		// Instance state is not available
+		return "unknown"
+	}
+
+	state := *instance.State
+	switch state {
+	case "active":
+		// Instance is fully provisioned and operational
+		return "completed"
+	case "provisioning", "in progress":
+		// Instance is being created or an operation is in progress
+		return "running"
+	case "removed":
+		// Instance has been deleted, operation is complete
+		return "completed"
+	default:
+		// Return the original state for any unmapped states
+		return state
+	}
+}
+
+// gen2CalculateProgress estimates task completion percentage based on instance state.
+// Note: RC API doesn't provide granular progress data, so these are approximations.
+func gen2CalculateProgress(instance *rc.ResourceInstance) int {
+	if instance.State == nil {
+		// No state information available
+		return 0
+	}
+
+	state := *instance.State
+	switch state {
+	case "active":
+		// Instance is fully provisioned and operational - 100% complete
+		return 100
+	case "provisioning":
+		// Instance is being created - estimated at 50% (midpoint of provisioning process)
+		// Note: Actual progress may vary; RC API doesn't provide granular progress data
+		return 50
+	case "in progress":
+		// Operation is in progress - estimated at 75% (nearing completion)
+		// Note: This is an approximation as RC API doesn't provide actual progress percentage
+		return 75
+	case "failed", "removed":
+		// Operation has completed (either failed or instance removed) - 100% done
+		return 100
+	case "inactive":
+		// Instance is stopped/suspended - no progress (0%)
+		return 0
+	default:
+		// Unknown state - assume no progress
+		return 0
+	}
+}
+
+// gen2GetOperationTime returns the most recent timestamp for the instance operation.
+// Prefers UpdatedAt over CreatedAt, falls back to current time if neither is available.
+func gen2GetOperationTime(instance *rc.ResourceInstance) string {
+	if instance.UpdatedAt != nil {
+		return flex.DateTimeToString(instance.UpdatedAt)
+	}
+	if instance.CreatedAt != nil {
+		return flex.DateTimeToString(instance.CreatedAt)
+	}
+
+	return time.Now().UTC().Format(time.RFC3339)
 }

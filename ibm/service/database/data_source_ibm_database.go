@@ -4,13 +4,14 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/url"
-	"reflect"
 
 	"github.com/IBM/cloud-databases-go-sdk/clouddatabasesv5"
 	"github.com/IBM/go-sdk-core/v5/core"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
@@ -32,14 +33,16 @@ func pickDataSourceBackend(d *schema.ResourceData, meta interface{}) (dataSource
 	}
 	plan := *instance.ResourcePlanID
 	if isGen2Plan(plan) {
-		return newDataSourceIBMDatabaseGen2Backend(), nil
+		// Pass the already-fetched instance into the Gen2 backend so it does
+		// not need a second findInstance call.
+		return newDataSourceIBMDatabaseGen2Backend(instance), nil
 	}
 	return newDataSourceIBMDatabaseClassicBackend(), nil
 }
 
 func DataSourceIBMDatabaseInstance() *schema.Resource {
 	return &schema.Resource{
-		Read: dataSourceIBMDatabaseInstanceRead,
+		ReadContext: dataSourceIBMDatabaseInstanceRead,
 
 		Schema: map[string]*schema.Schema{
 			"name": {
@@ -92,12 +95,12 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 				Computed:    true,
 			},
 			"adminuser": {
-				Description: "The admin user id for the instance",
+				Description: "The admin user id for the instance. Note: In Gen2, there is no default admin user. Users should manage credentials using the ibm_resource_key resource (https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/resource_key).",
 				Type:        schema.TypeString,
 				Computed:    true,
 			},
 			"adminpassword": {
-				Description: "The admin user id for the instance",
+				Description: "The admin user id for the instance. Note: This attribute is not supported for Gen2 database instances",
 				Type:        schema.TypeString,
 				Computed:    true,
 				Sensitive:   true,
@@ -105,6 +108,11 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 			"version": {
 				Description: "The database version to provision if specified",
 				Type:        schema.TypeString,
+				Computed:    true,
+			},
+			"shards": {
+				Description: "The shard count for MongoDB Enterprise Edition Sharding Gen2 instances",
+				Type:        schema.TypeInt,
 				Computed:    true,
 			},
 			"platform_options": {
@@ -119,9 +127,66 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 							Computed:    true,
 						},
 						"backup_encryption_key_crn": {
-							Description: "Backup encryption key crn",
+							Description: "Backup encryption key crn. Note: This attribute is not supported for Gen2 database instances",
 							Type:        schema.TypeString,
 							Computed:    true,
+						},
+					},
+				},
+			},
+			"backups": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "Backup configuration for the database. Gen2 only: empty for Classic instances.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"retention": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "The number of days backups are retained before they can be deleted in the format <number>d (e.g., 30d).",
+						},
+						"preserve": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: "Whether independent backups, except for on-demand backup copies, persist after the database instance is hard deleted.",
+						},
+						"automatic_backups": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Settings for automatic backups.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"copy": {
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Settings for cross-regional copies of automatic backups.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"enabled": {
+													Type:        schema.TypeBool,
+													Computed:    true,
+													Description: "Whether cross-regional copies of automatic backups are created.",
+												},
+												"target": {
+													Type:        schema.TypeList,
+													Computed:    true,
+													ConfigMode:  schema.SchemaConfigModeAttr,
+													Description: "The regions that automatic backup copies are created in.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"region": {
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "The region the automatic backup copy is created in.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -133,8 +198,9 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 				Set:      schema.HashString,
 			},
 			"users": {
-				Type:     schema.TypeSet,
-				Computed: true,
+				Type:        schema.TypeSet,
+				Computed:    true,
+				Description: "Database users. Note: This attribute is not supported for Gen2 database instances.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"name": {
@@ -152,8 +218,9 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 				},
 			},
 			"allowlist": {
-				Type:     schema.TypeSet,
-				Computed: true,
+				Type:        schema.TypeSet,
+				Computed:    true,
+				Description: "Allowlist for database access. Note: This attribute is not supported for Gen2 database instances.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"address": {
@@ -298,6 +365,14 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 								},
 							},
 						},
+						"member_zones": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+							Description: "Availability zones for a single-member deployment. Gen2 only.",
+						},
 						"host_flavor": {
 							Type:     schema.TypeList,
 							Computed: true,
@@ -324,9 +399,44 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 					},
 				},
 			},
+			"maintenance": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "Maintenance window configuration. Applicable to Gen2 plans only.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"window": {
+							Type:     schema.TypeList,
+							Computed: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"start_time": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Earliest time at which maintenance can begin (hh:mmZ).",
+									},
+									"days": {
+										Type:        schema.TypeSet,
+										Computed:    true,
+										Description: "Day(s) of the week on which maintenance can run.",
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+									},
+									"system_assigned": {
+										Type:        schema.TypeBool,
+										Computed:    true,
+										Description: "True when IBM Cloud controls the maintenance schedule.",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
 			"auto_scaling": {
 				Type:        schema.TypeList,
-				Description: "ICD Auto Scaling",
+				Description: "ICD Auto Scaling. Note: This attribute is currently not supported for Gen2 database instances.",
 				Computed:    true,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -486,7 +596,7 @@ func DataSourceIBMDatabaseInstance() *schema.Resource {
 			"configuration_schema": {
 				Type:        schema.TypeString,
 				Computed:    true,
-				Description: "The configuration schema in JSON format",
+				Description: "The configuration schema in JSON format, Note: This attribute is currently not supported for Gen2 database instances.",
 			},
 			flex.ResourceName: {
 				Type:        schema.TypeString,
@@ -619,13 +729,24 @@ func findInstance(d *schema.ResourceData, meta interface{}) (*rc.ResourceInstanc
 	return &filteredInstances[0], nil
 }
 
-func dataSourceIBMDatabaseInstanceRead(d *schema.ResourceData, meta interface{}) error {
+func dataSourceIBMDatabaseInstanceRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	b, err := pickDataSourceBackend(d, meta)
 	if err != nil {
-		return err
+		return diag.FromErr(err)
 	}
 
-	return b.Read(d, meta)
+	if err := b.Read(d, meta); err != nil {
+		if _, ok := err.(*s2sAuthWarning); ok {
+			return diag.Diagnostics{{
+				Severity: diag.Warning,
+				Summary:  s2sAuthWarningHeader,
+				Detail:   s2sAuthWarningDetail,
+			}}
+		}
+		return diag.FromErr(err)
+	}
+
+	return nil
 }
 
 func classicDataSourceIBMDatabaseInstanceRead(d *schema.ResourceData, meta interface{}) error {
@@ -759,16 +880,4 @@ func classicDataSourceIBMDatabaseInstanceRead(d *schema.ResourceData, meta inter
 
 	d.Set("allowlist", flex.FlattenAllowlist(allowlist.IPAddresses))
 	return nil
-}
-
-func getInstancesNext(next *string) (string, error) {
-	if reflect.ValueOf(next).IsNil() {
-		return "", nil
-	}
-	u, err := url.Parse(*next)
-	if err != nil {
-		return "", err
-	}
-	q := u.Query()
-	return q.Get("next_url"), nil
 }
