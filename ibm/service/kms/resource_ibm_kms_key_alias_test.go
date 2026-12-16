@@ -252,6 +252,7 @@ func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, KeyName, ali
 		key_name = "%s"
 		standard_key =  true
 		force_delete = true
+		key_alias = ["us-west-1a", "us-west-1b", "us-west-1c"]
 	}
 	resource "ibm_kms_key_alias" "testAlias" {
 		instance_id = "${ibm_kms_key.test.instance_id}"
