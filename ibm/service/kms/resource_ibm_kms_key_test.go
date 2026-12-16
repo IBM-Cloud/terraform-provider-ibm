@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKMSResource_basic(t *testing.T) {
+func TestAccIBMKMSResourceKmsKey_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	bucketName := fmt.Sprintf("bucket-%d", acctest.RandIntRange(10, 100))
@@ -58,6 +58,16 @@ func TestAccIBMKMSResource_basic(t *testing.T) {
 				),
 			},
 			{
+				// Test Terraform import
+				ResourceName:      "ibm_kms_key.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"force_delete", // not returned by the API
+					"payload",      // read back from state only (setKeyDetails)
+				},
+			},
+			{
 				Config: testAccCheckIBMKmsResourceRootkeyWithCOSConfig(instanceName, resourceName, keyName, cosInstanceName, bucketName),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
@@ -74,7 +84,7 @@ func TestAccIBMKMSResource_basic(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSHPCSResource_basic(t *testing.T) {
+func TestAccIBMKMSResourceKmsKeyHpcs_basic(t *testing.T) {
 	t.Skip()
 	hpcskeyName := fmt.Sprintf("hpcs_%d", acctest.RandIntRange(10, 100))
 
@@ -101,7 +111,7 @@ func TestAccIBMKMSResource_ValidExpDate(t *testing.T) {
 	mins := time.Duration(rand.Intn(60) + 1)
 	sec := time.Duration(rand.Intn(60) + 1)
 	loc, _ := time.LoadLocation("UTC")
-	expirationDateValid := ((time.Now().In(loc).Add(time.Hour*hours + time.Minute*mins + time.Second*sec)).Format(time.RFC3339))
+	expirationDateValid := time.Now().In(loc).Add(time.Hour*hours + time.Minute*mins + time.Second*sec).Format(time.RFC3339)
 	resourceName := "ibm_kms_key"
 
 	resource.Test(t, resource.TestCase{
@@ -127,14 +137,14 @@ func TestAccIBMKMSResource_ValidExpDate(t *testing.T) {
 }
 
 // Test for invalid expiration date for create key operation
-func TestAccIBMKMSResource_InvalidExpDate(t *testing.T) {
+func TestAccIBMKMSResourceKmsKey_InvalidExpDate(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
 	hours := time.Duration(rand.Intn(24) + 1)
 	mins := time.Duration(rand.Intn(60) + 1)
 	sec := time.Duration(rand.Intn(60) + 1)
-	expirationDateInvalid := (time.Now().Add(time.Hour*hours + time.Minute*mins + time.Second*sec)).String()
+	expirationDateInvalid := time.Now().Add(time.Hour*hours + time.Minute*mins + time.Second*sec).String()
 	resourceName := "ibm_kms_key"
 
 	resource.Test(t, resource.TestCase{
@@ -160,8 +170,8 @@ func testAccCheckIBMKmsResourceConfig(instanceName, resource, KeyName string, st
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "%s" "test" {
+	}
+	resource "%s" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key = %t
@@ -177,8 +187,8 @@ func testAccCheckIBMKmsResourceConfigDescription(instanceName, resource, KeyName
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "%s" "test" {
+	}
+	resource "%s" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key = %t
@@ -195,18 +205,18 @@ func testAccCheckIBMKmsResourceImportConfig(instanceName, resource, KeyName stri
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "%s" "test" {
+	}
+	resource "%s" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  %t
 		payload = "%s"
 		force_delete = true
 	}
-
 `, addPrefixToResourceName(instanceName), resource, KeyName, standard_key, payload)
 }
 
+// Test out Creating a COS Bucket using the KMS Key CRN
 func testAccCheckIBMKmsResourceRootkeyWithCOSConfig(instanceName, resource, KeyName, cosInstanceName, bucketName string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
 	%s
@@ -246,7 +256,6 @@ func testAccCheckIBMKmsResourceHpcsConfig(hpcsInstanceID, KeyName string) string
 		standard_key =  true
 		force_delete = true
 	}
-
 `, acc.HpcsInstanceID, KeyName)
 }
 
@@ -257,8 +266,8 @@ func testAccCheckIBMKmsCreateStandardKeyConfig(instanceName, resource, KeyName, 
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "%s" "test" {
+	}
+	resource "%s" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  true
@@ -275,8 +284,8 @@ func testAccCheckIBMKmsCreateRootKeyConfig(instanceName, resource, KeyName, expi
 		service           = "kms"
 		plan              = "tiered-pricing"
 		location          = "us-south"
-	  }
-	  resource "%s" "test" {
+	}
+	resource "%s" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
 		key_name = "%s"
 		standard_key =  false

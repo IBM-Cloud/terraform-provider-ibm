@@ -483,6 +483,9 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 			d.SetId("")
 			return diag.Errorf("key %s not responsive", keyid)
 		}
+		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
+			return diag.Errorf("[ERROR] Error reading key %s: %q", keyid, reasonCode)
+		}
 		return diag.Errorf("[ERROR] Get Key failed with error while reading Key: %s", err)
 	} else if *keyResp.Resources[0].State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
@@ -494,6 +497,8 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 	if err != nil {
 		return diag.FromErr(err)
 	}
+	// Set the ID to the CRN for dependent service resources
+	d.SetId(*key.Crn)
 
 	return nil
 }
