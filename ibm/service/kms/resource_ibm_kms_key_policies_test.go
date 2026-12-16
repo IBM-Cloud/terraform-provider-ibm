@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKMSKeyPolicy_basic_check(t *testing.T) {
+func TestAccIBMKMSKeyPolicyResource_basic_check(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	rotation_interval := 3
@@ -40,7 +40,7 @@ func TestAccIBMKMSKeyPolicy_basic_check(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyPolicy_basic_check_enable(t *testing.T) {
+func TestAccIBMKMSKeyPolicyResource_basic_check_enable(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	rotationEnable := true
@@ -83,7 +83,7 @@ func TestAccIBMKMSKeyPolicy_basic_check_enable(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyPolicy_rotation_check(t *testing.T) {
+func TestAccIBMKMSKeyPolicyResource_rotation_check(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	rotation_interval := 3
@@ -102,7 +102,7 @@ func TestAccIBMKMSKeyPolicy_rotation_check(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyPolicy_dualAuth_check(t *testing.T) {
+func TestAccIBMKMSKeyPolicyResource_dualAuth_check(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	dual_auth_delete := false
@@ -121,7 +121,7 @@ func TestAccIBMKMSKeyPolicy_dualAuth_check(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyPolicy_dualAuth_check_with_Alias(t *testing.T) {
+func TestAccIBMKMSKeyPolicyResource_dualAuth_check_with_Alias(t *testing.T) {
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 100))
 	instanceID, keyID := createPreTestKey(t, keyName)

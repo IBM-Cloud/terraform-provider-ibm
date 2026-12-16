@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKpResource_basic(t *testing.T) {
+func TestAccIBMKMSKpResource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -27,7 +27,7 @@ func TestAccIBMKpResource_basic(t *testing.T) {
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIBMKpResourceConfig(instanceName, keyName),
+				Config: testAccCheckIBMKMSKpResourceConfig(instanceName, keyName),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kp_key.test", "key_name", keyName),
 				),
@@ -36,7 +36,7 @@ func TestAccIBMKpResource_basic(t *testing.T) {
 	})
 }
 
-func testAccCheckIBMKpResourceConfig(instanceName, KeyName string) string {
+func testAccCheckIBMKMSKpResourceConfig(instanceName, KeyName string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
 	%s
 	  resource "ibm_kp_key" "test" {

@@ -245,8 +245,12 @@ func resourceIBMKmsInstancePoliciesRead(ctx context.Context, d *schema.ResourceD
 		return diag.FromErr(err)
 	}
 	policyOpts := kpAPI.NewGetInstancePolicyOptions(instanceID)
-	raw, err := getInstancePolicyRaw(ctx, kpAPI, policyOpts)
+	raw, resp, err := getInstancePolicyRaw(ctx, kpAPI, policyOpts)
 	if err != nil {
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 409) {
+			d.SetId("")
+			return nil
+		}
 		return diag.Errorf("[ERROR] Get Policies failed with error : %s", err)
 	}
 	polResp, err := decodeInstancePolicies(raw)

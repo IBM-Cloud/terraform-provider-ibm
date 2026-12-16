@@ -159,8 +159,12 @@ func resourceIBMKmsKMIPAdapterRead(ctx context.Context, d *schema.ResourceData, 
 		d.Set("endpoint_type", "public")
 	}
 	opts := kpAPI.NewGetKmipAdapterOptions(adapterID, instanceID)
-	collection, _, err := kpAPI.GetKmipAdapterWithContext(ctx, opts)
+	collection, resp, err := kpAPI.GetKmipAdapterWithContext(ctx, opts)
 	if err != nil {
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 410) {
+			d.SetId("")
+			return nil
+		}
 		return diag.FromErr(err)
 	}
 	adapter := collection.Resources[0]

@@ -144,6 +144,7 @@ Review the argument references that you can specify for your resource.
 - `force_delete` - (Optional, Bool) If set to **true**, Key Protect forces the deletion of a root or standard key, even if this key is still in use, such as to protect an IBM Cloud Object Storage bucket. Note that the key cannot be deleted if the protected cloud resource is set up with a retention policy. Successful deletion includes the removal of any registrations that are associated with the key. Default value is **false**. **Note** Before Terraform destroy if `force_delete` flag is introduced after provisioning keys, a Terraform apply must be done before Terraform destroy for `force_delete` flag to take effect.
 - `instance_id` - (Required, Forces new resource, String) The HPCS or key-protect instance ID.
 - `iv_value` - (Optional, Forces new resource, String)  Used with import tokens. The initialization vector (IV) that is generated when you encrypt a nonce. The IV value is required to decrypt the encrypted nonce value that you provide when you make a key import request to the service. To generate an IV, encrypt the nonce by running `ibmcloud kp import-token encrypt-nonce`. Only for imported root key.
+- `key_alias` - (Optional, List of String) The aliases to assign to the key. Only the aliases declared here are tracked, so aliases managed by `ibm_kms_key_alias` do not cause drift. Use the `aliases` attribute to see all aliases on the key.
 - `key_name` - (Required, Forces new resource, String) The name of the key.
 - `key_ring_id` - (Optional, Forces new resource, String) The ID of the key ring where you want to add your Key Protect key. The default value is `default`.
 - `payload` - (Optional, Forces new resource, String) The base64 encoded key that you want to store and manage in the service. To import an existing key, provide a 256-bit key. To generate a new key, omit this parameter.
@@ -168,6 +169,7 @@ In addition to all argument reference list, you can access the following attribu
 - `id` - (String) The CRN of the key.
 - `crn` - (String) The CRN of the key.
 - `status` - (String) The status of the key.
+- `aliases` - (List) All aliases currently on the key, including aliases created by `ibm_kms_key_alias`. `key_alias` only tracks the aliases declared in your configuration.
 - `key_id` - (String) The ID of the key.
 - `key_ring_id` - (String) The ID of the key ring that your Key Protect key belongs to.
 - `type` - (String) The type of the key KMS or HPCS.

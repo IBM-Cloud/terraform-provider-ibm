@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKMSResourceKmsKey_basic(t *testing.T) {
+func TestAccIBMKMSKeyResource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	bucketName := fmt.Sprintf("bucket-%d", acctest.RandIntRange(10, 100))
@@ -84,7 +84,7 @@ func TestAccIBMKMSResourceKmsKey_basic(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSResourceKmsKeyHpcs_basic(t *testing.T) {
+func TestAccIBMKMSKeyHpcsResource_basic(t *testing.T) {
 	t.Skip()
 	hpcskeyName := fmt.Sprintf("hpcs_%d", acctest.RandIntRange(10, 100))
 
@@ -103,7 +103,7 @@ func TestAccIBMKMSResourceKmsKeyHpcs_basic(t *testing.T) {
 }
 
 // Test for valid expiration date for create key operation
-func TestAccIBMKMSResource_ValidExpDate(t *testing.T) {
+func TestAccIBMKMSKeyResource_ValidExpDate(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
@@ -137,7 +137,7 @@ func TestAccIBMKMSResource_ValidExpDate(t *testing.T) {
 }
 
 // Test for invalid expiration date for create key operation
-func TestAccIBMKMSResourceKmsKey_InvalidExpDate(t *testing.T) {
+func TestAccIBMKMSKeyResource_InvalidExpDate(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 

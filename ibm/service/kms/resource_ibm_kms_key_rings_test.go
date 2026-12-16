@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKMSResource_Key_Ring_Name(t *testing.T) {
+func TestAccIBMKMSKeyRingResource_Name(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyRing := fmt.Sprintf("keyRing%d", acctest.RandIntRange(10, 100))
 
@@ -29,7 +29,7 @@ func TestAccIBMKMSResource_Key_Ring_Name(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSResource_Key_Ring_Key(t *testing.T) {
+func TestAccIBMKMSKeyRingResource_Key(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyRing := fmt.Sprintf("keyRing%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -53,7 +53,7 @@ func TestAccIBMKMSResource_Key_Ring_Key(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSResource_Key_Ring_Not_Exist(t *testing.T) {
+func TestAccIBMKMSKeyRingResource_Not_Exist(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	keyRing := fmt.Sprintf("keyRing%d", acctest.RandIntRange(10, 100))
@@ -65,14 +65,15 @@ func TestAccIBMKMSResource_Key_Ring_Not_Exist(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					WithResourceKMSInstance(instanceName),
-					WithResourceKMSKey(keyName, keyRing)),
+					WithResourceKMSKey(keyName, keyRing),
+				),
 				ExpectError: regexp.MustCompile("KEY_RING_NOT_FOUND_ERR"),
 			},
 		},
 	})
 }
 
-func TestAccIBMKMSResource_Key_Ring_AlwaysForceDeleteTrue(t *testing.T) {
+func TestAccIBMKMSKeyRingResource_AlwaysForceDeleteTrue(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	keyRing := fmt.Sprintf("keyRing%d", acctest.RandIntRange(10, 100))
@@ -86,7 +87,8 @@ func TestAccIBMKMSResource_Key_Ring_AlwaysForceDeleteTrue(t *testing.T) {
 				Config: buildResourceSet(
 					NewResourceKMSInstance(instanceName),
 					WithResourceKMSKeyRing(keyRing, true),
-					WithResourceKMSKey(keyName, "ibm_kms_key_rings.test.key_ring_id")),
+					WithResourceKMSKey(keyName, "ibm_kms_key_rings.test.key_ring_id"),
+				),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_ring_id", keyRing),
@@ -97,7 +99,8 @@ func TestAccIBMKMSResource_Key_Ring_AlwaysForceDeleteTrue(t *testing.T) {
 			{
 				Config: buildResourceSet(
 					NewResourceKMSInstance(instanceName),
-					WithDataKMSKeys()),
+					WithDataKMSKeys(),
+				),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.ibm_kms_keys.test_keys", "id"),
 				),

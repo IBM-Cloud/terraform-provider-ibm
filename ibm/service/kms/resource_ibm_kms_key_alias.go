@@ -134,7 +134,10 @@ func resourceIBMKmsKeyAliasRead(ctx context.Context, d *schema.ResourceData, met
 		return nil
 	}
 	d.Set("alias", id[0])
-	d.Set("key_id", key.ID)
+	// key_id and existing_alias are mutually exclusive and both ForceNew; don't populate key_id when existing_alias was used.
+	if _, ok := d.GetOk("existing_alias"); !ok {
+		d.Set("key_id", key.ID)
+	}
 	d.Set("instance_id", instanceID)
 	if strings.Contains(kpAPI.Service.GetServiceURL(), "private") {
 		d.Set("endpoint_type", "private")

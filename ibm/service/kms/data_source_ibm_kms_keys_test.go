@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-func TestAccIBMKMSDataSource_basic(t *testing.T) {
+func TestAccIBMKMSKeysDataSource_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -38,7 +38,7 @@ func TestAccIBMKMSDataSource_basic(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSHPCSDataSource_basic(t *testing.T) {
+func TestAccIBMKMSKeysHPCSDataSource_basic(t *testing.T) {
 	t.Skip()
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -57,7 +57,7 @@ func TestAccIBMKMSHPCSDataSource_basic(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyDataSource_Keys(t *testing.T) {
+func TestAccIBMKMSKeysDataSource_Keys(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -80,7 +80,7 @@ func TestAccIBMKMSKeyDataSource_Keys(t *testing.T) {
 	})
 }
 
-func TestAccIBMKmsDataSourceKeysPolicy_basic(t *testing.T) {
+func TestAccIBMKMSKeysDataSourceKeysPolicy_basic(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -102,7 +102,7 @@ func TestAccIBMKmsDataSourceKeysPolicy_basic(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSKeyDataSource_KeysAlias(t *testing.T) {
+func TestAccIBMKMSKeysDataSource_KeysAlias(t *testing.T) {
 	instanceName := fmt.Sprintf("kms_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
@@ -124,7 +124,7 @@ func TestAccIBMKMSKeyDataSource_KeysAlias(t *testing.T) {
 	})
 }
 
-func TestDataSourceIBMKMSKeysStateUpgradeV0(t *testing.T) {
+func TestDataSourceIBMKMSKeysDataSource_StateUpgradeV0(t *testing.T) {
 	upgraders := kms.DataSourceIBMKMSkeys().StateUpgraders
 	var v0Upgrader *schema.StateUpgrader
 	for _, u := range upgraders {

@@ -67,7 +67,7 @@ func TestAccIBMKMSKeyWithPolicyOverridesResource_ValidExpDate(t *testing.T) {
 	mins := time.Duration(rand.Intn(60) + 1)
 	sec := time.Duration(rand.Intn(60) + 1)
 	loc, _ := time.LoadLocation("UTC")
-	expirationDateValid := ((time.Now().In(loc).Add(time.Hour*hours + time.Minute*mins + time.Second*sec)).Format(time.RFC3339))
+	expirationDateValid := time.Now().In(loc).Add(time.Hour*hours + time.Minute*mins + time.Second*sec).Format(time.RFC3339)
 	resourceName := "ibm_kms_key_with_policy_overrides"
 
 	resource.Test(t, resource.TestCase{
@@ -100,7 +100,7 @@ func TestAccIBMKMSKeyWithPolicyOverridesResource_InvalidExpDate(t *testing.T) {
 	hours := time.Duration(rand.Intn(24) + 1)
 	mins := time.Duration(rand.Intn(60) + 1)
 	sec := time.Duration(rand.Intn(60) + 1)
-	expirationDateInvalid := (time.Now().Add(time.Hour*hours + time.Minute*mins + time.Second*sec)).String()
+	expirationDateInvalid := time.Now().Add(time.Hour*hours + time.Minute*mins + time.Second*sec).String()
 	resourceName := "ibm_kms_key_with_policy_overrides"
 
 	resource.Test(t, resource.TestCase{

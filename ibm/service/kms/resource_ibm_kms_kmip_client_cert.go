@@ -122,6 +122,10 @@ func resourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceDat
 	certOpts := kpAPI.NewGetKmipClientCertificateOptions(adapterID, certID, instanceID)
 	certResp, resp, err := kpAPI.GetKmipClientCertificateWithContext(ctx, certOpts)
 	if err != nil {
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 410) {
+			d.SetId("")
+			return nil
+		}
 		if reasonCode := getKMSReasonCode(resp); reasonCode != "" {
 			return diag.Errorf("[ERROR] Error reading kmip cert %s: %q", certID, reasonCode)
 		}

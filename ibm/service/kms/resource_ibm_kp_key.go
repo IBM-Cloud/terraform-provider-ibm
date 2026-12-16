@@ -171,16 +171,22 @@ func resourceIBMKeyRead(d *schema.ResourceData, meta interface{}) error {
 	if err != nil {
 		return err
 	}
-	keyResp, _, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
+	keyResp, resp, err := api.GetKeyWithContext(context.Background(), api.NewGetKeyOptions(keyid, instanceID))
 	if err != nil {
-		return flex.FmtErrorf(
-			"Get Key failed with error: %s", err,
-		)
+		if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 409) {
+			d.SetId("")
+			return nil
+		}
+		return flex.FmtErrorf("Get Key failed with error: %s", err)
 	}
 	if len(keyResp.Resources) != 1 {
 		return flex.FmtErrorf("Get Key returned %d keys, expected 1", len(keyResp.Resources))
 	}
 	key := keyResp.Resources[0]
+	if key.State != nil && *key.State == 5 {
+		d.SetId("")
+		return nil
+	}
 	d.Set("key_id", keyid)
 	d.Set("standard_key", key.Extractable)
 	if key.Payload != nil {

@@ -388,11 +388,12 @@ func withKeyCreateImportAccess(m map[string]interface{}, createRoot, createStand
 // getInstancePolicyRaw performs GET /instance/policies and returns the undecoded body.
 // kp.GetInstancePolicyWithContext always decodes into the base GetInstancePoliciesOneOf,
 // which drops every policy attribute except allowed_network.
-func getInstancePolicyRaw(ctx context.Context, api *kp.IbmKeyProtectApiV2, opts *kp.GetInstancePolicyOptions) (map[string]json.RawMessage, error) {
+
+func getInstancePolicyRaw(ctx context.Context, api *kp.IbmKeyProtectApiV2, opts *kp.GetInstancePolicyOptions) (map[string]json.RawMessage, *core.DetailedResponse, error) {
 	builder := core.NewRequestBuilder(core.GET).WithContext(ctx)
 	_, err := builder.ResolveRequestURL(api.Service.Options.URL, `/api/v2/instance/policies`, nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	builder.AddHeader("Accept", "application/json")
 	builder.AddHeader("Bluemix-Instance", *opts.BluemixInstance)
@@ -401,13 +402,14 @@ func getInstancePolicyRaw(ctx context.Context, api *kp.IbmKeyProtectApiV2, opts 
 	}
 	request, err := builder.Build()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var raw map[string]json.RawMessage
-	if _, err := api.Service.Request(request, &raw); err != nil {
-		return nil, err
+	resp, err := api.Service.Request(request, &raw)
+	if err != nil {
+		return nil, resp, err
 	}
-	return raw, nil
+	return raw, resp, nil
 }
 
 func decodeInstancePolicies(raw map[string]json.RawMessage) (*kp.GetInstancePoliciesOneOfGetMultipleInstancePolicies, error) {

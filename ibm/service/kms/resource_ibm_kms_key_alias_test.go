@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIBMKMSResource_Key_Alias_Name(t *testing.T) {
+func TestAccIBMKMSKeyAliasResource_Name(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
@@ -33,7 +33,7 @@ func TestAccIBMKMSResource_Key_Alias_Name(t *testing.T) {
 	})
 }
 
-func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
+func TestAccIBMKMSKeyAliasResource_Duplicate(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
@@ -77,7 +77,7 @@ func TestAccIBMKMSResource_Key_Alias_Duplicate(t *testing.T) {
 // 	})
 // }
 
-func TestAccIBMKMSResource_Key_Alias_Key_Check(t *testing.T) {
+func TestAccIBMKMSKeyAliasResource_key_check(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
 	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(1000, 2000))
@@ -110,20 +110,20 @@ func TestAccIBMKMSResource_Key_Alias_Key_Check(t *testing.T) {
 				),
 			},
 			// TODO: The following test case needs more debugging
-			// {
-			// 	Config: testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, keyName, aliasName, aliasName2),
-			// 	Check: resource.ComposeTestCheckFunc(
-			// 		resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
-			// 		resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
-			// 		resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "existing_alias", aliasName),
-			// 		resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "alias", aliasName2),
-			// 	),
-			// },
+			{
+				Config: testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, keyName, aliasName, aliasName2),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
+					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "existing_alias", aliasName),
+					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "alias", aliasName2),
+				),
+			},
 		},
 	})
 }
 
-func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
+func TestAccIBMKMSKeyAliasResource_key_limit(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
@@ -139,7 +139,8 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 		Providers: acc.TestAccProviders,
 		Steps: []resource.TestStep{
 			{
-				Config: buildResourceSet(WithResourceKMSInstance(instanceName),
+				Config: buildResourceSet(
+					WithResourceKMSInstance(instanceName),
 					WithDataKMSKey(keyID, instanceID),
 					WithResourceKMSKeyAlias(aliasName, aliasName, "data.ibm_kms_key.test_key.key_id"),
 					WithResourceKMSKeyAlias(aliasName2, aliasName2, "data.ibm_kms_key.test_key.key_id"),
@@ -157,7 +158,8 @@ func TestAccIBMKMSResource_Key_Alias_Key_Limit(t *testing.T) {
 				),
 			},
 			{
-				Config: buildResourceSet(WithResourceKMSInstance(instanceName),
+				Config: buildResourceSet(
+					WithResourceKMSInstance(instanceName),
 					WithDataKMSKey(keyID, instanceID),
 					WithResourceKMSKeyAlias(aliasName, aliasName, "data.ibm_kms_key.test_key.key_id"),
 					WithResourceKMSKeyAlias(aliasName2, aliasName2, "data.ibm_kms_key.test_key.key_id"),

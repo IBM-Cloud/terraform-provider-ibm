@@ -260,7 +260,7 @@ func resourceIBMKmsKeyWithPolicyOverridesCreate(context context.Context, d *sche
 }
 
 func resourceIBMKmsKeyWithPolicyOverridesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	diags := populateSchemaData(context, d, meta)
+	diags := setResourceKeyReadData(context, d, meta)
 	if diags.HasError() {
 		return diags
 	}

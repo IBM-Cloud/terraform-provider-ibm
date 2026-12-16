@@ -223,7 +223,7 @@ func resourceIBMKmsInstancePolicyRead(context context.Context, d *schema.Resourc
 	if pt != "" {
 		po.Policy = &pt
 	}
-	raw, err := getInstancePolicyRaw(context, kpAPI, po)
+	raw, _, err := getInstancePolicyRaw(context, kpAPI, po)
 	if err != nil {
 		return diag.Errorf("[ERROR] Error retrieving instance policy: %s", err)
 	}

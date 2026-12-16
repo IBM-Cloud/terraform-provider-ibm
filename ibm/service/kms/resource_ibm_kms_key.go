@@ -77,6 +77,14 @@ func ResourceIBMKmskey() *schema.Resource {
 					Type: schema.TypeString,
 				},
 			},
+			"aliases": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: "All aliases currently on the key, including those created by ibm_kms_key_alias",
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
+			},
 			"key_id": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -242,7 +250,7 @@ func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 }
 
 func resourceIBMKmsKeyRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	err := populateSchemaData(ctx, d, meta)
+	err := setResourceKeyReadData(ctx, d, meta)
 	return err
 }
 
@@ -301,6 +309,21 @@ func resourceIBMKmsKeyExists(d *schema.ResourceData, meta interface{}) (bool, er
 	return true, nil
 }
 
+// configuredAliasesOnKey returns the configured aliases that exist on the key, in configured order.
+func configuredAliasesOnKey(configured []interface{}, remote []string) []string {
+	onKey := make(map[string]bool, len(remote))
+	for _, a := range remote {
+		onKey[a] = true
+	}
+	owned := make([]string, 0, len(configured))
+	for _, c := range configured {
+		if a, ok := c.(string); ok && onKey[a] {
+			owned = append(owned, a)
+		}
+	}
+	return owned
+}
+
 // Set Key Details in the schema
 func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, instanceCRN string, key *kp.KeyWithPayload, kpAPI *kp.IbmKeyProtectApiV2) error {
 	d.Set("instance_id", instanceID)
@@ -308,9 +331,13 @@ func setKeyDetails(d *schema.ResourceData, meta interface{}, instanceID string, 
 	d.Set("key_id", key.ID)
 	d.Set("standard_key", key.Extractable)
 	d.Set("payload", d.Get("payload"))
-	// key_alias is not part of every resource schema using this helper; d.Set panics on unknown keys.
-	if d.Get("key_alias") != nil {
-		d.Set("key_alias", key.Aliases)
+	// key_alias and aliases are not part of every resource schema using this helper; d.Set panics on unknown keys.
+	// key_alias only tracks aliases declared in config, so aliases managed by ibm_kms_key_alias do not cause drift.
+	if configured, ok := d.Get("key_alias").([]interface{}); ok {
+		d.Set("key_alias", configuredAliasesOnKey(configured, key.Aliases))
+	}
+	if d.Get("aliases") != nil {
+		d.Set("aliases", key.Aliases)
 	}
 	d.Set("description", key.Description)
 	// d.Set("encrypted_nonce", key.EncryptedNonce)
@@ -468,7 +495,7 @@ func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{
 }
 
 // KMS Key Read helper
-func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+func setResourceKeyReadData(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	instanceCRN, instanceID, keyid := getInstanceAndKeyDataFromCRN(d.Id())
 
 	kpAPI, _, err := initKPClient(d, meta, instanceID)
@@ -497,6 +524,7 @@ func populateSchemaData(ctx context.Context, d *schema.ResourceData, meta interf
 	if err != nil {
 		return diag.FromErr(err)
 	}
+
 	// Set the ID to the CRN for dependent service resources
 	d.SetId(*key.Crn)
 
