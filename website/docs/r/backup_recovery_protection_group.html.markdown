@@ -421,7 +421,7 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
 
 ### Kubernetes label names
 
-Labels can be set by name instead of id. The names are resolved to label IDs on every create and update, so `source_id` is required. Use `label_names` instead of `label_ids`, and `exclude_label_names` instead of `exclude_label_ids`.
+Labels can be set by name instead of id. The names are resolved to label IDs on every create and update, so `source_id` is required. Use `label_names` instead of `label_ids`, and `exclude_label_names` instead of `exclude_label_ids`. `label_names` and `label_ids` are mutually exclusive, and so are `exclude_label_names` and `exclude_label_ids`. When names are used, the resolved label IDs are not stored in the state, so the state keeps the names you configured. If you change `source_id`, the names are resolved again against the new source on the next update, and the update fails if a name does not exist in that source.
 
 ```hcl
 resource "ibm_backup_recovery_protection_group" "k8s_label_names" {
