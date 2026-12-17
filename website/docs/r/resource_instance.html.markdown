@@ -34,6 +34,24 @@ resource "ibm_resource_instance" "resource_instance" {
 }
 ```
 
+## Example to provision an App ID instance
+
+Use the `appid` service offering to create an IBM Cloud App ID instance. The
+example uses the Lite plan in `us-south`. Choose a plan and location available
+to your account in the [App ID catalog](https://cloud.ibm.com/catalog/services/app-id).
+
+```terraform
+resource "ibm_resource_instance" "appid_instance" {
+  name     = "example-app-id"
+  service  = "appid"
+  plan     = "lite"
+  location = "us-south"
+}
+```
+
+See the [complete Terraform example](https://github.com/IBM-Cloud/terraform-provider-ibm/tree/master/examples/ibm-appid)
+for provider setup and deployment steps.
+
 ## Example to provision a Cloud Logs instance
 ```
 resource "ibm_resource_instance" "logs_instance" {

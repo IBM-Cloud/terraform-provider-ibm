@@ -1,25 +1,32 @@
-# IBM App-ID example
+# IBM App ID example
 
-This example shows how to setup App-ID service instance.
-In this example, an app-id instance is created in given region
+This example provisions an IBM Cloud App ID service instance using `ibm_resource_instance`.
 
-To run, configure your IBM Cloud provider.
+Set `IC_API_KEY` in your environment to an IBM Cloud API key with permission to
+create service instances in the target resource group.
 
-Running the example
+The defaults use the Lite plan in `us-south`. Check the
+[App ID catalog](https://cloud.ibm.com/catalog/services/app-id) for availability
+in your account. Set `name`, `plan`, or `location` when you run `terraform plan`
+to override the defaults.
 
-For planning phase
-
-```shell
-terraform plan
-```
-
-For apply phase
+## Plan and provision
 
 ```shell
-terraform apply
+terraform init
+terraform validate
+terraform plan -out=appid.tfplan
 ```
 
-For destroy
+Review the plan, then apply it to create the instance.
+
+```shell
+terraform apply appid.tfplan
+```
+
+## Destroy the instance
+
+Use the same variable values if you overrode the defaults.
 
 ```shell
 terraform destroy
