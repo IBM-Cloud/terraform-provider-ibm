@@ -31,6 +31,7 @@ resource "ibm_backup_recovery_protection_group" "backup_recovery_protection_grou
   }
   environment = "kPhysical"
     kubernetes_params {
+		cluster_scoped_resource_inclusion_policy = "kIncludeAll"
 		enable_indexing = true
 		exclude_label_ids = [ [ 1 ] ]
 		exclude_object_ids = [ 1 ]
@@ -475,6 +476,8 @@ Nested schema for **alert_policy**:
 * `delete_snapshots` - (Optional, Boolean) Specifies whether to delete snapshots when deleting the Protection Group. If true, all snapshots associated with this Protection Group will be deleted. Default is false.
 * `kubernetes_params` - (Optional, List) Specifies the parameters which are related to Kubernetes Protection Groups.
 Nested schema for **kubernetes_params**:
+	* `cluster_scoped_resource_inclusion_policy` - (Optional, String) Specifies how cluster scoped resource types are handled alongside the namespace scoped resources in the Protection Group. 'kIncludeAll' includes all cluster scoped resource types. 'kExcludeAll' excludes all cluster scoped resource types. 'kDependentOnly' includes only the cluster scoped resources associated with the namespace scoped resources in the backup. 'kGranularSelection' applies the resource type include or exclude list supplied in 'includeParams' or 'excludeParams' (a non-empty list is required, and the two lists are mutually exclusive). Each selected resource requires 'name' (plural lowercase Kubernetes API resource name) and optionally 'apiGroup' (without version). Cluster scoped selection cannot be combined with PVC only backup or with label based selection of virtual machines.
+	  * Constraints: Allowable values are: `kIncludeAll`, `kExcludeAll`, `kDependentOnly`, `kGranularSelection`.
 	* `enable_indexing` - (Optional, Boolean) Specifies if indexing of files and folders is allowed or not while backing up namespace. If allowed files and folder can be recovered.
 	* `exclude_label_names` - (Optional, List) Labels to exclude, specified by name instead of id. Each block is an inner array (labels are intersected) and the blocks are unioned. Requires `source_id`. The names are resolved to label IDs on every create and update. Conflicts with `exclude_label_ids`.
 	Nested schema for **exclude_label_names**:
