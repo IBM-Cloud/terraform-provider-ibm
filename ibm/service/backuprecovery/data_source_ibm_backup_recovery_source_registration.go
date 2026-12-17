@@ -1117,6 +1117,11 @@ func DataSourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 								},
 							},
 						},
+						"upgrade_mode": &schema.Schema{
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: "Specifies how Cohesity manages the upgrade of the source side components (Velero, DataMover and Dataprotect plugin) deployed on the Kubernetes source. 'kManual' indicates upgrades are not discovered or installed automatically. 'kAlwaysAsk' indicates upgrades are discovered automatically and installed only after the customer approves them. 'kAlwaysAllow' indicates upgrades are discovered and installed automatically without approval. If not specified, the API defaults to 'kManual'. When set to 'kAlwaysAsk' or 'kAlwaysAllow', custom image location fields must not be specified.",
+						},
 						"velero_aws_plugin_image_location": &schema.Schema{
 							Type:        schema.TypeString,
 							Computed:    true,
@@ -2138,6 +2143,9 @@ func DataSourceIbmBackupRecoverySourceRegistrationKubernetesSourceRegistrationPa
 			serviceAnnotations = append(serviceAnnotations, serviceAnnotationsItemMap)
 		}
 		modelMap["service_annotations"] = serviceAnnotations
+	}
+	if model.UpgradeMode != nil {
+		modelMap["upgrade_mode"] = *model.UpgradeMode
 	}
 	if model.VeleroAwsPluginImageLocation != nil {
 		modelMap["velero_aws_plugin_image_location"] = *model.VeleroAwsPluginImageLocation

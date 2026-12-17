@@ -1,3 +1,28 @@
+# 2.11.0 (December 8, 2026)
+
+## Bug Fixes
+
+### Cloud Internet Services
+* ibm_cis_mtls multi-zone hostnames, refresh and delete ([7090](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7090))
+
+## Enhancements
+
+### Account Management
+* added ibm_account_traits resource and datasource ([7074](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7074))
+
+### Container Registry
+* added ibm_cr_quota resource, ibm_cr_plan_upgrade action ([7063](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7063))
+
+### General
+* removed stale keys ([7146](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7146))
+
+### Power Systems
+* Update region availability ([7145](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7145))
+
+### Resource Management
+* add ibm_resource_instance_parameters resource ([7069](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7069))
+
+
 # 2.10.1 (November 30, 2026)
 
 ## Bug Fixes
