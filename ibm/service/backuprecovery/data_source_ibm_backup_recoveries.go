@@ -3161,6 +3161,126 @@ func DataSourceIbmBackupRecoveries() *schema.Resource {
 																			Computed:    true,
 																			Description: "Specifies whether to recover PVCs only during recovery. Default: false.",
 																		},
+																		"restore_hooks": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: "Specifies the restore hooks to run while the namespace is being recovered. Each hook rule is applied to the restored pods whose labels match every key-value pair in the rule's 'labelSelector'. Not supported when 'recoverPvcsOnly' is true, when pods are excluded or not part of the selected resources, or when virtual machines are included or excluded. Hooks are skipped for pods that already exist in the destination namespace or that carry Velero restore hook annotations.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"label_selector": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies a non-empty list of pod label key-value pairs. A pod is selected only if every pair matches. Keys and values must be non-empty and use valid Kubernetes label syntax.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"key": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the label key.",
+																								},
+																								"value": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the label value.",
+																								},
+																							},
+																						},
+																					},
+																					"name": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies a descriptive name for the hook rule. A name is generated if omitted.",
+																					},
+																					"post_hook_error_policy": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the failure policy for all post recovery hooks in this rule. 'kFail' marks the recovery as failed and stops executing subsequent restore hooks. 'kContinue' records a warning and continues the recovery and the remaining hooks.",
+																					},
+																					"post_recovery_hooks": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the commands to execute in the matching restored pods. Required if no pre recovery hooks are specified.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"command": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example \"/bin/sh -c '...'\", for pipelines, redirection or multiple commands.",
+																								},
+																								"command_timeout_secs": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Computed:    true,
+																									Description: "Specifies the maximum command execution time in seconds. Default: 60. Valid range: 1 through 10800.",
+																								},
+																								"container_name": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the existing application container in which to run the command. The first container is used if omitted.",
+																								},
+																								"wait_for_ready": &schema.Schema{
+																									Type:        schema.TypeBool,
+																									Computed:    true,
+																									Description: "Specifies whether to wait for the target container to become Ready before running the command. Default: true.",
+																								},
+																								"wait_timeout_secs": &schema.Schema{
+																									Type:        schema.TypeInt,
+																									Computed:    true,
+																									Description: "Specifies the maximum readiness wait in seconds. Default: 600. Valid range: 1 through 10800. Must not be specified when waitForReady is false.",
+																								},
+																							},
+																						},
+																					},
+																					"pre_recovery_hook_timeout_secs": &schema.Schema{
+																						Type:        schema.TypeInt,
+																						Computed:    true,
+																						Description: "Specifies the maximum initialization time in seconds for each matching pod, including image pulls and volume setup. Default: 600. Valid range: 31 through 10800.",
+																					},
+																					"pre_recovery_hooks": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies the init containers to inject into the matching restored pods. Required if no post recovery hooks are specified. A pre recovery hook failure always fails the namespace recovery.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"command": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example \"/bin/sh -c '...'\", for pipelines, redirection or multiple commands.",
+																								},
+																								"container_image": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the image of the injected init container. The target cluster must be able to pull this image.",
+																								},
+																								"container_name": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the name of the injected init container. It must be unique within the hook rule. A name is generated if omitted.",
+																								},
+																								"volume_mounts": &schema.Schema{
+																									Type:        schema.TypeList,
+																									Computed:    true,
+																									Description: "Specifies the existing pod volumes to mount in the init container. A volume name or mount path must not be repeated within one init container.",
+																									Elem: &schema.Resource{
+																										Schema: map[string]*schema.Schema{
+																											"mount_path": &schema.Schema{
+																												Type:        schema.TypeString,
+																												Computed:    true,
+																												Description: "Specifies the absolute path within the init container at which the volume is mounted.",
+																											},
+																											"name": &schema.Schema{
+																												Type:        schema.TypeString,
+																												Computed:    true,
+																												Description: "Specifies the name of the volume. It must match a volume defined in the restored pod specification.",
+																											},
+																										},
+																									},
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
 																		"storage_class": &schema.Schema{
 																			Type:        schema.TypeList,
 																			Computed:    true,
@@ -3218,6 +3338,8 @@ func DataSourceIbmBackupRecoveries() *schema.Resource {
 																			Computed:    true,
 																			Description: "Specifies the snapshot id of the namespace from where the cluster scoped resources are to be recovered.",
 																		},
+																		"included_cluster_scoped_resources": dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to recover."),
+																		"excluded_cluster_scoped_resources": dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema("Specifies the cluster scoped resource types to exclude from recovery."),
 																	},
 																},
 															},
@@ -6002,6 +6124,17 @@ func DataSourceIbmBackupRecoveriesKubernetesRecoveryObjectParamsToMap(model *bac
 	if model.RecoverPvcsOnly != nil {
 		modelMap["recover_pvcs_only"] = *model.RecoverPvcsOnly
 	}
+	if model.RestoreHooks != nil {
+		restoreHooks := []map[string]interface{}{}
+		for _, restoreHooksItem := range model.RestoreHooks {
+			restoreHooksItemMap, err := DataSourceIbmBackupRecoveriesRestoreHookParamsToMap(&restoreHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			restoreHooks = append(restoreHooks, restoreHooksItemMap)
+		}
+		modelMap["restore_hooks"] = restoreHooks
+	}
 	if model.StorageClass != nil {
 		storageClassMap, err := DataSourceIbmBackupRecoveriesKubernetesStorageClassParamsToMap(model.StorageClass)
 		if err != nil {
@@ -6022,6 +6155,66 @@ func DataSourceIbmBackupRecoveriesRecoverClusterScopedResourcesParamsToMap(model
 	modelMap := make(map[string]interface{})
 	if model.SnapshotID != nil {
 		modelMap["snapshot_id"] = *model.SnapshotID
+	}
+	if model.IncludedClusterScopedResources != nil {
+		includedMap, err := DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model.IncludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["included_cluster_scoped_resources"] = []map[string]interface{}{includedMap}
+	}
+	if model.ExcludedClusterScopedResources != nil {
+		excludedMap, err := DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model.ExcludedClusterScopedResources)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["excluded_cluster_scoped_resources"] = []map[string]interface{}{excludedMap}
+	}
+	return modelMap, nil
+}
+
+// dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema is the computed schema of the include and exclude lists of
+// recover_cluster_scoped_resources.
+func dataSourceIbmBackupRecoveriesClusterScopedResourceFilterSchema(description string) *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: description,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"selected_resources": &schema.Schema{
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: "Array of cluster scoped resource types.",
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"api_group":         &schema.Schema{Type: schema.TypeString, Computed: true, Description: "API group name of the resource (excluding the version)."},
+							"is_cluster_scoped": &schema.Schema{Type: schema.TypeBool, Computed: true, Description: "Boolean indicating whether the resource is cluster scoped or not."},
+							"kind":              &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The kind of the resource type."},
+							"name":              &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The plural lowercase name of the resource type."},
+							"version":           &schema.Schema{Type: schema.TypeString, Computed: true, Description: "The version under the API group for the resource."},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap flattens the include and exclude lists of recover_cluster_scoped_resources.
+// Only selected_resources is used by the API for these lists, so no other filter field is set in state.
+func DataSourceIbmBackupRecoveriesClusterScopedResourceFilterToMap(model *backuprecoveryv1.KubernetesFilterParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SelectedResources != nil {
+		selectedResources := []map[string]interface{}{}
+		for _, item := range model.SelectedResources {
+			itemMap, err := DataSourceIbmBackupRecoveriesResourceInfoToMap(&item) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			selectedResources = append(selectedResources, itemMap)
+		}
+		modelMap["selected_resources"] = selectedResources
 	}
 	return modelMap, nil
 }
@@ -6425,5 +6618,94 @@ func DataSourceIbmBackupRecoveriesRecoveryVlanConfigToMap(model *backuprecoveryv
 	if model.InterfaceName != nil {
 		modelMap["interface_name"] = *model.InterfaceName
 	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveriesRestoreHookParamsToMap(model *backuprecoveryv1.RestoreHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	labelSelector := []map[string]interface{}{}
+	for _, labelSelectorItem := range model.LabelSelector {
+		labelSelectorItemMap, err := DataSourceIbmBackupRecoveriesKubernetesLabelToMap(&labelSelectorItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		labelSelector = append(labelSelector, labelSelectorItemMap)
+	}
+	modelMap["label_selector"] = labelSelector
+	if model.Name != nil {
+		modelMap["name"] = *model.Name
+	}
+	modelMap["post_hook_error_policy"] = *model.PostHookErrorPolicy
+	if model.PostRecoveryHooks != nil {
+		postRecoveryHooks := []map[string]interface{}{}
+		for _, postRecoveryHooksItem := range model.PostRecoveryHooks {
+			postRecoveryHooksItemMap, err := DataSourceIbmBackupRecoveriesPostRecoveryHookParamsToMap(&postRecoveryHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			postRecoveryHooks = append(postRecoveryHooks, postRecoveryHooksItemMap)
+		}
+		modelMap["post_recovery_hooks"] = postRecoveryHooks
+	}
+	if model.PreRecoveryHookTimeoutSecs != nil {
+		modelMap["pre_recovery_hook_timeout_secs"] = flex.IntValue(model.PreRecoveryHookTimeoutSecs)
+	}
+	if model.PreRecoveryHooks != nil {
+		preRecoveryHooks := []map[string]interface{}{}
+		for _, preRecoveryHooksItem := range model.PreRecoveryHooks {
+			preRecoveryHooksItemMap, err := DataSourceIbmBackupRecoveriesPreRecoveryHookParamsToMap(&preRecoveryHooksItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			preRecoveryHooks = append(preRecoveryHooks, preRecoveryHooksItemMap)
+		}
+		modelMap["pre_recovery_hooks"] = preRecoveryHooks
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveriesPostRecoveryHookParamsToMap(model *backuprecoveryv1.PostRecoveryHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["command"] = *model.Command
+	if model.CommandTimeoutSecs != nil {
+		modelMap["command_timeout_secs"] = flex.IntValue(model.CommandTimeoutSecs)
+	}
+	if model.ContainerName != nil {
+		modelMap["container_name"] = *model.ContainerName
+	}
+	if model.WaitForReady != nil {
+		modelMap["wait_for_ready"] = *model.WaitForReady
+	}
+	if model.WaitTimeoutSecs != nil {
+		modelMap["wait_timeout_secs"] = flex.IntValue(model.WaitTimeoutSecs)
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveriesPreRecoveryHookParamsToMap(model *backuprecoveryv1.PreRecoveryHookParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["command"] = *model.Command
+	modelMap["container_image"] = *model.ContainerImage
+	if model.ContainerName != nil {
+		modelMap["container_name"] = *model.ContainerName
+	}
+	if model.VolumeMounts != nil {
+		volumeMounts := []map[string]interface{}{}
+		for _, volumeMountsItem := range model.VolumeMounts {
+			volumeMountsItemMap, err := DataSourceIbmBackupRecoveriesRestoreHookVolumeMountParamsToMap(&volumeMountsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			volumeMounts = append(volumeMounts, volumeMountsItemMap)
+		}
+		modelMap["volume_mounts"] = volumeMounts
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveriesRestoreHookVolumeMountParamsToMap(model *backuprecoveryv1.RestoreHookVolumeMountParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["mount_path"] = *model.MountPath
+	modelMap["name"] = *model.Name
 	return modelMap, nil
 }

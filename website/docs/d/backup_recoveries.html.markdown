@@ -461,6 +461,32 @@ Nested schema for **recoveries**:
 					* `start_time_usecs` - (Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
 					* `status` - (String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
 					  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+					* `restore_hooks` - (List) Specifies the restore hooks to run while the namespace is being recovered. Each hook rule is applied to the restored pods whose labels match every key-value pair in the rule's 'labelSelector'. Not supported when 'recoverPvcsOnly' is true, when pods are excluded or not part of the selected resources, or when virtual machines are included or excluded. Hooks are skipped for pods that already exist in the destination namespace or that carry Velero restore hook annotations.
+					Nested schema for **restore_hooks**:
+						* `label_selector` - (List) Specifies a non-empty list of pod label key-value pairs. A pod is selected only if every pair matches. Keys and values must be non-empty and use valid Kubernetes label syntax.
+						Nested schema for **label_selector**:
+							* `key` - (String) Specifies the label key.
+							* `value` - (String) Specifies the label value.
+						* `name` - (String) Specifies a descriptive name for the hook rule. A name is generated if omitted.
+						* `post_hook_error_policy` - (String) Specifies the failure policy for all post recovery hooks in this rule. 'kFail' marks the recovery as failed and stops executing subsequent restore hooks. 'kContinue' records a warning and continues the recovery and the remaining hooks.
+						  * Constraints: Allowable values are: `kFail`, `kContinue`.
+						* `post_recovery_hooks` - (List) Specifies the commands to execute in the matching restored pods. Required if no pre recovery hooks are specified.
+						Nested schema for **post_recovery_hooks**:
+							* `command` - (String) Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example "/bin/sh -c '...'", for pipelines, redirection or multiple commands.
+							* `command_timeout_secs` - (Integer) Specifies the maximum command execution time in seconds. Default: 60. Valid range: 1 through 10800.
+							* `container_name` - (String) Specifies the existing application container in which to run the command. The first container is used if omitted.
+							* `wait_for_ready` - (Boolean) Specifies whether to wait for the target container to become Ready before running the command. Default: true.
+							* `wait_timeout_secs` - (Integer) Specifies the maximum readiness wait in seconds. Default: 600. Valid range: 1 through 10800. Must not be specified when waitForReady is false.
+						* `pre_recovery_hook_timeout_secs` - (Integer) Specifies the maximum initialization time in seconds for each matching pod, including image pulls and volume setup. Default: 600. Valid range: 31 through 10800.
+						* `pre_recovery_hooks` - (List) Specifies the init containers to inject into the matching restored pods. Required if no post recovery hooks are specified. A pre recovery hook failure always fails the namespace recovery.
+						Nested schema for **pre_recovery_hooks**:
+							* `command` - (String) Specifies the command as a single string. It is split into a command and arguments using shell style spaces, quotes and escaping and is not run in a shell implicitly. Use an explicit shell, for example "/bin/sh -c '...'", for pipelines, redirection or multiple commands.
+							* `container_image` - (String) Specifies the image of the injected init container. The target cluster must be able to pull this image.
+							* `container_name` - (String) Specifies the name of the injected init container. It must be unique within the hook rule. A name is generated if omitted.
+							* `volume_mounts` - (List) Specifies the existing pod volumes to mount in the init container. A volume name or mount path must not be repeated within one init container.
+							Nested schema for **volume_mounts**:
+								* `mount_path` - (String) Specifies the absolute path within the init container at which the volume is mounted.
+								* `name` - (String) Specifies the name of the volume. It must match a volume defined in the restored pod specification.
 					* `storage_class` - (List) Specifies the storage class parameters for recovery of namespace.
 					Nested schema for **storage_class**:
 						* `storage_class_mapping` - (List) Specifies mapping of storage classes.
@@ -472,6 +498,24 @@ Nested schema for **recoveries**:
 				* `recover_cluster_scoped_resources` - (List) Specifies the parameters from where the cluster scoped resources would be recovered.
 				Nested schema for **recover_cluster_scoped_resources**:
 					* `snapshot_id` - (String) Specifies the snapshot id of the namespace from where the cluster scoped resources are to be recovered.
+					* `included_cluster_scoped_resources` - (List) Specifies the cluster scoped resource types to recover. Only `selected_resources` is used. Mutually exclusive with `excluded_cluster_scoped_resources`.
+					Nested schema for **included_cluster_scoped_resources**:
+						* `selected_resources` - (List) Array of cluster scoped resource types. Pass each entry exactly as returned in `backedUpResources` by the snapshot meta-info API.
+						Nested schema for **selected_resources**:
+							* `api_group` - (String) API group name of the resource (excluding the version). Omit for the core API group.
+							* `is_cluster_scoped` - (Boolean) Boolean indicating whether the resource is cluster scoped or not. Ignored for resource selection during recovery.
+							* `kind` - (String) The kind of the resource type, for example ClusterRole.
+							* `name` - (String) The plural lowercase name of the resource type, for example clusterroles.
+							* `version` - (String) The version under the API group for the resource. Ignored for resource selection during recovery.
+					* `excluded_cluster_scoped_resources` - (List) Specifies the cluster scoped resource types to exclude from recovery. All other available cluster scoped resource types are recovered. Mutually exclusive with `included_cluster_scoped_resources`.
+					Nested schema for **excluded_cluster_scoped_resources**:
+						* `selected_resources` - (List) Array of cluster scoped resource types. Pass each entry exactly as returned in `backedUpResources` by the snapshot meta-info API.
+						Nested schema for **selected_resources**:
+							* `api_group` - (String) API group name of the resource (excluding the version). Omit for the core API group.
+							* `is_cluster_scoped` - (Boolean) Boolean indicating whether the resource is cluster scoped or not. Ignored for resource selection during recovery.
+							* `kind` - (String) The kind of the resource type, for example ClusterRole.
+							* `name` - (String) The plural lowercase name of the resource type, for example clusterroles.
+							* `version` - (String) The version under the API group for the resource. Ignored for resource selection during recovery.
 				* `recover_protection_group_runs_params` - (List) Specifies the Protection Group Runs params to recover. All the VM's that are successfully backed up by specified Runs will be recovered. This can be specified along with individual snapshots of VMs. User has to make sure that specified Object snapshots and Protection Group Runs should not have any intersection. For example, user cannot specify multiple Runs which has same Object or an Object snapshot and a Run which has same Object's snapshot.
 				Nested schema for **recover_protection_group_runs_params**:
 					* `archival_target_id` - (Integer) Specifies the archival target id. If specified and Protection Group run has an archival snapshot then VMs are recovered from the specified archival snapshot. If not specified (default), VMs are recovered from local snapshot.
