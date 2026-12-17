@@ -353,6 +353,11 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 								},
 							},
 						},
+						"upgrade_mode": &schema.Schema{
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Specifies how Cohesity manages the upgrade of the source side components (Velero, DataMover and Dataprotect plugin) deployed on the Kubernetes source. 'kManual' indicates upgrades are not discovered or installed automatically. 'kAlwaysAsk' indicates upgrades are discovered automatically and installed only after the customer approves them. 'kAlwaysAllow' indicates upgrades are discovered and installed automatically without approval. If not specified, the API defaults to 'kManual'. When set to 'kAlwaysAsk' or 'kAlwaysAllow', custom image location fields must not be specified.",
+						},
 						"velero_aws_plugin_image_location": &schema.Schema{
 							Type:        schema.TypeString,
 							Optional:    true,
@@ -1357,6 +1362,7 @@ func suppressParameterDuringRefresh(k, o, n string, d *schema.ResourceData) bool
 			d.HasChange("kubernetes_params.0.cohesity_dataprotect_plugin_image_location") ||
 			d.HasChange("kubernetes_params.0.velero_image_location") ||
 			d.HasChange("kubernetes_params.0.velero_aws_plugin_image_location") ||
+			d.HasChange("kubernetes_params.0.upgrade_mode") ||
 			d.HasChange("kubernetes_params.0.san_fields") ||
 			d.HasChange("kubernetes_params.0.service_annotations") ||
 			d.HasChange("kubernetes_params.0.priority_class_name") ||
@@ -2015,6 +2021,9 @@ func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesSourceRegistratio
 		}
 		model.ServiceAnnotations = serviceAnnotations
 	}
+	if modelMap["upgrade_mode"] != nil && modelMap["upgrade_mode"].(string) != "" {
+		model.UpgradeMode = core.StringPtr(modelMap["upgrade_mode"].(string))
+	}
 	if modelMap["velero_aws_plugin_image_location"] != nil && modelMap["velero_aws_plugin_image_location"].(string) != "" {
 		model.VeleroAwsPluginImageLocation = core.StringPtr(modelMap["velero_aws_plugin_image_location"].(string))
 	}
@@ -2260,6 +2269,9 @@ func ResourceIbmBackupRecoverySourceRegistrationKubernetesSourceRegistrationPara
 			serviceAnnotations = append(serviceAnnotations, serviceAnnotationsItemMap)
 		}
 		modelMap["service_annotations"] = serviceAnnotations
+	}
+	if model.UpgradeMode != nil {
+		modelMap["upgrade_mode"] = *model.UpgradeMode
 	}
 	if model.VeleroAwsPluginImageLocation != nil {
 		modelMap["velero_aws_plugin_image_location"] = *model.VeleroAwsPluginImageLocation
