@@ -1,3 +1,26 @@
+# 2.12.0 (December 17, 2026)
+
+## Enhancements
+
+### Backup/Recovery
+* support kubernetes label names in protection g… ([7132](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7132))
+* add IBM BaaS 7.3.13 IKS/ROKS support ([7136](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7136))
+
+### Cloud Databases
+* add backups.retention for Gen2 ibm_database resource and data source ([7128](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7128))
+* Fix Gen2 update polling to prevent premature termination before the cluster operation completes ([7052](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7052))
+
+### General
+* bump github.com/klauspost/compress from 1.20.0 to 1.20.2 ([7159](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7159))
+* bump crazy-max/ghaction-import-gpg from 7.0.0 to 7.1.0 ([7156](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7156))
+
+### Power Systems
+* Pi Constants Update ([7148](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7148))
+
+### Secrets Manager
+* add on-prem HSM destinations feature ([7130](https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7130))
+
+
 # 2.11.0 (December 8, 2026)
 
 ## Bug Fixes

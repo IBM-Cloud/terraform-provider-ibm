@@ -5207,6 +5207,11 @@ func DataSourceIbmBackupRecoveryProtectionGroups() *schema.Resource {
 							Description: "Specifies the parameters which are related to Kubernetes Protection Groups.",
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
+									"cluster_scoped_resource_inclusion_policy": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies how cluster scoped resource types are handled alongside the namespace scoped resources in the Protection Group. 'kIncludeAll' includes all cluster scoped resource types. 'kExcludeAll' excludes all cluster scoped resource types. 'kDependentOnly' includes only the cluster scoped resources associated with the namespace scoped resources in the backup. 'kGranularSelection' applies the resource type include or exclude list supplied in 'includeParams' or 'excludeParams' (a non-empty list is required, and the two lists are mutually exclusive). Each selected resource requires 'name' (plural lowercase Kubernetes API resource name) and optionally 'apiGroup' (without version). Cluster scoped selection cannot be combined with PVC only backup or with label based selection of virtual machines.",
+									},
 									"enable_indexing": &schema.Schema{
 										Type:        schema.TypeBool,
 										Computed:    true,
@@ -5217,7 +5222,8 @@ func DataSourceIbmBackupRecoveryProtectionGroups() *schema.Resource {
 										Computed:    true,
 										Description: "Array of arrays of label IDs that specify labels to exclude. Optionally specify a list of labels to exclude from protecting by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the Cluster generates a list of namespaces to exclude from protecting, which are derived from intersections of the inner arrays and union of the outer array.",
 										Elem: &schema.Schema{
-											Type: schema.TypeInt,
+											Type: schema.TypeList,
+											Elem: &schema.Schema{Type: schema.TypeInt},
 										},
 									},
 									"exclude_object_ids": &schema.Schema{
@@ -5431,7 +5437,8 @@ func DataSourceIbmBackupRecoveryProtectionGroups() *schema.Resource {
 										Computed:    true,
 										Description: "Array of array of label IDs that specify labels to protect. Optionally specify a list of labels to protect by listing protection source ids of labels in this two dimensional array. Using this two dimensional array of label IDs, the cluster generates a list of namespaces to protect, which are derived from intersections of the inner arrays and union of the outer array.",
 										Elem: &schema.Schema{
-											Type: schema.TypeInt,
+											Type: schema.TypeList,
+											Elem: &schema.Schema{Type: schema.TypeInt},
 										},
 									},
 									"leverage_csi_snapshot": &schema.Schema{
@@ -8614,6 +8621,9 @@ func DataSourceIbmBackupRecoveryProtectionGroupsMSSQLVolumeProtectionGroupObject
 
 func DataSourceIbmBackupRecoveryProtectionGroupsKubernetesProtectionGroupParamsToMap(model *backuprecoveryv1.KubernetesProtectionGroupParams) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
+	if model.ClusterScopedResourceInclusionPolicy != nil {
+		modelMap["cluster_scoped_resource_inclusion_policy"] = *model.ClusterScopedResourceInclusionPolicy
+	}
 	if model.EnableIndexing != nil {
 		modelMap["enable_indexing"] = *model.EnableIndexing
 	}
