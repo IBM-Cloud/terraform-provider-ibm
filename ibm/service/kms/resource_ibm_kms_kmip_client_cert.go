@@ -98,6 +98,9 @@ func resourceIBMKmsKMIPClientCertCreate(ctx context.Context, d *schema.ResourceD
 		}
 		return diag.Errorf("[ERROR] Error creating kmip: %s", err)
 	}
+	if len(certResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Create kmip cert returned %d certs, expected 1", len(certResp.Resources))
+	}
 	cert := certResp.Resources[0]
 
 	d.SetId(fmt.Sprintf("%s/%s/%s", instanceID, adapterID, *cert.ID))
@@ -130,6 +133,9 @@ func resourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceDat
 			return diag.Errorf("[ERROR] Error reading kmip cert %s: %q", certID, reasonCode)
 		}
 		return diag.Errorf("[ERROR] Error reading kmip cert: %s", err)
+	}
+	if len(certResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get kmip cert returned %d certs, expected 1", len(certResp.Resources))
 	}
 	cert := certResp.Resources[0]
 	err = populateKMIPClientCertSchemaDataFromStruct(d, cert, adapterID, instanceID)

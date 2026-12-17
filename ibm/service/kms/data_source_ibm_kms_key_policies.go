@@ -170,6 +170,9 @@ func dataSourceIBMKMSKeyPoliciesRead(ctx context.Context, d *schema.ResourceData
 	if err != nil {
 		return diag.Errorf("Failed to get Key: %s", err)
 	}
+	if len(keyResp.Resources) != 1 {
+		return diag.Errorf("Get Key returned %d keys, expected 1", len(keyResp.Resources))
+	}
 	key := keyResp.Resources[0]
 	d.Set("key_id", key.ID)
 

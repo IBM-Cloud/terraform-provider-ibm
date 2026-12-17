@@ -155,6 +155,9 @@ func resourceIBMKeyCreate(d *schema.ResourceData, meta interface{}) error {
 			"Error while creating %s key: %s", keyType, err,
 		)
 	}
+	if len(key.Resources) != 1 {
+		return flex.FmtErrorf("Create key returned %d resources, expected 1", len(key.Resources))
+	}
 	d.SetId(*key.Resources[0].Crn)
 	d.Set("force_delete", d.Get("force_delete").(bool))
 

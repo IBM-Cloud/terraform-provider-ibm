@@ -111,6 +111,9 @@ func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceD
 	if err != nil {
 		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter: %s%s", err, errorBody(aRaw))
 	}
+	if len(aResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get KMIP adapter returned %d adapters, expected 1", len(aResp.Resources))
+	}
 	adapter := aResp.Resources[0]
 
 	nameOrID, hasID = d.GetOk("cert_id")
@@ -123,6 +126,9 @@ func dataSourceIBMKmsKMIPClientCertRead(ctx context.Context, d *schema.ResourceD
 	cResp, cRaw, err := kpAPI.GetKmipClientCertificateWithContext(ctx, cOpts)
 	if err != nil {
 		return diag.Errorf("[ERROR] Error while retrieving KMIP client certificate: %s%s", err, errorBody(cRaw))
+	}
+	if len(cResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get KMIP client certificate returned %d certificates, expected 1", len(cResp.Resources))
 	}
 	cert := cResp.Resources[0]
 

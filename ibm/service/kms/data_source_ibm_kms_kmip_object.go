@@ -142,6 +142,9 @@ func dataSourceIBMKmsKMIPObjectRead(ctx context.Context, d *schema.ResourceData,
 	if err != nil {
 		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter to get KMIP object: %s", err)
 	}
+	if len(aResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get KMIP adapter returned %d adapters, expected 1", len(aResp.Resources))
+	}
 	adapter := aResp.Resources[0]
 	if err = d.Set("adapter_id", adapter.ID); err != nil {
 		return diag.Errorf("[ERROR] Error setting adapter_id: %s", err)
@@ -157,6 +160,9 @@ func dataSourceIBMKmsKMIPObjectRead(ctx context.Context, d *schema.ResourceData,
 			return diag.Errorf("[ERROR] Error obtaining kmip object %s: %q", objectID, reasonCode)
 		}
 		return diag.Errorf("[ERROR] Error obtaining kmip object: %s", err)
+	}
+	if len(oResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get KMIP object returned %d objects, expected 1", len(oResp.Resources))
 	}
 
 	object := oResp.Resources[0]

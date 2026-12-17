@@ -245,6 +245,9 @@ func resourceIBMKmsKeyCreate(ctx context.Context, d *schema.ResourceData, meta i
 		return diag.Errorf("[ERROR] Error creating key: %s", err)
 	}
 
+	if len(key.Resources) != 1 {
+		return diag.Errorf("[ERROR] Create key returned %d resources, expected 1", len(key.Resources))
+	}
 	d.SetId(*key.Resources[0].Crn)
 	return resourceIBMKmsKeyUpdate(ctx, d, meta)
 }
@@ -466,7 +469,7 @@ func ExtractAndValidateKeyDataFromSchema(d *schema.ResourceData, meta interface{
 		secureImport["encryptionAlgorithm"] = "RSAES_OAEP_SHA_256"
 	}
 	if _, ok := key["payload"]; ok && d.Get("payload").(string) != "" {
-		if len(secureImport) == set {
+		if empty == 0 {
 			maps.Copy(key, secureImport)
 		} else if empty > 0 && set > 0 {
 			return key, instanceID, flex.FmtErrorf("[ERROR] fields iv_value and encrypted_nonce need to be set together")
@@ -514,6 +517,8 @@ func setResourceKeyReadData(ctx context.Context, d *schema.ResourceData, meta in
 			return diag.Errorf("[ERROR] Error reading key %s: %q", keyid, reasonCode)
 		}
 		return diag.Errorf("[ERROR] Get Key failed with error while reading Key: %s", err)
+	} else if len(keyResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get Key returned %d keys, expected 1", len(keyResp.Resources))
 	} else if *keyResp.Resources[0].State == 5 { // Refers to Deleted state of the Key
 		d.SetId("")
 		return diag.Errorf("[ERROR] Get Key failed with error while reading Key %s: %s", keyid, "key is deleted")

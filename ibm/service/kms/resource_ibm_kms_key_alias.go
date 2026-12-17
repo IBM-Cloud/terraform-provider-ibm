@@ -84,7 +84,7 @@ func resourceIBMKmsKeyAliasCreate(ctx context.Context, d *schema.ResourceData, m
 
 	keyResp, _, err := kpAPI.GetKeyWithContext(ctx, kpAPI.NewGetKeyOptions(id, instanceID))
 	if err != nil {
-		diag.Errorf("[ERROR] Get Key failed with error: %s", err)
+		return diag.Errorf("[ERROR] Get Key failed with error: %s", err)
 	} else if len(keyResp.Resources) != 1 {
 		return diag.Errorf("[ERROR] Create alias returned %d resources, expected 1", len(keyResp.Resources))
 	}

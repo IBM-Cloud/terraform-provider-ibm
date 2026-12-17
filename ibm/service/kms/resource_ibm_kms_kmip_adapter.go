@@ -167,6 +167,9 @@ func resourceIBMKmsKMIPAdapterRead(ctx context.Context, d *schema.ResourceData, 
 		}
 		return diag.FromErr(err)
 	}
+	if len(collection.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get kmip adapter returned %d adapters, expected 1", len(collection.Resources))
+	}
 	adapter := collection.Resources[0]
 	if err := populateKMIPAdapterSchemaDataFromStruct(d, &adapter, instanceID); err != nil {
 		return diag.FromErr(err)

@@ -98,6 +98,9 @@ func dataSourceIBMKmsKMIPClientCertList(ctx context.Context, d *schema.ResourceD
 	if err != nil {
 		return diag.Errorf("[ERROR] Error while retrieving KMIP adapter to list certificates: %s", err)
 	}
+	if len(aResp.Resources) != 1 {
+		return diag.Errorf("[ERROR] Get KMIP adapter returned %d adapters, expected 1", len(aResp.Resources))
+	}
 	adapter := aResp.Resources[0]
 	if err = d.Set("adapter_id", adapter.ID); err != nil {
 		return diag.Errorf("[ERROR] Error setting adapter_id: %s", err)

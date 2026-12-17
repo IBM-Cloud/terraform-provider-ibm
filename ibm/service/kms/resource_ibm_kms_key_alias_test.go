@@ -15,7 +15,7 @@ func TestAccIBMKMSKeyAliasResource_Name(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	_, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
@@ -37,7 +37,7 @@ func TestAccIBMKMSKeyAliasResource_Duplicate(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	// cosInstanceName := fmt.Sprintf("cos_%d", acctest.RandIntRange(10, 100))
 	// bucketName := fmt.Sprintf("bucket-test77")
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
 
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
@@ -79,8 +79,8 @@ func TestAccIBMKMSKeyAliasResource_Duplicate(t *testing.T) {
 
 func TestAccIBMKMSKeyAliasResource_key_check(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(1000, 2000))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName2 := fmt.Sprintf("alias_%s", acctest.RandString(6))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 	_, keyID := createPreTestKey(t, keyName)
 
@@ -109,11 +109,32 @@ func TestAccIBMKMSKeyAliasResource_key_check(t *testing.T) {
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName2),
 				),
 			},
-			// TODO: The following test case needs more debugging
+		},
+	})
+}
+
+func TestAccIBMKMSKeyAliasResource_resource_key_usage(t *testing.T) {
+	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName2 := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
+	_, keyID := createPreTestKey(t, keyName)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { acc.TestAccPreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, keyName, aliasName, aliasName2),
+				Config: testAccCheckIBMKmsResourceAliasOne(instanceName, keyID, aliasName),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
+					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
+				),
+			},
+			{
+				Config: testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, keyID, aliasName, aliasName2),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("data.ibm_kms_key.test", "key_name", keyName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "existing_alias", aliasName),
 					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias2", "alias", aliasName2),
@@ -123,16 +144,49 @@ func TestAccIBMKMSKeyAliasResource_key_check(t *testing.T) {
 	})
 }
 
+// Drift: the key is deleted outside Terraform. Read must drop the alias from
+// state, so the next plan wants to recreate it.
+func TestAccIBMKMSKeyAliasResource_key_deleted_drift(t *testing.T) {
+	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
+	instanceID, keyID := createPreTestKey(t, keyName)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { acc.TestAccPreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMKmsResourceAliasByKeyID(instanceName, keyID, aliasName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_kms_key_alias.testAlias", "alias", aliasName),
+				),
+			},
+			{
+				PreConfig: func() {
+					kpAPI := newKPClient(t)
+					if _, resp, err := kpAPI.DeleteKey(kpAPI.NewDeleteKeyOptions(keyID, instanceID)); err != nil && resp.StatusCode == 429 {
+						t.Fatalf("failed to delete key out-of-band: %v", err)
+					}
+				},
+				Config:             testAccCheckIBMKmsResourceAliasByKeyID(instanceName, keyID, aliasName),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func TestAccIBMKMSKeyAliasResource_key_limit(t *testing.T) {
 	instanceName := fmt.Sprintf("tf_kms_%d", acctest.RandIntRange(10, 100))
 	keyName := fmt.Sprintf("key_%d", acctest.RandIntRange(10, 100))
 
-	aliasName := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName2 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName3 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName4 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName5 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
-	aliasName6 := fmt.Sprintf("alias_%d", acctest.RandIntRange(10, 1000))
+	aliasName := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName2 := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName3 := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName4 := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName5 := fmt.Sprintf("alias_%s", acctest.RandString(6))
+	aliasName6 := fmt.Sprintf("alias_%s", acctest.RandString(6))
 	instanceID, keyID := createPreTestKey(t, keyName)
 	resource.Test(t, resource.TestCase{
 		PreCheck:  func() { acc.TestAccPreCheck(t) },
@@ -244,20 +298,17 @@ func testAccCheckIBMKmsResourceAliasTwo(instanceName, keyID, aliasName, aliasNam
 `, kmsInstanceConfig(instanceName), keyID, aliasName, aliasName2))
 }
 
-func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, KeyName, aliasName, aliasName2 string) string {
+func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, keyID, aliasName, aliasName2 string) string {
 	return acc.KmsUseExistingInstance(fmt.Sprintf(`
 	%s
-	resource "ibm_kms_key" "test" {
+	data "ibm_kms_key" "test" {
 		instance_id = "${ibm_resource_instance.kms_instance.guid}"
-		key_name = "%s"
-		standard_key =  true
-		force_delete = true
-		key_alias = ["us-west-1a", "us-west-1b", "us-west-1c"]
+		key_id = "%s"
 	}
 	resource "ibm_kms_key_alias" "testAlias" {
-		instance_id = "${ibm_kms_key.test.instance_id}"
+		instance_id = "${data.ibm_kms_key.test.instance_id}"
 		alias = "%s"
-		key_id = "${ibm_kms_key.test.key_id}"
+		key_id = "${data.ibm_kms_key.test.key_id}"
 	}
 	resource "ibm_kms_key_alias" "testAlias2" {
 		instance_id = "${ibm_kms_key_alias.testAlias.instance_id}"
@@ -265,7 +316,20 @@ func testAccCheckIBMKmsResourceAliasWithExistingAlias(instanceName, KeyName, ali
 		existing_alias = "${ibm_kms_key_alias.testAlias.alias}"
 	}
 
-`, kmsInstanceConfig(instanceName), KeyName, aliasName, aliasName2))
+`, kmsInstanceConfig(instanceName), keyID, aliasName, aliasName2))
+}
+
+// testAccCheckIBMKmsResourceAliasByKeyID has no key data source, so a deleted key
+// doesn't fail the refresh before the alias resource is read.
+func testAccCheckIBMKmsResourceAliasByKeyID(instanceName, keyID, aliasName string) string {
+	return acc.KmsUseExistingInstance(fmt.Sprintf(`
+	%s
+	resource "ibm_kms_key_alias" "testAlias" {
+		instance_id = "${ibm_resource_instance.kms_instance.guid}"
+		alias = "%s"
+		key_id = "%s"
+	}
+`, kmsInstanceConfig(instanceName), aliasName, keyID))
 }
 
 func testAccCheckIBMKmsResourceAliasOne(instanceName, keyID, aliasName string) string {

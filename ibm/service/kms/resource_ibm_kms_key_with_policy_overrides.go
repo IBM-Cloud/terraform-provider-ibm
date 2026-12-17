@@ -255,6 +255,9 @@ func resourceIBMKmsKeyWithPolicyOverridesCreate(context context.Context, d *sche
 		return diag.Errorf("[ERROR] Error while creating key: %s", err)
 	}
 
+	if len(key.Resources) != 1 {
+		return diag.Errorf("[ERROR] Create key returned %d resources, expected 1", len(key.Resources))
+	}
 	d.SetId(*key.Resources[0].Crn)
 	return resourceIBMKmsKeyWithPolicyOverridesUpdate(context, d, meta)
 }

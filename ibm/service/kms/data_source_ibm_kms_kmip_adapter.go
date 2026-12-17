@@ -122,6 +122,9 @@ func dataSourceIBMKMSKmipAdapterRead(context context.Context, d *schema.Resource
 
 	var kmipAdapter kp.KMIPAdapter
 	if adapter != nil {
+		if len(adapter.Resources) != 1 {
+			return diag.Errorf("[ERROR] Get KMIP adapter returned %d adapters, expected 1", len(adapter.Resources))
+		}
 		kmipAdapter = adapter.Resources[0]
 	}
 	// set computed values

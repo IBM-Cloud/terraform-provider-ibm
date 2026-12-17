@@ -112,16 +112,9 @@ func keyCreateResource(keyName string) map[string]interface{} {
 	}
 }
 
-// createPreTestKey creates a key directly through the Key Protect API in the
-// instance given by IBM_KMS_INSTANCE_ID and deletes it when the test ends.
-// It skips the test if IBM_KMS_INSTANCE_ID is unset. Returns the instance ID and key ID.
-func createPreTestKey(t *testing.T, keyName string) (instanceID, keyID string) {
+// newKPClient returns a Key Protect API client built from the environment.
+func newKPClient(t *testing.T) *kp.IbmKeyProtectApiV2 {
 	t.Helper()
-
-	instanceID = os.Getenv("IBM_KMS_INSTANCE_ID")
-	if instanceID == "" {
-		t.Skip("IBM_KMS_INSTANCE_ID has to be set for this resource")
-	}
 
 	kpAPI, err := kp.NewIbmKeyProtectApiV2(&kp.IbmKeyProtectApiV2Options{
 		URL: EnvFallBack([]string{"IBMCLOUD_KP_API_ENDPOINT"}, ""),
@@ -133,6 +126,21 @@ func createPreTestKey(t *testing.T, keyName string) (instanceID, keyID string) {
 	if err != nil {
 		t.Fatalf("[ERROR]: could not create Key Protect client: %v", err)
 	}
+	return kpAPI
+}
+
+// createPreTestKey creates a key directly through the Key Protect API in the
+// instance given by IBM_KMS_INSTANCE_ID and deletes it when the test ends.
+// It skips the test if IBM_KMS_INSTANCE_ID is unset. Returns the instance ID and key ID.
+func createPreTestKey(t *testing.T, keyName string) (instanceID, keyID string) {
+	t.Helper()
+
+	instanceID = os.Getenv("IBM_KMS_INSTANCE_ID")
+	if instanceID == "" {
+		t.Skip("IBM_KMS_INSTANCE_ID has to be set for this resource")
+	}
+
+	kpAPI := newKPClient(t)
 
 	body, err := keyCreateBody(keyCreateResource(keyName))
 	if err != nil {
