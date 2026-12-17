@@ -3542,6 +3542,465 @@ func DataSourceIbmBackupRecoveryProtectionGroups() *schema.Resource {
 								},
 							},
 						},
+						"db2_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies parameters related to the DB2 Protection job.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"backup_job_arguments": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the map of custom arguments to be supplied to the various backup scripts.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"key": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "key.",
+												},
+												"value": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "value.",
+												},
+											},
+										},
+									},
+									"concurrency": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.",
+									},
+									"exclude_object_ids": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the objects to be excluded in the Protection Group.",
+										Elem: &schema.Schema{
+											Type: schema.TypeInt,
+										},
+									},
+									"mounts": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Specifies the maximum number of view mounts per host. If not specified, the default value is taken as 1.",
+									},
+									"objects": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies a list of fully qualified names of the objects to be protected.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"id": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the ID of the object.",
+												},
+												"name": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the fully qualified name of the object.",
+												},
+											},
+										},
+									},
+									"source_id": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Specifies the source Id of the objects to be protected.",
+									},
+								},
+							},
+						},
+						"oracle_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies the parameters to create Oracle Protection Group.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"full_auto_kill_timeout_secs": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Time in seconds after which the full backup of the database in given backup job should be auto-killed.",
+									},
+									"incr_auto_kill_timeout_secs": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Time in seconds after which the incremental backup of the database in given backup job should be auto-killed.",
+									},
+									"log_auto_kill_timeout_secs": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Time in seconds after which the log backup of the database in given backup job should be auto-killed.",
+									},
+									"nfs_protocol": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the preferred protocol to use if this device supports multiple protocols.",
+									},
+									"objects": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the list of object ids to be protected.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"db_params": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the properties of the Oracle databases.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"database_id": &schema.Schema{
+																Type:        schema.TypeInt,
+																Computed:    true,
+																Description: "Specifies the id of the Oracle database.",
+															},
+															"database_name": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the name of the Oracle database.",
+															},
+															"db_channels": &schema.Schema{
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: "Specifies the Oracle database node channels info. If not specified, the default values assigned by the server are applied to all the databases.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"archive_log_retention_days": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Computed:    true,
+																			Description: "Specifies the number of days archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after n days, set this to n.",
+																		},
+																		"archive_log_retention_hours": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Computed:    true,
+																			Description: "Specifies the number of hours archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after k hours, set this to k.",
+																		},
+																		"credentials": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: "Specifies the object to hold username and password.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"username": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the username to access target entity.",
+																					},
+																					"password": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the password to access target entity.",
+																					},
+																				},
+																			},
+																		},
+																		"database_node_list": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: "Specifies the Node info from where we are allowed to take the backup/restore.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"channel_count": &schema.Schema{
+																						Type:        schema.TypeInt,
+																						Computed:    true,
+																						Description: "Specifies the number of channels to be created for this host. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host.",
+																					},
+																					"host_id": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the id of the database host from which backup is allowed.",
+																					},
+																					"port": &schema.Schema{
+																						Type:        schema.TypeInt,
+																						Computed:    true,
+																						Description: "Specifies the port where the Database is listening.",
+																					},
+																					"sbt_host_params": &schema.Schema{
+																						Type:        schema.TypeList,
+																						Computed:    true,
+																						Description: "Specifies details about capturing Oracle SBT host info.",
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"sbt_library_path": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the path of sbt library.",
+																								},
+																								"view_fs_path": &schema.Schema{
+																									Type:        schema.TypeString,
+																									Computed:    true,
+																									Description: "Specifies the IBM view path.",
+																								},
+																								"vip_list": &schema.Schema{
+																									Type:        schema.TypeList,
+																									Computed:    true,
+																									Description: "Specifies the list of IBM primary VIPs.",
+																									Elem: &schema.Schema{
+																										Type: schema.TypeString,
+																									},
+																								},
+																								"vlan_info_list": &schema.Schema{
+																									Type:        schema.TypeList,
+																									Computed:    true,
+																									Description: "Specifies the Vlan information for IBM cluster.",
+																									Elem: &schema.Resource{
+																										Schema: map[string]*schema.Schema{
+																											"gateway": &schema.Schema{
+																												Type:        schema.TypeString,
+																												Computed:    true,
+																												Description: "Specifies the gateway of this VLAN.",
+																											},
+																											"id": &schema.Schema{
+																												Type:        schema.TypeInt,
+																												Computed:    true,
+																												Description: "Specifies the Id of this VLAN.",
+																											},
+																											"ip_list": &schema.Schema{
+																												Type:        schema.TypeList,
+																												Computed:    true,
+																												Description: "Specifies the list of Ips in this VLAN.",
+																												Elem: &schema.Schema{
+																													Type: schema.TypeString,
+																												},
+																											},
+																											"subnet_ip": &schema.Schema{
+																												Type:        schema.TypeString,
+																												Computed:    true,
+																												Description: "Specifies the subnet Ip for this VLAN.",
+																											},
+																										},
+																									},
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"database_unique_name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Specifies the unique Name of the database.",
+																		},
+																		"database_uuid": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Specifies the database unique id. This is an internal field and is filled by magneto master based on corresponding app entity id.",
+																		},
+																		"default_channel_count": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Computed:    true,
+																			Description: "Specifies the default number of channels to use per node per database. This value is used on all Oracle Database Nodes unless databaseNodeList item's channelCount is specified for the node. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host. If the number of channels is unspecified here and unspecified within databaseNodeList, the above formula will be used to determine the same.",
+																		},
+																		"dg_role_based_backup": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: "Control the Oracle Data Guard role based backup.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"allow_backup_archivelog_on_any_role": &schema.Schema{
+																						Type:        schema.TypeBool,
+																						Computed:    true,
+																						Description: "Specifies if the archive log backup is allowed on all the roles.",
+																					},
+																					"backup_on_dg_role": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the Data Guard role for which backup is allowed.",
+																					},
+																				},
+																			},
+																		},
+																		"enable_dg_primary_backup": &schema.Schema{
+																			Type:        schema.TypeBool,
+																			Computed:    true,
+																			Description: "Specifies whether the database having the Primary role within Data Guard configuration is to be backed up.",
+																		},
+																		"max_host_count": &schema.Schema{
+																			Type:        schema.TypeInt,
+																			Computed:    true,
+																			Description: "Specifies the maximum number of hosts from which backup/restore is allowed in parallel. This will be less than or equal to the number of databaseNode specified within databaseNodeList.",
+																		},
+																		"rman_backup_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Specifies the type of Oracle RMAN backup requested.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"source_id": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the id of the host on which databases are hosted.",
+												},
+												"source_name": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the name of the host on which databases are hosted.",
+												},
+											},
+										},
+									},
+									"persist_mountpoints": &schema.Schema{
+										Type:        schema.TypeBool,
+										Computed:    true,
+										Description: "Specifies whether the mountpoints created while backing up Oracle DBs should be persisted. Defaults to true if value is null to handle the backward compatibility for the upgrade case.",
+									},
+									"pre_post_script": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the params for pre and post scripts.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"pre_script": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the common params for PreBackup scripts.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"path": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the absolute path to the script on the remote host.",
+															},
+															"params": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the arguments or parameters and values to pass into the remote script. For example if the script expects values for the 'database' and 'user' parameters, specify the parameters and values using the following string: \"database=myDatabase user=me\".",
+															},
+															"timeout_secs": &schema.Schema{
+																Type:        schema.TypeInt,
+																Computed:    true,
+																Description: "Specifies the timeout of the script in seconds. The script will be killed if it exceeds this value. By default, no timeout will occur if left empty.",
+															},
+															"is_active": &schema.Schema{
+																Type:        schema.TypeBool,
+																Computed:    true,
+																Description: "Specifies whether the script should be enabled, default value set to true.",
+															},
+															"continue_on_error": &schema.Schema{
+																Type:        schema.TypeBool,
+																Computed:    true,
+																Description: "Specifies if the script needs to continue even if there is an occurence of an error. If this flag is set to true, then Backup Run will start even if the pre backup script fails. If not specified or false, then backup run will not start when script fails.",
+															},
+														},
+													},
+												},
+												"post_script": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the common params for PostBackup scripts.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"path": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the absolute path to the script on the remote host.",
+															},
+															"params": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the arguments or parameters and values to pass into the remote script. For example if the script expects values for the 'database' and 'user' parameters, specify the parameters and values using the following string: \"database=myDatabase user=me\".",
+															},
+															"timeout_secs": &schema.Schema{
+																Type:        schema.TypeInt,
+																Computed:    true,
+																Description: "Specifies the timeout of the script in seconds. The script will be killed if it exceeds this value. By default, no timeout will occur if left empty.",
+															},
+															"is_active": &schema.Schema{
+																Type:        schema.TypeBool,
+																Computed:    true,
+																Description: "Specifies whether the script should be enabled, default value set to true.",
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+									"vlan_params": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies VLAN params associated with the backup/restore operation.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"disable_vlan": &schema.Schema{
+													Type:        schema.TypeBool,
+													Computed:    true,
+													Description: "If this is set to true, then even if VLANs are configured on the system, the partition VIPs will be used for the restore.",
+												},
+												"interface_name": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Interface group to use for backup/restore. If this is not specified, primary interface group for the cluster will be used.",
+												},
+												"vlan_id": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "If this is set, then the Cohesity host name or the IP address associated with this VLAN is used for mounting Cohesity's view on the remote host.",
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+						"sap_hana_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies parameters related to the SAP HANA Protection job.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"concurrency": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.",
+									},
+									"delta": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the incremental backup delta (incremental/differential).",
+									},
+									"exclude_object_ids": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the objects to be excluded in the Protection Group.",
+										Elem: &schema.Schema{
+											Type: schema.TypeInt,
+										},
+									},
+									"objects": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies a list of fully qualified names of the objects to be protected.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"id": &schema.Schema{
+													Type:        schema.TypeInt,
+													Computed:    true,
+													Description: "Specifies the ID of the object.",
+												},
+												"name": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the fully qualified name of the object.",
+												},
+											},
+										},
+									},
+									"source_id": &schema.Schema{
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: "Specifies the source Id of the objects to be protected.",
+									},
+								},
+							},
+						},
 						"physical_params": &schema.Schema{
 							Type:     schema.TypeList,
 							Computed: true,
@@ -5739,6 +6198,27 @@ func DataSourceIbmBackupRecoveryProtectionGroupsProtectionGroupResponseToMap(mod
 		}
 		modelMap["advanced_configs"] = advancedConfigs
 	}
+	if model.Db2Params != nil {
+		db2ParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsDB2ProtectionGroupParamsToMap(model.Db2Params)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["db2_params"] = []map[string]interface{}{db2ParamsMap}
+	}
+	if model.OracleParams != nil {
+		oracleParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupParamsToMap(model.OracleParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["oracle_params"] = []map[string]interface{}{oracleParamsMap}
+	}
+	if model.SapHanaParams != nil {
+		sapHanaParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsSapHanaProtectionGroupParamsToMap(model.SapHanaParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["sap_hana_params"] = []map[string]interface{}{sapHanaParamsMap}
+	}
 	if model.PhysicalParams != nil {
 		physicalParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsPhysicalProtectionGroupParamsToMap(model.PhysicalParams)
 		if err != nil {
@@ -7208,6 +7688,360 @@ func DataSourceIbmBackupRecoveryProtectionGroupsKeyValuePairToMap(model *backupr
 	return modelMap, nil
 }
 
+func DataSourceIbmBackupRecoveryProtectionGroupsDB2ProtectionGroupParamsToMap(model *backuprecoveryv1.DB2ProtectionGroupParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.BackupJobArguments != nil {
+		backupJobArguments := []map[string]interface{}{}
+		for _, backupJobArgumentsItem := range model.BackupJobArguments {
+			backupJobArgumentsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsKeyValuePairToMap(&backupJobArgumentsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			backupJobArguments = append(backupJobArguments, backupJobArgumentsItemMap)
+		}
+		modelMap["backup_job_arguments"] = backupJobArguments
+	}
+	if model.Concurrency != nil {
+		modelMap["concurrency"] = flex.IntValue(model.Concurrency)
+	}
+	if model.ExcludeObjectIds != nil {
+		modelMap["exclude_object_ids"] = model.ExcludeObjectIds
+	}
+	if model.Mounts != nil {
+		modelMap["mounts"] = flex.IntValue(model.Mounts)
+	}
+	objects := []map[string]interface{}{}
+	for _, objectsItem := range model.Objects {
+		objectsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsUdaProtectionGroupObjectParamsToMap(&objectsItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		objects = append(objects, objectsItemMap)
+	}
+	modelMap["objects"] = objects
+	modelMap["source_id"] = flex.IntValue(model.SourceID)
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsUdaProtectionGroupObjectParamsToMap(model *backuprecoveryv1.UdaProtectionGroupObjectParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ID != nil {
+		modelMap["id"] = flex.IntValue(model.ID)
+	}
+	if model.Name != nil {
+		modelMap["name"] = *model.Name
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupParamsToMap(model *backuprecoveryv1.OracleProtectionGroupParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.FullAutoKillTimeoutSecs != nil {
+		modelMap["full_auto_kill_timeout_secs"] = flex.IntValue(model.FullAutoKillTimeoutSecs)
+	}
+	if model.IncrAutoKillTimeoutSecs != nil {
+		modelMap["incr_auto_kill_timeout_secs"] = flex.IntValue(model.IncrAutoKillTimeoutSecs)
+	}
+	if model.LogAutoKillTimeoutSecs != nil {
+		modelMap["log_auto_kill_timeout_secs"] = flex.IntValue(model.LogAutoKillTimeoutSecs)
+	}
+	if model.NfsProtocol != nil {
+		modelMap["nfs_protocol"] = *model.NfsProtocol
+	}
+	objects := []map[string]interface{}{}
+	for _, objectsItem := range model.Objects {
+		objectsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupObjectParamsToMap(&objectsItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		objects = append(objects, objectsItemMap)
+	}
+	modelMap["objects"] = objects
+	if model.PersistMountpoints != nil {
+		modelMap["persist_mountpoints"] = *model.PersistMountpoints
+	}
+	if model.PrePostScript != nil {
+		prePostScriptMap, err := DataSourceIbmBackupRecoveryProtectionGroupsPrePostScriptParamsToMap(model.PrePostScript)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["pre_post_script"] = []map[string]interface{}{prePostScriptMap}
+	}
+	if model.VlanParams != nil {
+		vlanParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsVlanParamsToMap(model.VlanParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["vlan_params"] = []map[string]interface{}{vlanParamsMap}
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupObjectParamsToMap(model *backuprecoveryv1.OracleProtectionGroupObjectParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DbParams != nil {
+		dbParams := []map[string]interface{}{}
+		for _, dbParamsItem := range model.DbParams {
+			dbParamsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupDbParamsToMap(&dbParamsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			dbParams = append(dbParams, dbParamsItemMap)
+		}
+		modelMap["db_params"] = dbParams
+	}
+	modelMap["source_id"] = flex.IntValue(model.SourceID)
+	if model.SourceName != nil {
+		modelMap["source_name"] = *model.SourceName
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleProtectionGroupDbParamsToMap(model *backuprecoveryv1.OracleProtectionGroupDbParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseID != nil {
+		modelMap["database_id"] = flex.IntValue(model.DatabaseID)
+	}
+	if model.DatabaseName != nil {
+		modelMap["database_name"] = *model.DatabaseName
+	}
+	if model.DbChannels != nil {
+		dbChannels := []map[string]interface{}{}
+		for _, dbChannelsItem := range model.DbChannels {
+			dbChannelsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleDbChannelToMap(&dbChannelsItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			dbChannels = append(dbChannels, dbChannelsItemMap)
+		}
+		modelMap["db_channels"] = dbChannels
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleDbChannelToMap(model *backuprecoveryv1.OracleDbChannel) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ArchiveLogRetentionDays != nil {
+		modelMap["archive_log_retention_days"] = flex.IntValue(model.ArchiveLogRetentionDays)
+	}
+	if model.ArchiveLogRetentionHours != nil {
+		modelMap["archive_log_retention_hours"] = flex.IntValue(model.ArchiveLogRetentionHours)
+	}
+	if model.Credentials != nil {
+		credentialsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsCredentialsToMap(model.Credentials)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["credentials"] = []map[string]interface{}{credentialsMap}
+	}
+	if model.DatabaseNodeList != nil {
+		databaseNodeList := []map[string]interface{}{}
+		for _, databaseNodeListItem := range model.DatabaseNodeList {
+			databaseNodeListItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleDatabaseHostToMap(&databaseNodeListItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			databaseNodeList = append(databaseNodeList, databaseNodeListItemMap)
+		}
+		modelMap["database_node_list"] = databaseNodeList
+	}
+	if model.DatabaseUniqueName != nil {
+		modelMap["database_unique_name"] = *model.DatabaseUniqueName
+	}
+	if model.DatabaseUUID != nil {
+		modelMap["database_uuid"] = *model.DatabaseUUID
+	}
+	if model.DefaultChannelCount != nil {
+		modelMap["default_channel_count"] = flex.IntValue(model.DefaultChannelCount)
+	}
+	if model.DgRoleBasedBackup != nil {
+		dgRoleBasedBackupMap, err := DataSourceIbmBackupRecoveryProtectionGroupsDgRoleBasedBackupToMap(model.DgRoleBasedBackup)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["dg_role_based_backup"] = []map[string]interface{}{dgRoleBasedBackupMap}
+	}
+	if model.EnableDgPrimaryBackup != nil {
+		modelMap["enable_dg_primary_backup"] = *model.EnableDgPrimaryBackup
+	}
+	if model.MaxHostCount != nil {
+		modelMap["max_host_count"] = flex.IntValue(model.MaxHostCount)
+	}
+	if model.RmanBackupType != nil {
+		modelMap["rman_backup_type"] = *model.RmanBackupType
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsCredentialsToMap(model *backuprecoveryv1.Credentials) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["username"] = *model.Username
+	modelMap["password"] = *model.Password
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleDatabaseHostToMap(model *backuprecoveryv1.OracleDatabaseHost) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ChannelCount != nil {
+		modelMap["channel_count"] = flex.IntValue(model.ChannelCount)
+	}
+	if model.HostID != nil {
+		modelMap["host_id"] = *model.HostID
+	}
+	if model.Port != nil {
+		modelMap["port"] = flex.IntValue(model.Port)
+	}
+	if model.SbtHostParams != nil {
+		sbtHostParamsMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleSbtHostParamsToMap(model.SbtHostParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["sbt_host_params"] = []map[string]interface{}{sbtHostParamsMap}
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleSbtHostParamsToMap(model *backuprecoveryv1.OracleSbtHostParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SbtLibraryPath != nil {
+		modelMap["sbt_library_path"] = *model.SbtLibraryPath
+	}
+	if model.ViewFsPath != nil {
+		modelMap["view_fs_path"] = *model.ViewFsPath
+	}
+	if model.VipList != nil {
+		modelMap["vip_list"] = model.VipList
+	}
+	if model.VlanInfoList != nil {
+		vlanInfoList := []map[string]interface{}{}
+		for _, vlanInfoListItem := range model.VlanInfoList {
+			vlanInfoListItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsOracleVlanInfoToMap(&vlanInfoListItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			vlanInfoList = append(vlanInfoList, vlanInfoListItemMap)
+		}
+		modelMap["vlan_info_list"] = vlanInfoList
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsOracleVlanInfoToMap(model *backuprecoveryv1.OracleVlanInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Gateway != nil {
+		modelMap["gateway"] = *model.Gateway
+	}
+	if model.ID != nil {
+		modelMap["id"] = flex.IntValue(model.ID)
+	}
+	if model.IpList != nil {
+		modelMap["ip_list"] = model.IpList
+	}
+	if model.SubnetIp != nil {
+		modelMap["subnet_ip"] = *model.SubnetIp
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsDgRoleBasedBackupToMap(model *backuprecoveryv1.DgRoleBasedBackup) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.AllowBackupArchivelogOnAnyRole != nil {
+		modelMap["allow_backup_archivelog_on_any_role"] = *model.AllowBackupArchivelogOnAnyRole
+	}
+	if model.BackupOnDgRole != nil {
+		modelMap["backup_on_dg_role"] = *model.BackupOnDgRole
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsPrePostScriptParamsToMap(model *backuprecoveryv1.PrePostScriptParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.PreScript != nil {
+		preScriptMap, err := DataSourceIbmBackupRecoveryProtectionGroupsCommonPreBackupScriptParamsToMap(model.PreScript)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["pre_script"] = []map[string]interface{}{preScriptMap}
+	}
+	if model.PostScript != nil {
+		postScriptMap, err := DataSourceIbmBackupRecoveryProtectionGroupsCommonPostBackupScriptParamsToMap(model.PostScript)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["post_script"] = []map[string]interface{}{postScriptMap}
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsCommonPreBackupScriptParamsToMap(model *backuprecoveryv1.CommonPreBackupScriptParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["path"] = *model.Path
+	if model.Params != nil {
+		modelMap["params"] = *model.Params
+	}
+	if model.TimeoutSecs != nil {
+		modelMap["timeout_secs"] = flex.IntValue(model.TimeoutSecs)
+	}
+	if model.IsActive != nil {
+		modelMap["is_active"] = *model.IsActive
+	}
+	if model.ContinueOnError != nil {
+		modelMap["continue_on_error"] = *model.ContinueOnError
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsCommonPostBackupScriptParamsToMap(model *backuprecoveryv1.CommonPostBackupScriptParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	modelMap["path"] = *model.Path
+	if model.Params != nil {
+		modelMap["params"] = *model.Params
+	}
+	if model.TimeoutSecs != nil {
+		modelMap["timeout_secs"] = flex.IntValue(model.TimeoutSecs)
+	}
+	if model.IsActive != nil {
+		modelMap["is_active"] = *model.IsActive
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsVlanParamsToMap(model *backuprecoveryv1.VlanParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DisableVlan != nil {
+		modelMap["disable_vlan"] = *model.DisableVlan
+	}
+	if model.InterfaceName != nil {
+		modelMap["interface_name"] = *model.InterfaceName
+	}
+	if model.VlanID != nil {
+		modelMap["vlan_id"] = flex.IntValue(model.VlanID)
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryProtectionGroupsSapHanaProtectionGroupParamsToMap(model *backuprecoveryv1.SapHanaProtectionGroupParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Concurrency != nil {
+		modelMap["concurrency"] = flex.IntValue(model.Concurrency)
+	}
+	modelMap["delta"] = *model.Delta
+	if model.ExcludeObjectIds != nil {
+		modelMap["exclude_object_ids"] = model.ExcludeObjectIds
+	}
+	objects := []map[string]interface{}{}
+	for _, objectsItem := range model.Objects {
+		objectsItemMap, err := DataSourceIbmBackupRecoveryProtectionGroupsUdaProtectionGroupObjectParamsToMap(&objectsItem) // #nosec G601
+		if err != nil {
+			return modelMap, err
+		}
+		objects = append(objects, objectsItemMap)
+	}
+	modelMap["objects"] = objects
+	modelMap["source_id"] = flex.IntValue(model.SourceID)
+	return modelMap, nil
+}
+
 func DataSourceIbmBackupRecoveryProtectionGroupsPhysicalProtectionGroupParamsToMap(model *backuprecoveryv1.PhysicalProtectionGroupParams) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	modelMap["protection_type"] = *model.ProtectionType
@@ -7303,58 +8137,6 @@ func DataSourceIbmBackupRecoveryProtectionGroupsIndexingPolicyToMap(model *backu
 	}
 	if model.ExcludePaths != nil {
 		modelMap["exclude_paths"] = model.ExcludePaths
-	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBackupRecoveryProtectionGroupsPrePostScriptParamsToMap(model *backuprecoveryv1.PrePostScriptParams) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	if model.PreScript != nil {
-		preScriptMap, err := DataSourceIbmBackupRecoveryProtectionGroupsCommonPreBackupScriptParamsToMap(model.PreScript)
-		if err != nil {
-			return modelMap, err
-		}
-		modelMap["pre_script"] = []map[string]interface{}{preScriptMap}
-	}
-	if model.PostScript != nil {
-		postScriptMap, err := DataSourceIbmBackupRecoveryProtectionGroupsCommonPostBackupScriptParamsToMap(model.PostScript)
-		if err != nil {
-			return modelMap, err
-		}
-		modelMap["post_script"] = []map[string]interface{}{postScriptMap}
-	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBackupRecoveryProtectionGroupsCommonPreBackupScriptParamsToMap(model *backuprecoveryv1.CommonPreBackupScriptParams) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["path"] = *model.Path
-	if model.Params != nil {
-		modelMap["params"] = *model.Params
-	}
-	if model.TimeoutSecs != nil {
-		modelMap["timeout_secs"] = flex.IntValue(model.TimeoutSecs)
-	}
-	if model.IsActive != nil {
-		modelMap["is_active"] = *model.IsActive
-	}
-	if model.ContinueOnError != nil {
-		modelMap["continue_on_error"] = *model.ContinueOnError
-	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBackupRecoveryProtectionGroupsCommonPostBackupScriptParamsToMap(model *backuprecoveryv1.CommonPostBackupScriptParams) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	modelMap["path"] = *model.Path
-	if model.Params != nil {
-		modelMap["params"] = *model.Params
-	}
-	if model.TimeoutSecs != nil {
-		modelMap["timeout_secs"] = flex.IntValue(model.TimeoutSecs)
-	}
-	if model.IsActive != nil {
-		modelMap["is_active"] = *model.IsActive
 	}
 	return modelMap, nil
 }
@@ -8138,20 +8920,6 @@ func DataSourceIbmBackupRecoveryProtectionGroupsKubernetesHookToMap(model *backu
 	}
 	if model.Timeout != nil {
 		modelMap["timeout"] = flex.IntValue(model.Timeout)
-	}
-	return modelMap, nil
-}
-
-func DataSourceIbmBackupRecoveryProtectionGroupsVlanParamsToMap(model *backuprecoveryv1.VlanParams) (map[string]interface{}, error) {
-	modelMap := make(map[string]interface{})
-	if model.DisableVlan != nil {
-		modelMap["disable_vlan"] = *model.DisableVlan
-	}
-	if model.InterfaceName != nil {
-		modelMap["interface_name"] = *model.InterfaceName
-	}
-	if model.VlanID != nil {
-		modelMap["vlan_id"] = flex.IntValue(model.VlanID)
 	}
 	return modelMap, nil
 }

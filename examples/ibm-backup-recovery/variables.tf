@@ -414,6 +414,16 @@ variable "backup_recovery_download_agent_linux_params" {
   type        = list(object({ example=string }))
   default     = { example: "object" }
 }
+variable "backup_recovery_download_agent_sap_hana_params" {
+  description = "SapHana agent parameters."
+  type        = list(object({ example=string }))
+  default     = { example: "object" }
+}
+variable "backup_recovery_download_agent_sap_oracle_params" {
+  description = "SapOracle agent parameters."
+  type        = list(object({ example=string }))
+  default     = { example: "object" }
+}
 
 // Data source arguments for backup_recovery_object_snapshots
 variable "backup_recovery_object_snapshots_backup_recovery_object_snapshots_id" {

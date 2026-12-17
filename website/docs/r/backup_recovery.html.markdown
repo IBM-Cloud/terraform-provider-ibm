@@ -19,6 +19,37 @@ ibm_backup_recovery resource does not support update or delete operations due to
 
 ```hcl
 resource "ibm_backup_recovery" "backup_recovery_instance" {
+  db2_params {
+		recover_db2_params {
+			concurrency = 1
+			mounts = 1
+			recover_to_new_source = true
+			recovery_job_arguments {
+				key = "key"
+				value = "value"
+			}
+			recovery_target_config {
+				source {
+					id = 1
+				}
+			}
+			rollforward_database = true
+			snapshots {
+				snapshot_id = "snapshot_id"
+				point_in_time_usecs = 1
+				protection_group_id = "protection_group_id"
+				protection_group_name = "protection_group_name"
+				recover_from_standby = true
+				objects {
+					object_id = 1
+					object_name = "object_name"
+					overwrite = true
+					rename_to = "rename_to"
+				}
+			}
+		}
+		recovery_action = "RecoverObjects"
+  }
   kubernetes_params {
 		download_file_and_folder_params {
 			expiry_time_usecs = 1
@@ -626,7 +657,276 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
 			interface_name = "interface_name"
 		}
   }
-  name = "name"
+  name = "create-recovery"
+  oracle_params {
+		objects {
+			snapshot_id = "snapshot_id"
+			point_in_time_usecs = 1
+			protection_group_id = "protection_group_id"
+			protection_group_name = "protection_group_name"
+			recover_from_standby = true
+		}
+		recover_app_params {
+			oracle_target_params {
+				new_source_config {
+					host {
+						id = 1
+					}
+					recover_database_params {
+						db_channels {
+							archive_log_retention_days = 1
+							archive_log_retention_hours = 1
+							credentials {
+								username = "username"
+								password = "password"
+							}
+							database_node_list {
+								channel_count = 1
+								host_id = "host_id"
+								port = 1
+								sbt_host_params {
+									sbt_library_path = "sbt_library_path"
+									view_fs_path = "view_fs_path"
+									vip_list = [ "vipList" ]
+									vlan_info_list {
+										gateway = "gateway"
+										id = 1
+										ip_list = [ "ipList" ]
+										subnet_ip = "subnet_ip"
+									}
+								}
+							}
+							database_unique_name = "database_unique_name"
+							database_uuid = "database_uuid"
+							default_channel_count = 1
+							dg_role_based_backup {
+								allow_backup_archivelog_on_any_role = true
+								backup_on_dg_role = "kPrimary"
+							}
+							enable_dg_primary_backup = true
+							max_host_count = 1
+							rman_backup_type = "kImageCopy"
+						}
+						granular_restore_info {
+							granularity_type = "kPDB"
+							pdb_restore_params {
+								drop_duplicate_pdb = true
+								include_in_restore = true
+								pdb_objects {
+									db_id = "db_id"
+									db_name = "db_name"
+								}
+								rename_pdb_map {
+									key = "key"
+									value = "value"
+								}
+								restore_to_existing_cdb = true
+								source_cdb_keystore_password = "source_cdb_keystore_password"
+								target_cdb_keystore_password = "target_cdb_keystore_password"
+							}
+						}
+						nfs_protocol = "kNoProtocol"
+						oracle_archive_log_info {
+							archive_log_restore_dest = "archive_log_restore_dest"
+							range_info_vec {
+								end_of_range = 1
+								incarnation_id = 1
+								protection_group_id = "protection_group_id"
+								reset_log_id = 1
+								start_of_range = 1
+								thread_id = 1
+							}
+							range_type = "Time"
+						}
+						oracle_recovery_validation_info {
+							create_dummy_instance = true
+						}
+						recovery_mode = true
+						restore_spfile_or_pfile_info {
+							file_location = "file_location"
+							should_restore_spfile_or_pfile = true
+						}
+						restore_time_usecs = 1
+						shell_evironment_vars {
+							key = "key"
+							value = "value"
+						}
+						use_scn_for_restore = true
+					}
+					recover_view_params {
+						db_channels {
+							archive_log_retention_days = 1
+							archive_log_retention_hours = 1
+							credentials {
+								username = "username"
+								password = "password"
+							}
+							database_node_list {
+								channel_count = 1
+								host_id = "host_id"
+								port = 1
+								sbt_host_params {
+									sbt_library_path = "sbt_library_path"
+									view_fs_path = "view_fs_path"
+									vip_list = [ "vipList" ]
+									vlan_info_list {
+										gateway = "gateway"
+										id = 1
+										ip_list = [ "ipList" ]
+										subnet_ip = "subnet_ip"
+									}
+								}
+							}
+							database_unique_name = "database_unique_name"
+							database_uuid = "database_uuid"
+							default_channel_count = 1
+							dg_role_based_backup {
+								allow_backup_archivelog_on_any_role = true
+								backup_on_dg_role = "kPrimary"
+							}
+							enable_dg_primary_backup = true
+							max_host_count = 1
+							rman_backup_type = "kImageCopy"
+						}
+						granular_restore_info {
+							granularity_type = "kPDB"
+							pdb_restore_params {
+								drop_duplicate_pdb = true
+								include_in_restore = true
+								pdb_objects {
+									db_id = "db_id"
+									db_name = "db_name"
+								}
+								rename_pdb_map {
+									key = "key"
+									value = "value"
+								}
+								restore_to_existing_cdb = true
+								source_cdb_keystore_password = "source_cdb_keystore_password"
+								target_cdb_keystore_password = "target_cdb_keystore_password"
+							}
+						}
+						nfs_protocol = "kNoProtocol"
+						oracle_archive_log_info {
+							archive_log_restore_dest = "archive_log_restore_dest"
+							range_info_vec {
+								end_of_range = 1
+								incarnation_id = 1
+								protection_group_id = "protection_group_id"
+								reset_log_id = 1
+								start_of_range = 1
+								thread_id = 1
+							}
+							range_type = "Time"
+						}
+						oracle_recovery_validation_info {
+							create_dummy_instance = true
+						}
+						recovery_mode = true
+						restore_spfile_or_pfile_info {
+							file_location = "file_location"
+							should_restore_spfile_or_pfile = true
+						}
+						restore_time_usecs = 1
+						shell_evironment_vars {
+							key = "key"
+							value = "value"
+						}
+						use_scn_for_restore = true
+					}
+					recovery_target = "RecoverDatabase"
+				}
+				original_source_config {
+					db_channels {
+						archive_log_retention_days = 1
+						archive_log_retention_hours = 1
+						credentials {
+							username = "username"
+							password = "password"
+						}
+						database_node_list {
+							channel_count = 1
+							host_id = "host_id"
+							port = 1
+							sbt_host_params {
+								sbt_library_path = "sbt_library_path"
+								view_fs_path = "view_fs_path"
+								vip_list = [ "vipList" ]
+								vlan_info_list {
+									gateway = "gateway"
+									id = 1
+									ip_list = [ "ipList" ]
+									subnet_ip = "subnet_ip"
+								}
+							}
+						}
+						database_unique_name = "database_unique_name"
+						database_uuid = "database_uuid"
+						default_channel_count = 1
+						dg_role_based_backup {
+							allow_backup_archivelog_on_any_role = true
+							backup_on_dg_role = "kPrimary"
+						}
+						enable_dg_primary_backup = true
+						max_host_count = 1
+						rman_backup_type = "kImageCopy"
+					}
+					granular_restore_info {
+						granularity_type = "kPDB"
+						pdb_restore_params {
+							drop_duplicate_pdb = true
+							include_in_restore = true
+							pdb_objects {
+								db_id = "db_id"
+								db_name = "db_name"
+							}
+							rename_pdb_map {
+								key = "key"
+								value = "value"
+							}
+							restore_to_existing_cdb = true
+							source_cdb_keystore_password = "source_cdb_keystore_password"
+							target_cdb_keystore_password = "target_cdb_keystore_password"
+						}
+					}
+					nfs_protocol = "kNoProtocol"
+					oracle_archive_log_info {
+						archive_log_restore_dest = "archive_log_restore_dest"
+						range_info_vec {
+							end_of_range = 1
+							incarnation_id = 1
+							protection_group_id = "protection_group_id"
+							reset_log_id = 1
+							start_of_range = 1
+							thread_id = 1
+						}
+						range_type = "Time"
+					}
+					oracle_recovery_validation_info {
+						create_dummy_instance = true
+					}
+					recovery_mode = true
+					restore_spfile_or_pfile_info {
+						file_location = "file_location"
+						should_restore_spfile_or_pfile = true
+					}
+					restore_time_usecs = 1
+					shell_evironment_vars {
+						key = "key"
+						value = "value"
+					}
+					use_scn_for_restore = true
+				}
+				recover_to_new_source = true
+			}
+			target_environment = "kOracle"
+			vlan_config {
+				id = 1
+				disable_vlan = true
+			}
+		}
+		recovery_action = "RecoverApps"
+  }
   physical_params {
 		objects {
 			snapshot_id = "snapshot_id"
@@ -834,6 +1134,27 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
 			full_nas_path = "full_nas_path"
 		}
   }
+  sap_hana_params {
+		recover_sap_hana_params {
+			concurrency = 1
+			recover_to = 1
+			snapshots {
+				snapshot_id = "snapshot_id"
+				point_in_time_usecs = 1
+				protection_group_id = "protection_group_id"
+				protection_group_name = "protection_group_name"
+				recover_from_standby = true
+				objects {
+					object_id = 1
+					object_name = "object_name"
+					overwrite = true
+					rename_to = "rename_to"
+				}
+			}
+			start_database = true
+		}
+		recovery_action = "RecoverObjects"
+  }
   snapshot_environment = "kPhysical"
   x_ibm_tenant_id = "x_ibm_tenant_id"
 }
@@ -843,6 +1164,162 @@ resource "ibm_backup_recovery" "backup_recovery_instance" {
 
 You can specify the following arguments for this resource.
 
+* `db2_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to DB2 environment.
+Nested schema for **db2_params**:
+	* `recover_db2_params` - (Required, List) Specifies the parameters to recover DB2 objects.
+	Nested schema for **recover_db2_params**:
+		* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `mounts` - (Optional, Integer) Specifies the maximum number of view mounts per host. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `recover_to_new_source` - (Required, Boolean) Specifies the parameter whether the recovery should be performed to a new or an existing Source Target.
+		* `recovery_job_arguments` - (Optional, List) Specifies the map of custom arguments to be supplied to the restore job script.
+		Nested schema for **recovery_job_arguments**:
+			* `key` - (Required, String) key.
+			* `value` - (Required, String) value.
+		* `recovery_target_config` - (Optional, List) Specifies the target object parameters to recover DB2.
+		Nested schema for **recovery_target_config**:
+			* `source` - (Required, List) Specifies the object identifier to perform recovery.
+			Nested schema for **source**:
+				* `id` - (Required, Integer) Specifies the id of the object.
+				* `name` - (Computed, String) Specifies the name of the object.
+		* `rollforward_database` - (Optional, Boolean) Roll forward the database after the recovery is complete. Enabled by default.
+		  * Constraints: The default value is `true`.
+		* `snapshots` - (Required, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+		Nested schema for **snapshots**:
+			* `archival_target_info` - (Optional, List) Specifies the archival target information if the snapshot is an archival snapshot.
+			Nested schema for **archival_target_info**:
+				* `archival_task_id` - (Computed, String) Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.
+				* `ownership_context` - (Computed, String) Specifies the ownership context for the target.
+				  * Constraints: Allowable values are: `Local`, `FortKnox`.
+				* `target_id` - (Computed, Integer) Specifies the archival target ID.
+				* `target_name` - (Computed, String) Specifies the archival target name.
+				* `target_type` - (Computed, String) Specifies the archival target type.
+				  * Constraints: Allowable values are: `Tape`, `Cloud`, `Nas`.
+				* `tier_settings` - (Optional, List) Specifies the tier info for archival.
+				Nested schema for **tier_settings**:
+					* `aws_tiering` - (Optional, List) Specifies aws tiers.
+					Nested schema for **aws_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the AWS tier types.
+							  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`.
+					* `azure_tiering` - (Optional, List) Specifies Azure tiers.
+					Nested schema for **azure_tiering**:
+						* `tiers` - (Optional, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Azure tier types.
+							  * Constraints: Allowable values are: `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`.
+					* `cloud_platform` - (Computed, String) Specifies the cloud platform to enable tiering.
+					  * Constraints: Allowable values are: `AWS`, `Azure`, `Oracle`, `Google`.
+					* `current_tier_type` - (Computed, String) Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.
+					  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`, `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`, `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`, `kOracleTierStandard`, `kOracleTierArchive`.
+					* `google_tiering` - (Optional, List) Specifies Google tiers.
+					Nested schema for **google_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Google tier types.
+							  * Constraints: Allowable values are: `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`.
+					* `oracle_tiering` - (Optional, List) Specifies Oracle tiers.
+					Nested schema for **oracle_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Oracle tier types.
+							  * Constraints: Allowable values are: `kOracleTierStandard`, `kOracleTierArchive`.
+				* `usage_type` - (Computed, String) Specifies the usage type for the target.
+				  * Constraints: Allowable values are: `Archival`, `Tiering`, `Rpaas`.
+			* `bytes_restored` - (Computed, Integer) Specify the total bytes restored.
+			* `end_time_usecs` - (Computed, Integer) Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.
+			* `messages` - (Computed, List) Specify error messages about the object.
+			* `object_info` - (Optional, List) Specifies the information about the object for which the snapshot is taken.
+			Nested schema for **object_info**:
+				* `child_objects` - (Optional, List) Specifies child object details.
+				Nested schema for **child_objects**:
+					* `child_objects` - (Optional, List) Specifies child object details.
+					Nested schema for **child_objects**:
+					* `environment` - (Computed, String) Specifies the environment of the object.
+					  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+					* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+					* `id` - (Computed, Integer) Specifies object id.
+					* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+					* `name` - (Computed, String) Specifies the name of the object.
+					* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+					* `object_type` - (Computed, String) Specifies the type of the object.
+					  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+					* `os_type` - (Computed, String) Specifies the operating system type of the object.
+					  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+					* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+					  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+					* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+					Nested schema for **sharepoint_site_summary**:
+						* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+					* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+					* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+					* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+					* `v_center_summary` - (Optional, List)
+					Nested schema for **v_center_summary**:
+						* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+					* `windows_cluster_summary` - (Optional, List)
+					Nested schema for **windows_cluster_summary**:
+						* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+				* `environment` - (Computed, String) Specifies the environment of the object.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+				* `id` - (Computed, Integer) Specifies object id.
+				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+				* `name` - (Computed, String) Specifies the name of the object.
+				* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+				* `object_type` - (Computed, String) Specifies the type of the object.
+				  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+				* `os_type` - (Computed, String) Specifies the operating system type of the object.
+				  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+				* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+				  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+				* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+				Nested schema for **sharepoint_site_summary**:
+					* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+				* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+				* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+				* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+				* `v_center_summary` - (Optional, List)
+				Nested schema for **v_center_summary**:
+					* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+				* `windows_cluster_summary` - (Optional, List)
+				Nested schema for **windows_cluster_summary**:
+					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+			* `objects` - (Optional, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+			Nested schema for **objects**:
+				* `object_id` - (Optional, Integer) Specifies the ID of the object.
+				* `object_name` - (Optional, String) Specifies the fully qualified name of the object to be restored.
+				* `overwrite` - (Optional, Boolean) Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.
+				* `rename_to` - (Optional, String) Specifies the new name to which the object should be renamed to after the recovery.
+			* `point_in_time_usecs` - (Optional, Integer) Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.
+			* `progress_task_id` - (Computed, String) Progress monitor task id for Recovery of VM.
+			* `protection_group_id` - (Optional, String) Specifies the protection group id of the object snapshot.
+			* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
+			* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
+			* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+			* `snapshot_id` - (Required, String) Specifies the snapshot id.
+			* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.
+			  * Constraints: Allowable values are: `Local`, `Archival`, `RpaasArchival`, `StorageArraySnapshot`, `Remote`.
+			* `start_time_usecs` - (Computed, Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
+			* `status` - (Computed, String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
+			  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+		* `warnings` - (Computed, List) This field will hold the warnings in cases where the job status is SucceededWithWarnings.
+	* `recovery_action` - (Required, String) Specifies the type of recover action to be performed.
+	  * Constraints: Allowable values are: `RecoverObjects`.
 * `kubernetes_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to Kubernetes environment.
 Nested schema for **kubernetes_params**:
 	* `download_file_and_folder_params` - (Optional, List) Specifies the parameters to download files and folders.
@@ -923,7 +1400,7 @@ Nested schema for **kubernetes_params**:
 				* `child_objects` - (Optional, List) Specifies child object details.
 				Nested schema for **child_objects**:
 				* `environment` - (Computed, String) Specifies the environment of the object.
-				  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 				* `id` - (Computed, Integer) Specifies object id.
 				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -948,7 +1425,7 @@ Nested schema for **kubernetes_params**:
 				Nested schema for **windows_cluster_summary**:
 					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
 			* `environment` - (Computed, String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Computed, Integer) Specifies object id.
 			* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1191,7 +1668,7 @@ Nested schema for **kubernetes_params**:
 						* `child_objects` - (Optional, List) Specifies child object details.
 						Nested schema for **child_objects**:
 						* `environment` - (Computed, String) Specifies the environment of the object.
-						  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+						  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 						* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 						* `id` - (Computed, Integer) Specifies object id.
 						* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1216,7 +1693,7 @@ Nested schema for **kubernetes_params**:
 						Nested schema for **windows_cluster_summary**:
 							* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
 					* `environment` - (Computed, String) Specifies the environment of the object.
-					  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+					  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 					* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 					* `id` - (Computed, Integer) Specifies object id.
 					* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1423,7 +1900,7 @@ Nested schema for **mssql_params**:
 		* `host_info` - (Optional, List) Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.
 		Nested schema for **host_info**:
 			* `environment` - (Optional, String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `id` - (Optional, String) Specifies the id of the host object.
 			* `name` - (Optional, String) Specifies the name of the host object.
 		* `is_encrypted` - (Optional, Boolean) Specifies whether the database is TDE enabled.
@@ -1435,7 +1912,7 @@ Nested schema for **mssql_params**:
 				* `child_objects` - (Optional, List) Specifies child object details.
 				Nested schema for **child_objects**:
 				* `environment` - (Computed, String) Specifies the environment of the object.
-				  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 				* `id` - (Computed, Integer) Specifies object id.
 				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1460,7 +1937,7 @@ Nested schema for **mssql_params**:
 				Nested schema for **windows_cluster_summary**:
 					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
 			* `environment` - (Computed, String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Computed, Integer) Specifies object id.
 			* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1556,7 +2033,728 @@ Nested schema for **mssql_params**:
 		* `disable_vlan` - (Optional, Boolean) If this is set to true, then even if VLANs are configured on the system, the partition VIPs will be used for the Recovery.
 		* `id` - (Optional, Integer) If this is set, then the Cohesity host name or the IP address associated with this vlan is used for mounting Cohesity's view on the remote host.
 		* `interface_name` - (Computed, String) Interface group to use for Recovery.
+* `db2_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to DB2 environment.
+Nested schema for **db2_params**:
+	* `recover_db2_params` - (Required, List) Specifies the parameters to recover DB2 objects.
+	Nested schema for **recover_db2_params**:
+		* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `mounts` - (Optional, Integer) Specifies the maximum number of view mounts per host. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `recover_to_new_source` - (Required, Boolean) Specifies the parameter whether the recovery should be performed to a new or an existing Source Target.
+		* `recovery_job_arguments` - (Optional, List) Specifies the map of custom arguments to be supplied to the restore job script.
+		Nested schema for **recovery_job_arguments**:
+			* `key` - (Required, String) key.
+			* `value` - (Required, String) value.
+		* `recovery_target_config` - (Optional, List) Specifies the target object parameters to recover DB2.
+		Nested schema for **recovery_target_config**:
+			* `source` - (Required, List) Specifies the 'Source Registration ID' of the source where the objects are to be recovered.
+			Nested schema for **source**:
+				* `id` - (Required, Integer) Specifies the id of the object.
+				* `name` - (Computed, String) Specifies the name of the object.
+		* `rollforward_database` - (Optional, Boolean) Roll forward the database after the recovery is complete. Enabled by default.
+		  * Constraints: The default value is `true`.
+		* `snapshots` - (Required, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+		Nested schema for **snapshots**:
+			* `archival_target_info` - (Optional, List) Specifies the archival target information if the snapshot is an archival snapshot.
+			Nested schema for **archival_target_info**:
+				* `archival_task_id` - (Computed, String) Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.
+				* `ownership_context` - (Computed, String) Specifies the ownership context for the target.
+				  * Constraints: Allowable values are: `Local`, `FortKnox`.
+				* `target_id` - (Computed, Integer) Specifies the archival target ID.
+				* `target_name` - (Computed, String) Specifies the archival target name.
+				* `target_type` - (Computed, String) Specifies the archival target type.
+				  * Constraints: Allowable values are: `Tape`, `Cloud`, `Nas`.
+				* `tier_settings` - (Optional, List) Specifies the tier info for archival.
+				Nested schema for **tier_settings**:
+					* `aws_tiering` - (Optional, List) Specifies aws tiers.
+					Nested schema for **aws_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the AWS tier types.
+							  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`.
+					* `azure_tiering` - (Optional, List) Specifies Azure tiers.
+					Nested schema for **azure_tiering**:
+						* `tiers` - (Optional, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Azure tier types.
+							  * Constraints: Allowable values are: `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`.
+					* `cloud_platform` - (Computed, String) Specifies the cloud platform to enable tiering.
+					  * Constraints: Allowable values are: `AWS`, `Azure`, `Oracle`, `Google`.
+					* `current_tier_type` - (Computed, String) Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.
+					  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`, `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`, `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`, `kOracleTierStandard`, `kOracleTierArchive`.
+					* `google_tiering` - (Optional, List) Specifies Google tiers.
+					Nested schema for **google_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Google tier types.
+							  * Constraints: Allowable values are: `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`.
+					* `oracle_tiering` - (Optional, List) Specifies Oracle tiers.
+					Nested schema for **oracle_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Oracle tier types.
+							  * Constraints: Allowable values are: `kOracleTierStandard`, `kOracleTierArchive`.
+				* `usage_type` - (Computed, String) Specifies the usage type for the target.
+				  * Constraints: Allowable values are: `Archival`, `Tiering`, `Rpaas`.
+			* `bytes_restored` - (Computed, Integer) Specify the total bytes restored.
+			* `end_time_usecs` - (Computed, Integer) Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.
+			* `messages` - (Computed, List) Specify error messages about the object.
+			* `object_info` - (Optional, List) Specifies the information about the object for which the snapshot is taken.
+			Nested schema for **object_info**:
+				* `child_objects` - (Optional, List) Specifies child object details.
+				Nested schema for **child_objects**:
+					* `child_objects` - (Optional, List) Specifies child object details.
+					Nested schema for **child_objects**:
+					* `environment` - (Computed, String) Specifies the environment of the object.
+					  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+					* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+					* `id` - (Computed, Integer) Specifies object id.
+					* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+					* `name` - (Computed, String) Specifies the name of the object.
+					* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+					* `object_type` - (Computed, String) Specifies the type of the object.
+					  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+					* `os_type` - (Computed, String) Specifies the operating system type of the object.
+					  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+					* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+					  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+					* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+					Nested schema for **sharepoint_site_summary**:
+						* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+					* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+					* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+					* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+					* `v_center_summary` - (Optional, List)
+					Nested schema for **v_center_summary**:
+						* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+					* `windows_cluster_summary` - (Optional, List)
+					Nested schema for **windows_cluster_summary**:
+						* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+				* `environment` - (Computed, String) Specifies the environment of the object.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+				* `id` - (Computed, Integer) Specifies object id.
+				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+				* `name` - (Computed, String) Specifies the name of the object.
+				* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+				* `object_type` - (Computed, String) Specifies the type of the object.
+				  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+				* `os_type` - (Computed, String) Specifies the operating system type of the object.
+				  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+				* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+				  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+				* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+				Nested schema for **sharepoint_site_summary**:
+					* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+				* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+				* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+				* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+				* `v_center_summary` - (Optional, List)
+				Nested schema for **v_center_summary**:
+					* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+				* `windows_cluster_summary` - (Optional, List)
+				Nested schema for **windows_cluster_summary**:
+					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+			* `objects` - (Optional, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+			Nested schema for **objects**:
+				* `object_id` - (Optional, Integer) Specifies the ID of the object.
+				* `object_name` - (Optional, String) Specifies the fully qualified name of the object to be restored.
+				* `overwrite` - (Optional, Boolean) Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.
+				* `rename_to` - (Optional, String) Specifies the new name to which the object should be renamed to after the recovery.
+			* `point_in_time_usecs` - (Optional, Integer) Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.
+			* `progress_task_id` - (Computed, String) Progress monitor task id for Recovery of VM.
+			* `protection_group_id` - (Optional, String) Specifies the protection group id of the object snapshot.
+			* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
+			* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
+			* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+			* `snapshot_id` - (Required, String) Specifies the snapshot id.
+			* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.
+			  * Constraints: Allowable values are: `Local`, `Archival`, `RpaasArchival`, `StorageArraySnapshot`, `Remote`.
+			* `start_time_usecs` - (Computed, Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
+			* `status` - (Computed, String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
+			  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+		* `warnings` - (Computed, List) This field will hold the warnings in cases where the job status is SucceededWithWarnings.
+	* `recovery_action` - (Required, String) Specifies the type of recover action to be performed.
+	  * Constraints: Allowable values are: `RecoverObjects`.
+* `sap_hana_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to SAP HANA environment.
+Nested schema for **sap_hana_params**:
+	* `recover_sap_hana_params` - (Required, List) Specifies the parameters to recover SAP HANA objects.
+	Nested schema for **recover_sap_hana_params**:
+		* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `recover_to` - (Optional, Integer) Specifies the 'Source Registration ID' of the source where the objects are to be recovered. If this is not specified, the recovery job will recover to the original location.
+		* `snapshots` - (Required, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+		Nested schema for **snapshots**:
+			* `archival_target_info` - (Optional, List) Specifies the archival target information if the snapshot is an archival snapshot.
+			Nested schema for **archival_target_info**:
+				* `archival_task_id` - (Computed, String) Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.
+				* `ownership_context` - (Computed, String) Specifies the ownership context for the target.
+				  * Constraints: Allowable values are: `Local`, `FortKnox`.
+				* `target_id` - (Computed, Integer) Specifies the archival target ID.
+				* `target_name` - (Computed, String) Specifies the archival target name.
+				* `target_type` - (Computed, String) Specifies the archival target type.
+				  * Constraints: Allowable values are: `Tape`, `Cloud`, `Nas`.
+				* `tier_settings` - (Optional, List) Specifies the tier info for archival.
+				Nested schema for **tier_settings**:
+					* `aws_tiering` - (Optional, List) Specifies aws tiers.
+					Nested schema for **aws_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the AWS tier types.
+							  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`.
+					* `azure_tiering` - (Optional, List) Specifies Azure tiers.
+					Nested schema for **azure_tiering**:
+						* `tiers` - (Optional, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Azure tier types.
+							  * Constraints: Allowable values are: `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`.
+					* `cloud_platform` - (Computed, String) Specifies the cloud platform to enable tiering.
+					  * Constraints: Allowable values are: `AWS`, `Azure`, `Oracle`, `Google`.
+					* `current_tier_type` - (Computed, String) Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.
+					  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`, `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`, `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`, `kOracleTierStandard`, `kOracleTierArchive`.
+					* `google_tiering` - (Optional, List) Specifies Google tiers.
+					Nested schema for **google_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Google tier types.
+							  * Constraints: Allowable values are: `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`.
+					* `oracle_tiering` - (Optional, List) Specifies Oracle tiers.
+					Nested schema for **oracle_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Oracle tier types.
+							  * Constraints: Allowable values are: `kOracleTierStandard`, `kOracleTierArchive`.
+				* `usage_type` - (Computed, String) Specifies the usage type for the target.
+				  * Constraints: Allowable values are: `Archival`, `Tiering`, `Rpaas`.
+			* `bytes_restored` - (Computed, Integer) Specify the total bytes restored.
+			* `end_time_usecs` - (Computed, Integer) Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.
+			* `messages` - (Computed, List) Specify error messages about the object.
+			* `object_info` - (Optional, List) Specifies the information about the object for which the snapshot is taken.
+			Nested schema for **object_info**:
+				* `child_objects` - (Optional, List) Specifies child object details.
+				Nested schema for **child_objects**:
+					* `child_objects` - (Optional, List) Specifies child object details.
+					Nested schema for **child_objects**:
+					* `environment` - (Computed, String) Specifies the environment of the object.
+					  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+					* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+					* `id` - (Computed, Integer) Specifies object id.
+					* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+					* `name` - (Computed, String) Specifies the name of the object.
+					* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+					* `object_type` - (Computed, String) Specifies the type of the object.
+					  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+					* `os_type` - (Computed, String) Specifies the operating system type of the object.
+					  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+					* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+					  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+					* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+					Nested schema for **sharepoint_site_summary**:
+						* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+					* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+					* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+					* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+					* `v_center_summary` - (Optional, List)
+					Nested schema for **v_center_summary**:
+						* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+					* `windows_cluster_summary` - (Optional, List)
+					Nested schema for **windows_cluster_summary**:
+						* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+				* `environment` - (Computed, String) Specifies the environment of the object.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+				* `id` - (Computed, Integer) Specifies object id.
+				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+				* `name` - (Computed, String) Specifies the name of the object.
+				* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+				* `object_type` - (Computed, String) Specifies the type of the object.
+				  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+				* `os_type` - (Computed, String) Specifies the operating system type of the object.
+				  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+				* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+				  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+				* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+				Nested schema for **sharepoint_site_summary**:
+					* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+				* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+				* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+				* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+				* `v_center_summary` - (Optional, List)
+				Nested schema for **v_center_summary**:
+					* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+				* `windows_cluster_summary` - (Optional, List)
+				Nested schema for **windows_cluster_summary**:
+					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+			* `objects` - (Optional, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+			Nested schema for **objects**:
+				* `object_id` - (Optional, Integer) Specifies the ID of the object.
+				* `object_name` - (Optional, String) Specifies the fully qualified name of the object to be restored.
+				* `overwrite` - (Optional, Boolean) Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.
+				* `rename_to` - (Optional, String) Specifies the new name to which the object should be renamed to after the recovery.
+			* `point_in_time_usecs` - (Optional, Integer) Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.
+			* `progress_task_id` - (Computed, String) Progress monitor task id for Recovery of VM.
+			* `protection_group_id` - (Optional, String) Specifies the protection group id of the object snapshot.
+			* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
+			* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
+			* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+			* `snapshot_id` - (Required, String) Specifies the snapshot id.
+			* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.
+			  * Constraints: Allowable values are: `Local`, `Archival`, `RpaasArchival`, `StorageArraySnapshot`, `Remote`.
+			* `start_time_usecs` - (Computed, Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
+			* `status` - (Computed, String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
+			  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+		* `start_database` - (Optional, Boolean) Start the database after the recovery is complete.
+		  * Constraints: The default value is `true`.
+		* `warnings` - (Computed, List) This field will hold the warnings in cases where the job status is SucceededWithWarnings.
+	* `recovery_action` - (Required, String) Specifies the type of recover action to be performed.
+	  * Constraints: Allowable values are: `RecoverObjects`.
 * `name` - (Required, Forces new resource, String) Specifies the name of the Recovery.
+* `oracle_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to oracle environment.
+Nested schema for **oracle_params**:
+	* `objects` - (Required, List) Specifies the list of parameters for list of objects to be recovered.
+	Nested schema for **objects**:
+		* `archival_target_info` - (Optional, List) Specifies the archival target information if the snapshot is an archival snapshot.
+		Nested schema for **archival_target_info**:
+			* `archival_task_id` - (Computed, String) Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.
+			* `ownership_context` - (Computed, String) Specifies the ownership context for the target.
+			  * Constraints: Allowable values are: `Local`, `FortKnox`.
+			* `target_id` - (Computed, Integer) Specifies the archival target ID.
+			* `target_name` - (Computed, String) Specifies the archival target name.
+			* `target_type` - (Computed, String) Specifies the archival target type.
+			  * Constraints: Allowable values are: `Tape`, `Cloud`, `Nas`.
+			* `tier_settings` - (Optional, List) Specifies the tier info for archival.
+			Nested schema for **tier_settings**:
+				* `aws_tiering` - (Optional, List) Specifies aws tiers.
+				Nested schema for **aws_tiering**:
+					* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+					Nested schema for **tiers**:
+						* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+						* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+						  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+						* `tier_type` - (Computed, String) Specifies the AWS tier types.
+						  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`.
+				* `azure_tiering` - (Optional, List) Specifies Azure tiers.
+				Nested schema for **azure_tiering**:
+					* `tiers` - (Optional, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+					Nested schema for **tiers**:
+						* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+						* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+						  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+						* `tier_type` - (Computed, String) Specifies the Azure tier types.
+						  * Constraints: Allowable values are: `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`.
+				* `cloud_platform` - (Computed, String) Specifies the cloud platform to enable tiering.
+				  * Constraints: Allowable values are: `AWS`, `Azure`, `Oracle`, `Google`.
+				* `current_tier_type` - (Computed, String) Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.
+				  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`, `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`, `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`, `kOracleTierStandard`, `kOracleTierArchive`.
+				* `google_tiering` - (Optional, List) Specifies Google tiers.
+				Nested schema for **google_tiering**:
+					* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+					Nested schema for **tiers**:
+						* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+						* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+						  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+						* `tier_type` - (Computed, String) Specifies the Google tier types.
+						  * Constraints: Allowable values are: `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`.
+				* `oracle_tiering` - (Optional, List) Specifies Oracle tiers.
+				Nested schema for **oracle_tiering**:
+					* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+					Nested schema for **tiers**:
+						* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+						* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+						  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+						* `tier_type` - (Computed, String) Specifies the Oracle tier types.
+						  * Constraints: Allowable values are: `kOracleTierStandard`, `kOracleTierArchive`.
+			* `usage_type` - (Computed, String) Specifies the usage type for the target.
+			  * Constraints: Allowable values are: `Archival`, `Tiering`, `Rpaas`.
+		* `bytes_restored` - (Computed, Integer) Specify the total bytes restored.
+		* `end_time_usecs` - (Computed, Integer) Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.
+		* `instant_recovery_info` - (Optional, List) Specifies the info about instant recovery. This is only applicable for RecoverOracle.
+		Nested schema for **instant_recovery_info**:
+			* `end_time_usecs` - (Computed, Integer) Specifies the end time in Unix timestamp epoch in microseconds.
+			* `progress_task_id` - (Computed, String) Specifies the progress monitor id.
+			* `start_time_usecs` - (Computed, Integer) Specifies the start time in Unix timestamp epoch in microseconds.
+			* `status` - (Computed, String) Specifies the status of the recovery.
+			  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+		* `messages` - (Computed, List) Specify error messages about the object.
+		* `object_info` - (Optional, List) Specifies the information about the object for which the snapshot is taken.
+		Nested schema for **object_info**:
+			* `child_objects` - (Optional, List) Specifies child object details.
+			Nested schema for **child_objects**:
+				* `child_objects` - (Optional, List) Specifies child object details.
+				Nested schema for **child_objects**:
+				* `environment` - (Computed, String) Specifies the environment of the object.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+				* `id` - (Computed, Integer) Specifies object id.
+				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+				* `name` - (Computed, String) Specifies the name of the object.
+				* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+				* `object_type` - (Computed, String) Specifies the type of the object.
+				  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+				* `os_type` - (Computed, String) Specifies the operating system type of the object.
+				  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+				* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+				  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+				* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+				Nested schema for **sharepoint_site_summary**:
+					* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+				* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+				* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+				* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+				* `v_center_summary` - (Optional, List)
+				Nested schema for **v_center_summary**:
+					* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+				* `windows_cluster_summary` - (Optional, List)
+				Nested schema for **windows_cluster_summary**:
+					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+			* `environment` - (Computed, String) Specifies the environment of the object.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+			* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+			* `id` - (Computed, Integer) Specifies object id.
+			* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+			* `name` - (Computed, String) Specifies the name of the object.
+			* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+			* `object_type` - (Computed, String) Specifies the type of the object.
+			  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+			* `os_type` - (Computed, String) Specifies the operating system type of the object.
+			  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+			* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+			  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+			* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+			Nested schema for **sharepoint_site_summary**:
+				* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+			* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+			* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+			* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+			* `v_center_summary` - (Optional, List)
+			Nested schema for **v_center_summary**:
+				* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+			* `windows_cluster_summary` - (Optional, List)
+			Nested schema for **windows_cluster_summary**:
+				* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+		* `point_in_time_usecs` - (Optional, Integer) Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.
+		* `progress_task_id` - (Computed, String) Progress monitor task id for Recovery of VM.
+		* `protection_group_id` - (Optional, String) Specifies the protection group id of the object snapshot.
+		* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
+		* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
+		* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+		* `snapshot_id` - (Required, String) Specifies the snapshot id.
+		* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.
+		  * Constraints: Allowable values are: `Local`, `Archival`, `RpaasArchival`, `StorageArraySnapshot`, `Remote`.
+		* `start_time_usecs` - (Computed, Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
+		* `status` - (Computed, String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
+		  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+	* `recover_app_params` - (Optional, List) Specifies the parameters to recover Oracle databases.
+	Nested schema for **recover_app_params**:
+		* `oracle_target_params` - (Optional, List) Specifies the snapshot parameters to recover Oracle databases.
+		Nested schema for **oracle_target_params**:
+			* `new_source_config` - (Optional, List) Specifies the new destination Source configuration where the databases will be recovered.
+			Nested schema for **new_source_config**:
+				* `host` - (Required, List) Specifies the object identifier to perform recovery.
+				Nested schema for **host**:
+					* `id` - (Required, Integer) Specifies the id of the object.
+					* `name` - (Computed, String) Specifies the name of the object.
+				* `recover_database_params` - (Optional, List) Specifies a common parameters used when restoring back to original or new source.
+				Nested schema for **recover_database_params**:
+					* `db_channels` - (Optional, List) Specifies the Oracle database node channels info. If not specified, the default values assigned by the server are applied to all the databases.
+					Nested schema for **db_channels**:
+						* `archive_log_retention_days` - (Optional, Integer) Specifies the number of days archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after n days, set this to n.
+						* `archive_log_retention_hours` - (Optional, Integer) Specifies the number of hours archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after k hours, set this to k.
+						* `credentials` - (Optional, List) Specifies the object to hold username and password.
+						Nested schema for **credentials**:
+							* `password` - (Required, String) Specifies the password to access target entity.
+							* `username` - (Required, String) Specifies the username to access target entity.
+						* `database_node_list` - (Optional, List) Specifies the Node info from where we are allowed to take the backup/restore.
+						Nested schema for **database_node_list**:
+							* `channel_count` - (Optional, Integer) Specifies the number of channels to be created for this host. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host.
+							* `host_id` - (Optional, String) Specifies the id of the database host from which backup is allowed.
+							* `port` - (Optional, Integer) Specifies the port where the Database is listening.
+							* `sbt_host_params` - (Optional, List) Specifies details about capturing Oracle SBT host info.
+							Nested schema for **sbt_host_params**:
+								* `sbt_library_path` - (Optional, String) Specifies the path of sbt library.
+								* `view_fs_path` - (Optional, String) Specifies the IBM view path.
+								* `vip_list` - (Optional, List) Specifies the list of IBM primary VIPs.
+								* `vlan_info_list` - (Optional, List) Specifies the Vlan information for IBM cluster.
+								Nested schema for **vlan_info_list**:
+									* `gateway` - (Optional, String) Specifies the gateway of this VLAN.
+									* `id` - (Optional, Integer) Specifies the Id of this VLAN.
+									* `ip_list` - (Optional, List) Specifies the list of Ips in this VLAN.
+									* `subnet_ip` - (Optional, String) Specifies the subnet Ip for this VLAN.
+						* `database_unique_name` - (Optional, String) Specifies the unique Name of the database.
+						* `database_uuid` - (Optional, String) Specifies the database unique id. This is an internal field and is filled by magneto master based on corresponding app entity id.
+						* `default_channel_count` - (Optional, Integer) Specifies the default number of channels to use per node per database. This value is used on all Oracle Database Nodes unless databaseNodeList item's channelCount is specified for the node. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host. If the number of channels is unspecified here and unspecified within databaseNodeList, the above formula will be used to determine the same.
+						* `dg_role_based_backup` - (Optional, List) Control the Oracle Data Guard role based backup.
+						Nested schema for **dg_role_based_backup**:
+							* `allow_backup_archivelog_on_any_role` - (Optional, Boolean) Specifies if the archive log backup is allowed on all the roles.
+							  * Constraints: The default value is `false`.
+							* `backup_on_dg_role` - (Optional, String) Specifies the Data Guard role for which backup is allowed.
+							  * Constraints: Allowable values are: `kPrimary`, `kStandby`.
+						* `enable_dg_primary_backup` - (Optional, Boolean) Specifies whether the database having the Primary role within Data Guard configuration is to be backed up.
+						* `max_host_count` - (Optional, Integer) Specifies the maximum number of hosts from which backup/restore is allowed in parallel. This will be less than or equal to the number of databaseNode specified within databaseNodeList.
+						* `rman_backup_type` - (Optional, String) Specifies the type of Oracle RMAN backup requested.
+						  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
+					* `granular_restore_info` - (Optional, List) Specifies information about list of objects (PDBs) to restore.
+					Nested schema for **granular_restore_info**:
+						* `granularity_type` - (Optional, String) Specifies type of granular restore.
+						  * Constraints: Allowable values are: `kPDB`.
+						* `pdb_restore_params` - (Optional, List) Specifies information about the list of pdbs to be restored.
+						Nested schema for **pdb_restore_params**:
+							* `drop_duplicate_pdb` - (Optional, Boolean) Specifies if the PDB should be ignored if a PDB already exists with same name.
+							* `include_in_restore` - (Optional, Boolean) Specifies whether to restore or skip the provided PDBs list.
+							* `pdb_objects` - (Optional, List) Specifies list of PDB objects to restore.
+							Nested schema for **pdb_objects**:
+								* `db_id` - (Required, String) Specifies pluggable database id.
+								* `db_name` - (Required, String) Specifies name of the DB.
+							* `rename_pdb_map` - (Optional, List) Specifies the new PDB name mapping to existing PDBs.
+							Nested schema for **rename_pdb_map**:
+								* `key` - (Required, String) key.
+								* `value` - (Required, String) value.
+							* `restore_to_existing_cdb` - (Optional, Boolean) Specifies if pdbs should be restored to an existing CDB.
+							* `source_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the source CDB.
+							* `target_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the target CDB.
+					* `nfs_protocol` - (Optional, String) Specifies the preferred protocol to use if this device supports multiple protocols.
+					  * Constraints: Allowable values are: `kNoProtocol`, `kNfs3`, `kNfs4_1`, `kCifs1`, `kCifs2`, `kCifs3`.
+					* `oracle_archive_log_info` - (Optional, List) Specifies information related to archive log restore.
+					Nested schema for **oracle_archive_log_info**:
+						* `archive_log_restore_dest` - (Optional, String) Specifies destination where archive logs are to be restored.
+						* `range_info_vec` - (Optional, List) Specifies an array of oracle restore ranges.
+						Nested schema for **range_info_vec**:
+							* `end_of_range` - (Optional, Integer) Specifies ending value of the range in time (usecs), SCN or sequence no.
+							* `incarnation_id` - (Optional, Integer) Specifies incarnation id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type SCN and sequence no.
+							* `protection_group_id` - (Optional, String) Specifies id of the Protection Group corresponding to this oracle range.
+							  * Constraints: The value must match regular expression `/^\\d+:\\d+:\\d+$/`.
+							* `reset_log_id` - (Optional, Integer) Specifies resetlogs identifier associated with the oracle range. Only applicable for ranges of type SCN and sequence no.
+							* `start_of_range` - (Optional, Integer) Specifies starting value of the range in time (usecs), SCN or sequence no.
+							* `thread_id` - (Optional, Integer) Specifies thread id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type sequence no.
+						* `range_type` - (Optional, String) Specifies the type of range.
+						  * Constraints: Allowable values are: `Time`, `Scn`, `Sequence`.
+					* `oracle_recovery_validation_info` - (Optional, List) Specifies information related to Oracle Recovery Validation.
+					Nested schema for **oracle_recovery_validation_info**:
+						* `create_dummy_instance` - (Optional, Boolean) Specifies whether we will be creating a dummy oracle instance to run the validations. Generally if source and target location are different we create a dummy oracle instance else we use the source db.
+					* `recovery_mode` - (Optional, Boolean) Specifies if database should be left in recovery mode.
+					* `restore_spfile_or_pfile_info` - (Optional, List) Specifies information related to restoring Spfile/Pfile.
+					Nested schema for **restore_spfile_or_pfile_info**:
+						* `file_location` - (Optional, String) Specifies the location where spfile/file will be restored. If this is empty and shouldRestoreSpfileOrPfile is true we restore at default location: $ORACLE_HOME/dbs.
+						* `should_restore_spfile_or_pfile` - (Optional, Boolean) Specifies whether to restore spfile/pfile or skip it.
+					* `restore_time_usecs` - (Optional, Integer) Specifies the time in the past to which the Oracle db needs to be restored. This allows for granular recovery of Oracle databases. If this is not set, the Oracle db will be restored from the full/incremental snapshot.
+					* `shell_evironment_vars` - (Optional, List) Specifies key value pairs of shell variables which defines the restore shell environment.
+					Nested schema for **shell_evironment_vars**:
+						* `key` - (Optional, String) Specifies the name of the shell environment variable.
+						* `value` - (Optional, String) Specifies the value of the shell environment variable.
+					* `use_scn_for_restore` - (Optional, Boolean) Specifies whether database recovery performed should use scn value or not.
+				* `recover_view_params` - (Optional, List) Specifies a common parameters used when restoring back to original or new source.
+				Nested schema for **recover_view_params**:
+					* `db_channels` - (Optional, List) Specifies the Oracle database node channels info. If not specified, the default values assigned by the server are applied to all the databases.
+					Nested schema for **db_channels**:
+						* `archive_log_retention_days` - (Optional, Integer) Specifies the number of days archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after n days, set this to n.
+						* `archive_log_retention_hours` - (Optional, Integer) Specifies the number of hours archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after k hours, set this to k.
+						* `credentials` - (Optional, List) Specifies the object to hold username and password.
+						Nested schema for **credentials**:
+							* `password` - (Required, String) Specifies the password to access target entity.
+							* `username` - (Required, String) Specifies the username to access target entity.
+						* `database_node_list` - (Optional, List) Specifies the Node info from where we are allowed to take the backup/restore.
+						Nested schema for **database_node_list**:
+							* `channel_count` - (Optional, Integer) Specifies the number of channels to be created for this host. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host.
+							* `host_id` - (Optional, String) Specifies the id of the database host from which backup is allowed.
+							* `port` - (Optional, Integer) Specifies the port where the Database is listening.
+							* `sbt_host_params` - (Optional, List) Specifies details about capturing Oracle SBT host info.
+							Nested schema for **sbt_host_params**:
+								* `sbt_library_path` - (Optional, String) Specifies the path of sbt library.
+								* `view_fs_path` - (Optional, String) Specifies the IBM view path.
+								* `vip_list` - (Optional, List) Specifies the list of IBM primary VIPs.
+								* `vlan_info_list` - (Optional, List) Specifies the Vlan information for IBM cluster.
+								Nested schema for **vlan_info_list**:
+									* `gateway` - (Optional, String) Specifies the gateway of this VLAN.
+									* `id` - (Optional, Integer) Specifies the Id of this VLAN.
+									* `ip_list` - (Optional, List) Specifies the list of Ips in this VLAN.
+									* `subnet_ip` - (Optional, String) Specifies the subnet Ip for this VLAN.
+						* `database_unique_name` - (Optional, String) Specifies the unique Name of the database.
+						* `database_uuid` - (Optional, String) Specifies the database unique id. This is an internal field and is filled by magneto master based on corresponding app entity id.
+						* `default_channel_count` - (Optional, Integer) Specifies the default number of channels to use per node per database. This value is used on all Oracle Database Nodes unless databaseNodeList item's channelCount is specified for the node. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host. If the number of channels is unspecified here and unspecified within databaseNodeList, the above formula will be used to determine the same.
+						* `dg_role_based_backup` - (Optional, List) Control the Oracle Data Guard role based backup.
+						Nested schema for **dg_role_based_backup**:
+							* `allow_backup_archivelog_on_any_role` - (Optional, Boolean) Specifies if the archive log backup is allowed on all the roles.
+							  * Constraints: The default value is `false`.
+							* `backup_on_dg_role` - (Optional, String) Specifies the Data Guard role for which backup is allowed.
+							  * Constraints: Allowable values are: `kPrimary`, `kStandby`.
+						* `enable_dg_primary_backup` - (Optional, Boolean) Specifies whether the database having the Primary role within Data Guard configuration is to be backed up.
+						* `max_host_count` - (Optional, Integer) Specifies the maximum number of hosts from which backup/restore is allowed in parallel. This will be less than or equal to the number of databaseNode specified within databaseNodeList.
+						* `rman_backup_type` - (Optional, String) Specifies the type of Oracle RMAN backup requested.
+						  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
+					* `granular_restore_info` - (Optional, List) Specifies information about list of objects (PDBs) to restore.
+					Nested schema for **granular_restore_info**:
+						* `granularity_type` - (Optional, String) Specifies type of granular restore.
+						  * Constraints: Allowable values are: `kPDB`.
+						* `pdb_restore_params` - (Optional, List) Specifies information about the list of pdbs to be restored.
+						Nested schema for **pdb_restore_params**:
+							* `drop_duplicate_pdb` - (Optional, Boolean) Specifies if the PDB should be ignored if a PDB already exists with same name.
+							* `include_in_restore` - (Optional, Boolean) Specifies whether to restore or skip the provided PDBs list.
+							* `pdb_objects` - (Optional, List) Specifies list of PDB objects to restore.
+							Nested schema for **pdb_objects**:
+								* `db_id` - (Required, String) Specifies pluggable database id.
+								* `db_name` - (Required, String) Specifies name of the DB.
+							* `rename_pdb_map` - (Optional, List) Specifies the new PDB name mapping to existing PDBs.
+							Nested schema for **rename_pdb_map**:
+								* `key` - (Required, String) key.
+								* `value` - (Required, String) value.
+							* `restore_to_existing_cdb` - (Optional, Boolean) Specifies if pdbs should be restored to an existing CDB.
+							* `source_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the source CDB.
+							* `target_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the target CDB.
+					* `nfs_protocol` - (Optional, String) Specifies the preferred protocol to use if this device supports multiple protocols.
+					  * Constraints: Allowable values are: `kNoProtocol`, `kNfs3`, `kNfs4_1`, `kCifs1`, `kCifs2`, `kCifs3`.
+					* `oracle_archive_log_info` - (Optional, List) Specifies information related to archive log restore.
+					Nested schema for **oracle_archive_log_info**:
+						* `archive_log_restore_dest` - (Optional, String) Specifies destination where archive logs are to be restored.
+						* `range_info_vec` - (Optional, List) Specifies an array of oracle restore ranges.
+						Nested schema for **range_info_vec**:
+							* `end_of_range` - (Optional, Integer) Specifies ending value of the range in time (usecs), SCN or sequence no.
+							* `incarnation_id` - (Optional, Integer) Specifies incarnation id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type SCN and sequence no.
+							* `protection_group_id` - (Optional, String) Specifies id of the Protection Group corresponding to this oracle range.
+							  * Constraints: The value must match regular expression `/^\\d+:\\d+:\\d+$/`.
+							* `reset_log_id` - (Optional, Integer) Specifies resetlogs identifier associated with the oracle range. Only applicable for ranges of type SCN and sequence no.
+							* `start_of_range` - (Optional, Integer) Specifies starting value of the range in time (usecs), SCN or sequence no.
+							* `thread_id` - (Optional, Integer) Specifies thread id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type sequence no.
+						* `range_type` - (Optional, String) Specifies the type of range.
+						  * Constraints: Allowable values are: `Time`, `Scn`, `Sequence`.
+					* `oracle_recovery_validation_info` - (Optional, List) Specifies information related to Oracle Recovery Validation.
+					Nested schema for **oracle_recovery_validation_info**:
+						* `create_dummy_instance` - (Optional, Boolean) Specifies whether we will be creating a dummy oracle instance to run the validations. Generally if source and target location are different we create a dummy oracle instance else we use the source db.
+					* `recovery_mode` - (Optional, Boolean) Specifies if database should be left in recovery mode.
+					* `restore_spfile_or_pfile_info` - (Optional, List) Specifies information related to restoring Spfile/Pfile.
+					Nested schema for **restore_spfile_or_pfile_info**:
+						* `file_location` - (Optional, String) Specifies the location where spfile/file will be restored. If this is empty and shouldRestoreSpfileOrPfile is true we restore at default location: $ORACLE_HOME/dbs.
+						* `should_restore_spfile_or_pfile` - (Optional, Boolean) Specifies whether to restore spfile/pfile or skip it.
+					* `restore_time_usecs` - (Optional, Integer) Specifies the time in the past to which the Oracle db needs to be restored. This allows for granular recovery of Oracle databases. If this is not set, the Oracle db will be restored from the full/incremental snapshot.
+					* `shell_evironment_vars` - (Optional, List) Specifies key value pairs of shell variables which defines the restore shell environment.
+					Nested schema for **shell_evironment_vars**:
+						* `key` - (Optional, String) Specifies the name of the shell environment variable.
+						* `value` - (Optional, String) Specifies the value of the shell environment variable.
+					* `use_scn_for_restore` - (Optional, Boolean) Specifies whether database recovery performed should use scn value or not.
+				* `recovery_target` - (Optional, String) Specifies if recovery target is a database or a view.
+				  * Constraints: Allowable values are: `RecoverDatabase`, `RecoverView`.
+			* `original_source_config` - (Optional, List) Specifies a common parameters used when restoring back to original or new source.
+			Nested schema for **original_source_config**:
+				* `db_channels` - (Optional, List) Specifies the Oracle database node channels info. If not specified, the default values assigned by the server are applied to all the databases.
+				Nested schema for **db_channels**:
+					* `archive_log_retention_days` - (Optional, Integer) Specifies the number of days archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after n days, set this to n.
+					* `archive_log_retention_hours` - (Optional, Integer) Specifies the number of hours archive log should be stored. For keeping the archived log forever, set this to -1. For deleting the archived log immediately, set this to 0. For deleting the archived log after k hours, set this to k.
+					* `credentials` - (Optional, List) Specifies the object to hold username and password.
+					Nested schema for **credentials**:
+						* `password` - (Required, String) Specifies the password to access target entity.
+						* `username` - (Required, String) Specifies the username to access target entity.
+					* `database_node_list` - (Optional, List) Specifies the Node info from where we are allowed to take the backup/restore.
+					Nested schema for **database_node_list**:
+						* `channel_count` - (Optional, Integer) Specifies the number of channels to be created for this host. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host.
+						* `host_id` - (Optional, String) Specifies the id of the database host from which backup is allowed.
+						* `port` - (Optional, Integer) Specifies the port where the Database is listening.
+						* `sbt_host_params` - (Optional, List) Specifies details about capturing Oracle SBT host info.
+						Nested schema for **sbt_host_params**:
+							* `sbt_library_path` - (Optional, String) Specifies the path of sbt library.
+							* `view_fs_path` - (Optional, String) Specifies the IBM view path.
+							* `vip_list` - (Optional, List) Specifies the list of IBM primary VIPs.
+							* `vlan_info_list` - (Optional, List) Specifies the Vlan information for IBM cluster.
+							Nested schema for **vlan_info_list**:
+								* `gateway` - (Optional, String) Specifies the gateway of this VLAN.
+								* `id` - (Optional, Integer) Specifies the Id of this VLAN.
+								* `ip_list` - (Optional, List) Specifies the list of Ips in this VLAN.
+								* `subnet_ip` - (Optional, String) Specifies the subnet Ip for this VLAN.
+					* `database_unique_name` - (Optional, String) Specifies the unique Name of the database.
+					* `database_uuid` - (Optional, String) Specifies the database unique id. This is an internal field and is filled by magneto master based on corresponding app entity id.
+					* `default_channel_count` - (Optional, Integer) Specifies the default number of channels to use per node per database. This value is used on all Oracle Database Nodes unless databaseNodeList item's channelCount is specified for the node. Default value for the number of channels will be calculated as the minimum of number of nodes in IBM cluster and 2 * number of CPU on the host. If the number of channels is unspecified here and unspecified within databaseNodeList, the above formula will be used to determine the same.
+					* `dg_role_based_backup` - (Optional, List) Control the Oracle Data Guard role based backup.
+					Nested schema for **dg_role_based_backup**:
+						* `allow_backup_archivelog_on_any_role` - (Optional, Boolean) Specifies if the archive log backup is allowed on all the roles.
+						  * Constraints: The default value is `false`.
+						* `backup_on_dg_role` - (Optional, String) Specifies the Data Guard role for which backup is allowed.
+						  * Constraints: Allowable values are: `kPrimary`, `kStandby`.
+					* `enable_dg_primary_backup` - (Optional, Boolean) Specifies whether the database having the Primary role within Data Guard configuration is to be backed up.
+					* `max_host_count` - (Optional, Integer) Specifies the maximum number of hosts from which backup/restore is allowed in parallel. This will be less than or equal to the number of databaseNode specified within databaseNodeList.
+					* `rman_backup_type` - (Optional, String) Specifies the type of Oracle RMAN backup requested.
+					  * Constraints: Allowable values are: `kImageCopy`, `kBackupSets`, `kSbt`.
+				* `granular_restore_info` - (Optional, List) Specifies information about list of objects (PDBs) to restore.
+				Nested schema for **granular_restore_info**:
+					* `granularity_type` - (Optional, String) Specifies type of granular restore.
+					  * Constraints: Allowable values are: `kPDB`.
+					* `pdb_restore_params` - (Optional, List) Specifies information about the list of pdbs to be restored.
+					Nested schema for **pdb_restore_params**:
+						* `drop_duplicate_pdb` - (Optional, Boolean) Specifies if the PDB should be ignored if a PDB already exists with same name.
+						* `include_in_restore` - (Optional, Boolean) Specifies whether to restore or skip the provided PDBs list.
+						* `pdb_objects` - (Optional, List) Specifies list of PDB objects to restore.
+						Nested schema for **pdb_objects**:
+							* `db_id` - (Required, String) Specifies pluggable database id.
+							* `db_name` - (Required, String) Specifies name of the DB.
+						* `rename_pdb_map` - (Optional, List) Specifies the new PDB name mapping to existing PDBs.
+						Nested schema for **rename_pdb_map**:
+							* `key` - (Required, String) key.
+							* `value` - (Required, String) value.
+						* `restore_to_existing_cdb` - (Optional, Boolean) Specifies if pdbs should be restored to an existing CDB.
+						* `source_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the source CDB.
+						* `target_cdb_keystore_password` - (Optional, String) Specifies the keystore password of the target CDB.
+				* `nfs_protocol` - (Optional, String) Specifies the preferred protocol to use if this device supports multiple protocols.
+				  * Constraints: Allowable values are: `kNoProtocol`, `kNfs3`, `kNfs4_1`, `kCifs1`, `kCifs2`, `kCifs3`.
+				* `oracle_archive_log_info` - (Optional, List) Specifies information related to archive log restore.
+				Nested schema for **oracle_archive_log_info**:
+					* `archive_log_restore_dest` - (Optional, String) Specifies destination where archive logs are to be restored.
+					* `range_info_vec` - (Optional, List) Specifies an array of oracle restore ranges.
+					Nested schema for **range_info_vec**:
+						* `end_of_range` - (Optional, Integer) Specifies ending value of the range in time (usecs), SCN or sequence no.
+						* `incarnation_id` - (Optional, Integer) Specifies incarnation id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type SCN and sequence no.
+						* `protection_group_id` - (Optional, String) Specifies id of the Protection Group corresponding to this oracle range.
+						  * Constraints: The value must match regular expression `/^\\d+:\\d+:\\d+$/`.
+						* `reset_log_id` - (Optional, Integer) Specifies resetlogs identifier associated with the oracle range. Only applicable for ranges of type SCN and sequence no.
+						* `start_of_range` - (Optional, Integer) Specifies starting value of the range in time (usecs), SCN or sequence no.
+						* `thread_id` - (Optional, Integer) Specifies thread id associated with the oracle db for which the restore range belongs. Only applicable for ranges of type sequence no.
+					* `range_type` - (Optional, String) Specifies the type of range.
+					  * Constraints: Allowable values are: `Time`, `Scn`, `Sequence`.
+				* `oracle_recovery_validation_info` - (Optional, List) Specifies information related to Oracle Recovery Validation.
+				Nested schema for **oracle_recovery_validation_info**:
+					* `create_dummy_instance` - (Optional, Boolean) Specifies whether we will be creating a dummy oracle instance to run the validations. Generally if source and target location are different we create a dummy oracle instance else we use the source db.
+				* `recovery_mode` - (Optional, Boolean) Specifies if database should be left in recovery mode.
+				* `restore_spfile_or_pfile_info` - (Optional, List) Specifies information related to restoring Spfile/Pfile.
+				Nested schema for **restore_spfile_or_pfile_info**:
+					* `file_location` - (Optional, String) Specifies the location where spfile/file will be restored. If this is empty and shouldRestoreSpfileOrPfile is true we restore at default location: $ORACLE_HOME/dbs.
+					* `should_restore_spfile_or_pfile` - (Optional, Boolean) Specifies whether to restore spfile/pfile or skip it.
+				* `restore_time_usecs` - (Optional, Integer) Specifies the time in the past to which the Oracle db needs to be restored. This allows for granular recovery of Oracle databases. If this is not set, the Oracle db will be restored from the full/incremental snapshot.
+				* `shell_evironment_vars` - (Optional, List) Specifies key value pairs of shell variables which defines the restore shell environment.
+				Nested schema for **shell_evironment_vars**:
+					* `key` - (Optional, String) Specifies the name of the shell environment variable.
+					* `value` - (Optional, String) Specifies the value of the shell environment variable.
+				* `use_scn_for_restore` - (Optional, Boolean) Specifies whether database recovery performed should use scn value or not.
+			* `recover_to_new_source` - (Required, Boolean) Specifies the parameter whether the recovery should be performed to a new source or an original Source Target.
+		* `target_environment` - (Required, String) Specifies the environment of the recovery target. The corresponding params below must be filled out.
+		  * Constraints: Allowable values are: `kOracle`.
+		* `vlan_config` - (Optional, List) Specifies the VLAN configuration for Recovery.
+		Nested schema for **vlan_config**:
+			* `disable_vlan` - (Optional, Boolean) If this is set to true, then even if VLANs are configured on the system, the partition VIPs will be used for the Recovery.
+			* `id` - (Optional, Integer) If this is set, then the Cohesity host name or the IP address associated with this vlan is used for mounting Cohesity's view on the remote host.
+			* `interface_name` - (Computed, String) Interface group to use for Recovery.
+	* `recovery_action` - (Required, String) Specifies the type of recover action to be performed.
+	  * Constraints: Allowable values are: `RecoverApps`, `CloneAppView`.
 * `endpoint_type` - (Optional, String) Backup Recovery Endpoint type. By default set to "public".
 * `instance_id` - (Optional, String) Backup Recovery instance ID. If provided here along with region, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.
 * `region` - (Optional, String) Backup Recovery region. If provided here along with instance_id, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.  
@@ -1677,7 +2875,7 @@ Nested schema for **physical_params**:
 				* `child_objects` - (Optional, List) Specifies child object details.
 				Nested schema for **child_objects**:
 				* `environment` - (Computed, String) Specifies the environment of the object.
-				  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 				* `id` - (Computed, Integer) Specifies object id.
 				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1702,7 +2900,7 @@ Nested schema for **physical_params**:
 				Nested schema for **windows_cluster_summary**:
 					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
 			* `environment` - (Computed, String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Computed, Integer) Specifies object id.
 			* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -1801,8 +2999,152 @@ Nested schema for **physical_params**:
 		* `full_nas_path` - (Optional, String) Specifies the path to the recovery view.
 * `request_initiator_type` - (Optional, Forces new resource, String) Specifies the type of request from UI, which is used for services like magneto to determine the priority of requests.
   * Constraints: Allowable values are: `UIUser`, `UIAuto`, `Helios`.
+* `sap_hana_params` - (Optional, Forces new resource, List) Specifies the recovery options specific to SAP HANA environment.
+Nested schema for **sap_hana_params**:
+	* `recover_sap_hana_params` - (Required, List) Specifies the parameters to recover SAP HANA objects.
+	Nested schema for **recover_sap_hana_params**:
+		* `concurrency` - (Optional, Integer) Specifies the maximum number of concurrent IO Streams that will be created to exchange data with the cluster. If not specified, the default value is taken as 1.
+		  * Constraints: The default value is `1`.
+		* `recover_to` - (Optional, Integer) Specifies the 'Source Registration ID' of the source where the objects are to be recovered. If this is not specified, the recovery job will recover to the original location.
+		* `snapshots` - (Required, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+		Nested schema for **snapshots**:
+			* `archival_target_info` - (Optional, List) Specifies the archival target information if the snapshot is an archival snapshot.
+			Nested schema for **archival_target_info**:
+				* `archival_task_id` - (Computed, String) Specifies the archival task id. This is a protection group UID which only applies when archival type is 'Tape'.
+				* `ownership_context` - (Computed, String) Specifies the ownership context for the target.
+				  * Constraints: Allowable values are: `Local`, `FortKnox`.
+				* `target_id` - (Computed, Integer) Specifies the archival target ID.
+				* `target_name` - (Computed, String) Specifies the archival target name.
+				* `target_type` - (Computed, String) Specifies the archival target type.
+				  * Constraints: Allowable values are: `Tape`, `Cloud`, `Nas`.
+				* `tier_settings` - (Optional, List) Specifies the tier info for archival.
+				Nested schema for **tier_settings**:
+					* `aws_tiering` - (Optional, List) Specifies aws tiers.
+					Nested schema for **aws_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the AWS tier types.
+							  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`.
+					* `azure_tiering` - (Optional, List) Specifies Azure tiers.
+					Nested schema for **azure_tiering**:
+						* `tiers` - (Optional, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Azure tier types.
+							  * Constraints: Allowable values are: `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`.
+					* `cloud_platform` - (Computed, String) Specifies the cloud platform to enable tiering.
+					  * Constraints: Allowable values are: `AWS`, `Azure`, `Oracle`, `Google`.
+					* `current_tier_type` - (Computed, String) Specifies the type of the current tier where the snapshot resides. This will be specified if the run is a CAD run.
+					  * Constraints: Allowable values are: `kAmazonS3Standard`, `kAmazonS3StandardIA`, `kAmazonS3OneZoneIA`, `kAmazonS3IntelligentTiering`, `kAmazonS3Glacier`, `kAmazonS3GlacierDeepArchive`, `kAzureTierHot`, `kAzureTierCool`, `kAzureTierArchive`, `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`, `kOracleTierStandard`, `kOracleTierArchive`.
+					* `google_tiering` - (Optional, List) Specifies Google tiers.
+					Nested schema for **google_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Google tier types.
+							  * Constraints: Allowable values are: `kGoogleStandard`, `kGoogleRegional`, `kGoogleMultiRegional`, `kGoogleNearline`, `kGoogleColdline`.
+					* `oracle_tiering` - (Optional, List) Specifies Oracle tiers.
+					Nested schema for **oracle_tiering**:
+						* `tiers` - (Required, List) Specifies the tiers that are used to move the archived backup from current tier to next tier. The order of the tiers determines which tier will be used next for moving the archived backup. The first tier input should always be default tier where backup will be acrhived. Each tier specifies how much time after the backup will be moved to next tier from the current tier.
+						Nested schema for **tiers**:
+							* `move_after` - (Computed, Integer) Specifies the time period after which the backup will be moved from current tier to next tier.
+							* `move_after_unit` - (Computed, String) Specifies the unit for moving the data from current tier to next tier. This unit will be a base unit for the 'moveAfter' field specified below.
+							  * Constraints: Allowable values are: `Days`, `Weeks`, `Months`, `Years`.
+							* `tier_type` - (Computed, String) Specifies the Oracle tier types.
+							  * Constraints: Allowable values are: `kOracleTierStandard`, `kOracleTierArchive`.
+				* `usage_type` - (Computed, String) Specifies the usage type for the target.
+				  * Constraints: Allowable values are: `Archival`, `Tiering`, `Rpaas`.
+			* `bytes_restored` - (Computed, Integer) Specify the total bytes restored.
+			* `end_time_usecs` - (Computed, Integer) Specifies the end time of the Recovery in Unix timestamp epoch in microseconds. This field will be populated only after Recovery is finished.
+			* `messages` - (Computed, List) Specify error messages about the object.
+			* `object_info` - (Optional, List) Specifies the information about the object for which the snapshot is taken.
+			Nested schema for **object_info**:
+				* `child_objects` - (Optional, List) Specifies child object details.
+				Nested schema for **child_objects**:
+					* `child_objects` - (Optional, List) Specifies child object details.
+					Nested schema for **child_objects**:
+					* `environment` - (Computed, String) Specifies the environment of the object.
+					  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+					* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+					* `id` - (Computed, Integer) Specifies object id.
+					* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+					* `name` - (Computed, String) Specifies the name of the object.
+					* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+					* `object_type` - (Computed, String) Specifies the type of the object.
+					  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+					* `os_type` - (Computed, String) Specifies the operating system type of the object.
+					  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+					* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+					  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+					* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+					Nested schema for **sharepoint_site_summary**:
+						* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+					* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+					* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+					* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+					* `v_center_summary` - (Optional, List)
+					Nested schema for **v_center_summary**:
+						* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+					* `windows_cluster_summary` - (Optional, List)
+					Nested schema for **windows_cluster_summary**:
+						* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+				* `environment` - (Computed, String) Specifies the environment of the object.
+				  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
+				* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
+				* `id` - (Computed, Integer) Specifies object id.
+				* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
+				* `name` - (Computed, String) Specifies the name of the object.
+				* `object_hash` - (Computed, String) Specifies the hash identifier of the object.
+				* `object_type` - (Computed, String) Specifies the type of the object.
+				  * Constraints: Allowable values are: `kCluster`, `kVserver`, `kVolume`, `kVCenter`, `kStandaloneHost`, `kvCloudDirector`, `kFolder`, `kDatacenter`, `kComputeResource`, `kClusterComputeResource`, `kResourcePool`, `kDatastore`, `kHostSystem`, `kVirtualMachine`, `kVirtualApp`, `kStoragePod`, `kNetwork`, `kDistributedVirtualPortgroup`, `kTagCategory`, `kTag`, `kOpaqueNetwork`, `kOrganization`, `kVirtualDatacenter`, `kCatalog`, `kOrgMetadata`, `kStoragePolicy`, `kVirtualAppTemplate`, `kDomain`, `kOutlook`, `kMailbox`, `kUsers`, `kGroups`, `kSites`, `kUser`, `kGroup`, `kSite`, `kApplication`, `kGraphUser`, `kPublicFolders`, `kPublicFolder`, `kTeams`, `kTeam`, `kRootPublicFolder`, `kO365Exchange`, `kO365OneDrive`, `kO365Sharepoint`, `kKeyspace`, `kTable`, `kDatabase`, `kCollection`, `kBucket`, `kNamespace`, `kSCVMMServer`, `kStandaloneCluster`, `kHostGroup`, `kHypervHost`, `kHostCluster`, `kCustomProperty`, `kTenant`, `kSubscription`, `kResourceGroup`, `kStorageAccount`, `kStorageKey`, `kStorageContainer`, `kStorageBlob`, `kNetworkSecurityGroup`, `kVirtualNetwork`, `kSubnet`, `kComputeOptions`, `kSnapshotManagerPermit`, `kAvailabilitySet`, `kOVirtManager`, `kHost`, `kStorageDomain`, `kVNicProfile`, `kIAMUser`, `kRegion`, `kAvailabilityZone`, `kEC2Instance`, `kVPC`, `kInstanceType`, `kKeyPair`, `kRDSOptionGroup`, `kRDSParameterGroup`, `kRDSInstance`, `kRDSSubnet`, `kRDSTag`, `kAuroraTag`, `kAuroraCluster`, `kAccount`, `kSubTaskPermit`, `kS3Bucket`, `kS3Tag`, `kKmsKey`, `kProject`, `kLabel`, `kMetadata`, `kVPCConnector`, `kPrismCentral`, `kOtherHypervisorCluster`, `kZone`, `kMountPoint`, `kStorageArray`, `kFileSystem`, `kContainer`, `kFilesystem`, `kFileset`, `kPureProtectionGroup`, `kVolumeGroup`, `kStoragePool`, `kViewBox`, `kView`, `kWindowsCluster`, `kOracleRACCluster`, `kOracleAPCluster`, `kService`, `kPVC`, `kPersistentVolumeClaim`, `kPersistentVolume`, `kRootContainer`, `kDAGRootContainer`, `kExchangeNode`, `kExchangeDAGDatabaseCopy`, `kExchangeStandaloneDatabase`, `kExchangeDAG`, `kExchangeDAGDatabase`, `kDomainController`, `kInstance`, `kAAG`, `kAAGRootContainer`, `kAAGDatabase`, `kRACRootContainer`, `kTableSpace`, `kPDB`, `kObject`, `kOrg`, `kAppInstance`.
+				* `os_type` - (Computed, String) Specifies the operating system type of the object.
+				  * Constraints: Allowable values are: `kLinux`, `kWindows`.
+				* `protection_type` - (Computed, String) Specifies the protection type of the object if any.
+				  * Constraints: Allowable values are: `kAgent`, `kNative`, `kSnapshotManager`, `kRDSSnapshotManager`, `kAuroraSnapshotManager`, `kAwsS3`, `kAwsRDSPostgresBackup`, `kAwsAuroraPostgres`, `kAwsRDSPostgres`, `kAzureSQL`, `kFile`, `kVolume`.
+				* `sharepoint_site_summary` - (Optional, List) Specifies the common parameters for Sharepoint site objects.
+				Nested schema for **sharepoint_site_summary**:
+					* `site_web_url` - (Computed, String) Specifies the web url for the Sharepoint site.
+				* `source_id` - (Computed, Integer) Specifies registered source id to which object belongs.
+				* `source_name` - (Computed, String) Specifies registered source name to which object belongs.
+				* `uuid` - (Computed, String) Specifies the uuid which is a unique identifier of the object.
+				* `v_center_summary` - (Optional, List)
+				Nested schema for **v_center_summary**:
+					* `is_cloud_env` - (Computed, Boolean) Specifies that registered vCenter source is a VMC (VMware Cloud) environment or not.
+				* `windows_cluster_summary` - (Optional, List)
+				Nested schema for **windows_cluster_summary**:
+					* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
+			* `objects` - (Optional, List) Specifies the local snapshot ids and other details of the objects to be recovered.
+			Nested schema for **objects**:
+				* `object_id` - (Optional, Integer) Specifies the ID of the object.
+				* `object_name` - (Optional, String) Specifies the fully qualified name of the object to be restored.
+				* `overwrite` - (Optional, Boolean) Set to true to overwrite an existing object at the destination. If set to false, and the same object exists at the destination, then recovery will fail for that object.
+				* `rename_to` - (Optional, String) Specifies the new name to which the object should be renamed to after the recovery.
+			* `point_in_time_usecs` - (Optional, Integer) Specifies the timestamp (in microseconds. from epoch) for recovering to a point-in-time in the past.
+			* `progress_task_id` - (Computed, String) Progress monitor task id for Recovery of VM.
+			* `protection_group_id` - (Optional, String) Specifies the protection group id of the object snapshot.
+			* `protection_group_name` - (Optional, String) Specifies the protection group name of the object snapshot.
+			* `recover_from_standby` - (Optional, Boolean) Specifies that user wants to perform standby restore if it is enabled for this object.
+			* `snapshot_creation_time_usecs` - (Computed, Integer) Specifies the time when the snapshot is created in Unix timestamp epoch in microseconds.
+			* `snapshot_id` - (Required, String) Specifies the snapshot id.
+			* `snapshot_target_type` - (Computed, String) Specifies the snapshot target type.
+			  * Constraints: Allowable values are: `Local`, `Archival`, `RpaasArchival`, `StorageArraySnapshot`, `Remote`.
+			* `start_time_usecs` - (Computed, Integer) Specifies the start time of the Recovery in Unix timestamp epoch in microseconds.
+			* `status` - (Computed, String) Status of the Recovery. 'Running' indicates that the Recovery is still running. 'Canceled' indicates that the Recovery has been cancelled. 'Canceling' indicates that the Recovery is in the process of being cancelled. 'Failed' indicates that the Recovery has failed. 'Succeeded' indicates that the Recovery has finished successfully. 'SucceededWithWarning' indicates that the Recovery finished successfully, but there were some warning messages. 'Skipped' indicates that the Recovery task was skipped.
+			  * Constraints: Allowable values are: `Accepted`, `Running`, `Canceled`, `Canceling`, `Failed`, `Missed`, `Succeeded`, `SucceededWithWarning`, `OnHold`, `Finalizing`, `Skipped`, `LegalHold`.
+		* `start_database` - (Optional, Boolean) Start the database after the recovery is complete.
+		  * Constraints: The default value is `true`.
+		* `warnings` - (Computed, List) This field will hold the warnings in cases where the job status is SucceededWithWarnings.
+	* `recovery_action` - (Required, String) Specifies the type of recover action to be performed.
+	  * Constraints: Allowable values are: `RecoverObjects`.
 * `snapshot_environment` - (Required, Forces new resource, String) Specifies the type of snapshot environment for which the Recovery was performed.
-  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kKubernetes`, `kOracle`, `kSAPHANA`, `kDB2`.
 * `x_ibm_tenant_id` - (Required, Forces new resource, String) Specifies the key to be used to encrypt the source credential. If includeSourceCredentials is set to true this key must be specified.
 
 ## Attribute Reference

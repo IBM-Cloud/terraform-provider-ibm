@@ -510,6 +510,20 @@ func DataSourceIbmBackupRecoveryObjectSnapshots() *schema.Resource {
 							Computed:    true,
 							Description: "Specifies the ownership context for the target.",
 						},
+						"oracle_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies the common parameters for Oracle database objects.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"rman_backup_type": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the type of Oracle RMAN backup type.",
+									},
+								},
+							},
+						},
 						"physical_params": &schema.Schema{
 							Type:        schema.TypeList,
 							Computed:    true,
@@ -840,6 +854,13 @@ func DataSourceIbmBackupRecoveryObjectSnapshotsObjectSnapshotToMap(model *backup
 	if model.OwnershipContext != nil {
 		modelMap["ownership_context"] = *model.OwnershipContext
 	}
+	if model.OracleParams != nil {
+		oracleParamsMap, err := DataSourceIbmBackupRecoveryObjectSnapshotsOracleObjectParamsToMap(model.OracleParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["oracle_params"] = []map[string]interface{}{oracleParamsMap}
+	}
 	if model.PhysicalParams != nil {
 		physicalParamsMap, err := DataSourceIbmBackupRecoveryObjectSnapshotsPhysicalSnapshotParamsToMap(model.PhysicalParams)
 		if err != nil {
@@ -1126,6 +1147,14 @@ func DataSourceIbmBackupRecoveryObjectSnapshotsNetappObjectParamsToMap(model *ba
 	}
 	if model.VolumeType != nil {
 		modelMap["volume_type"] = *model.VolumeType
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoveryObjectSnapshotsOracleObjectParamsToMap(model *backuprecoveryv1.OracleObjectParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.RmanBackupType != nil {
+		modelMap["rman_backup_type"] = *model.RmanBackupType
 	}
 	return modelMap, nil
 }

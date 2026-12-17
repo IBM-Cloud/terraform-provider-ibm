@@ -218,7 +218,7 @@ Nested schema for **object**:
 			* `child_objects` - (Optional, List) Specifies child object details.
 			Nested schema for **child_objects**:
 			* `environment` - (Computed, String) Specifies the environment of the object.
-			  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+			  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 			* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 			* `id` - (Computed, Integer) Specifies object id.
 			* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.
@@ -243,7 +243,7 @@ Nested schema for **object**:
 			Nested schema for **windows_cluster_summary**:
 				* `cluster_source_type` - (Computed, String) Specifies the type of cluster resource this source represents.
 		* `environment` - (Computed, String) Specifies the environment of the object.
-		  * Constraints: Allowable values are: `kPhysical`, `kSQL`.
+		  * Constraints: Allowable values are: `kPhysical`, `kSQL`, `kOracle`, `kSAPHANA`, `kDB2`.
 		* `global_id` - (Computed, String) Specifies the global id which is a unique identifier of the object.
 		* `id` - (Computed, Integer) Specifies object id.
 		* `logical_size_bytes` - (Computed, Integer) Specifies the logical size of object in bytes.

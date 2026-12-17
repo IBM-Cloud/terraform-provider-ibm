@@ -3866,7 +3866,7 @@ func DataSourceIbmBackupRecoveryRegistrationInfo() *schema.Resource {
 												"et_enable_log_backup_policy": &schema.Schema{
 													Type:        schema.TypeBool,
 													Computed:    true,
-													Description: "Specifies whether to enable cohesity policy triggered log backups along with externally triggered backups. Only applicable if etLogBackup capability is true.",
+													Description: "Specifies whether to enable IBM policy triggered log backups along with externally triggered backups. Only applicable if etLogBackup capability is true.",
 												},
 												"et_enable_run_now": &schema.Schema{
 													Type:        schema.TypeBool,

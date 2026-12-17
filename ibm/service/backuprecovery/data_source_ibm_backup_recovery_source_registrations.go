@@ -684,6 +684,115 @@ func DataSourceIbmBackupRecoverySourceRegistrations() *schema.Resource {
 											},
 										},
 									},
+									"oracle_params": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Object details for Oracle.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"database_entity_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Object details about Oracle database entity info.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"container_database_info": &schema.Schema{
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: "Specifies the information about container database.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"pluggable_database_list": &schema.Schema{
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: "Specifies the list of Pluggable databases within a container database.",
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"database_id": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the database Id of the Pluggable DB.",
+																					},
+																					"database_name": &schema.Schema{
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: "Specifies the name of the Pluggable DB.",
+																					},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
+															"data_guard_info": &schema.Schema{
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: "Specifies the dataguard information about container database.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"role": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Specifies the role of the Oracle DataGuard database.",
+																		},
+																		"standby_type": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: "Specifies the type of the standby oracle database.",
+																		},
+																	},
+																},
+															},
+															"db_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies database type of oracle database.",
+															},
+															"tde_encrypted_ts_count": &schema.Schema{
+																Type:        schema.TypeInt,
+																Computed:    true,
+																Description: "Specifies the number of TDE encrypted tablespaces found in the database.",
+															},
+															"version": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies version of oracle database.",
+															},
+														},
+													},
+												},
+												"host_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Computed:    true,
+													Description: "Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"id": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the id of the host object.",
+															},
+															"name": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the name of the host object.",
+															},
+															"environment": &schema.Schema{
+																Type:        schema.TypeString,
+																Computed:    true,
+																Description: "Specifies the environment of the object.",
+															},
+														},
+													},
+												},
+												"rman_backup_type": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the type of Oracle RMAN backup type.",
+												},
+											},
+										},
+									},
 									"physical_params": &schema.Schema{
 										Type:        schema.TypeList,
 										Computed:    true,
@@ -936,6 +1045,97 @@ func DataSourceIbmBackupRecoverySourceRegistrations() *schema.Resource {
 												},
 											},
 										},
+									},
+								},
+							},
+						},
+						"db2_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies parameters to register a DB2 source.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"source_name": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the name of the DB2 source.",
+									},
+									"hosts": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the hosts of the DB2 source.",
+										Elem:        &schema.Schema{Type: schema.TypeString},
+									},
+									"username": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the DB2 instance username.",
+									},
+									"profile_path": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the path of the DB2 profile.",
+									},
+									"script_dir": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the directory of the DB2 scripts.",
+									},
+									"source_registration_arguments": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the key-value arguments used while registering the DB2 source.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"key": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the argument key.",
+												},
+												"value": &schema.Schema{
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: "Specifies the argument value.",
+												},
+											},
+										},
+									},
+									"host_os_type": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the type of DB2 host.",
+									},
+								},
+							},
+						},
+						"sap_hana_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: "Specifies parameters to register a SAP HANA source.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"backint_protocol_version": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Backint protocol version to be used during backup/restore.",
+									},
+									"hosts": &schema.Schema{
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: "Specifies the IPs/hostnames for the nodes forming the SAP HANA source cluster.",
+										Elem: &schema.Schema{
+											Type: schema.TypeString,
+										},
+									},
+									"script_dir": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the absolute path of scripts used to interact with the SAP HANA source.",
+									},
+									"source_name": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies user friendly name for the source.",
 									},
 								},
 							},
@@ -1390,6 +1590,20 @@ func DataSourceIbmBackupRecoverySourceRegistrationsSourceRegistrationReponsePara
 		}
 		modelMap["physical_params"] = []map[string]interface{}{physicalParamsMap}
 	}
+	if model.Db2Params != nil {
+		db2ParamsMap, err := DataSourceIbmBackupRecoverySourceRegistrationsDB2SourceRegistrationParamsToMap(model.Db2Params)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["db2_params"] = []map[string]interface{}{db2ParamsMap}
+	}
+	if model.SapHanaParams != nil {
+		sapHanaParamsMap, err := DataSourceIbmBackupRecoverySourceRegistrationsSapHanaSourceRegistrationParamsToMap(model.SapHanaParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["sap_hana_params"] = []map[string]interface{}{sapHanaParamsMap}
+	}
 	if model.KubernetesParams != nil {
 		kubernetesParamsMap, err := DataSourceIbmBackupRecoverySourceRegistrationsKubernetesSourceRegistrationParamsToMap(model.KubernetesParams)
 		if err != nil {
@@ -1494,6 +1708,13 @@ func DataSourceIbmBackupRecoverySourceRegistrationsObjectToMap(model *backupreco
 			return modelMap, err
 		}
 		modelMap["mssql_params"] = []map[string]interface{}{mssqlParamsMap}
+	}
+	if model.OracleParams != nil {
+		oracleParamsMap, err := DataSourceIbmBackupRecoverySourceRegistrationsOracleObjectEntityParamsToMap(model.OracleParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["oracle_params"] = []map[string]interface{}{oracleParamsMap}
 	}
 	if model.PhysicalParams != nil {
 		physicalParamsMap, err := DataSourceIbmBackupRecoverySourceRegistrationsObjectPhysicalParamsToMap(model.PhysicalParams)
@@ -1919,6 +2140,94 @@ func DataSourceIbmBackupRecoverySourceRegistrationsHostInformationToMap(model *b
 	return modelMap, nil
 }
 
+func DataSourceIbmBackupRecoverySourceRegistrationsOracleObjectEntityParamsToMap(model *backuprecoveryv1.OracleObjectEntityParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseEntityInfo != nil {
+		databaseEntityInfoMap, err := DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoToMap(model.DatabaseEntityInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["database_entity_info"] = []map[string]interface{}{databaseEntityInfoMap}
+	}
+	if model.HostInfo != nil {
+		hostInfoMap, err := DataSourceIbmBackupRecoverySourceRegistrationsHostInformationToMap(model.HostInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["host_info"] = []map[string]interface{}{hostInfoMap}
+	}
+	if model.RmanBackupType != nil {
+		modelMap["rman_backup_type"] = *model.RmanBackupType
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoToMap(model *backuprecoveryv1.DatabaseEntityInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ContainerDatabaseInfo != nil {
+		containerDatabaseInfoMap, err := DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoContainerDatabaseInfoToMap(model.ContainerDatabaseInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["container_database_info"] = []map[string]interface{}{containerDatabaseInfoMap}
+	}
+	if model.DataGuardInfo != nil {
+		dataGuardInfoMap, err := DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoDataGuardInfoToMap(model.DataGuardInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["data_guard_info"] = []map[string]interface{}{dataGuardInfoMap}
+	}
+	if model.DbType != nil {
+		modelMap["db_type"] = *model.DbType
+	}
+	if model.TdeEncryptedTsCount != nil {
+		modelMap["tde_encrypted_ts_count"] = flex.IntValue(model.TdeEncryptedTsCount)
+	}
+	if model.Version != nil {
+		modelMap["version"] = *model.Version
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoContainerDatabaseInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoContainerDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.PluggableDatabaseList != nil {
+		pluggableDatabaseList := []map[string]interface{}{}
+		for _, pluggableDatabaseListItem := range model.PluggableDatabaseList {
+			pluggableDatabaseListItemMap, err := DataSourceIbmBackupRecoverySourceRegistrationsPluggableDatabaseInfoToMap(&pluggableDatabaseListItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			pluggableDatabaseList = append(pluggableDatabaseList, pluggableDatabaseListItemMap)
+		}
+		modelMap["pluggable_database_list"] = pluggableDatabaseList
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsPluggableDatabaseInfoToMap(model *backuprecoveryv1.PluggableDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseID != nil {
+		modelMap["database_id"] = *model.DatabaseID
+	}
+	if model.DatabaseName != nil {
+		modelMap["database_name"] = *model.DatabaseName
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsDatabaseEntityInfoDataGuardInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoDataGuardInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Role != nil {
+		modelMap["role"] = *model.Role
+	}
+	if model.StandbyType != nil {
+		modelMap["standby_type"] = *model.StandbyType
+	}
+	return modelMap, nil
+}
+
 func DataSourceIbmBackupRecoverySourceRegistrationsObjectPhysicalParamsToMap(model *backuprecoveryv1.ObjectPhysicalParams) (map[string]interface{}, error) {
 	modelMap := make(map[string]interface{})
 	if model.EnableSystemBackup != nil {
@@ -2077,6 +2386,54 @@ func DataSourceIbmBackupRecoverySourceRegistrationsWorkflowInterventionSpecToMap
 	modelMap := make(map[string]interface{})
 	modelMap["intervention"] = *model.Intervention
 	modelMap["workflow_type"] = *model.WorkflowType
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsDB2SourceRegistrationParamsToMap(model *backuprecoveryv1.DB2SourceRegistrationParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SourceName != nil {
+		modelMap["source_name"] = *model.SourceName
+	}
+	if model.Hosts != nil {
+		modelMap["hosts"] = model.Hosts
+	}
+	if model.Username != nil {
+		modelMap["username"] = *model.Username
+	}
+	if model.ProfilePath != nil {
+		modelMap["profile_path"] = *model.ProfilePath
+	}
+	if model.ScriptDir != nil {
+		modelMap["script_dir"] = *model.ScriptDir
+	}
+	if model.SourceRegistrationArguments != nil {
+		args := []map[string]interface{}{}
+		for _, a := range model.SourceRegistrationArguments {
+			m := map[string]interface{}{}
+			if a.Key != nil {
+				m["key"] = *a.Key
+			}
+			if a.Value != nil {
+				m["value"] = *a.Value
+			}
+			args = append(args, m)
+		}
+		modelMap["source_registration_arguments"] = args
+	}
+	if model.HostOsType != nil {
+		modelMap["host_os_type"] = *model.HostOsType
+	}
+	return modelMap, nil
+}
+
+func DataSourceIbmBackupRecoverySourceRegistrationsSapHanaSourceRegistrationParamsToMap(model *backuprecoveryv1.SapHanaSourceRegistrationParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.BackintProtocolVersion != nil {
+		modelMap["backint_protocol_version"] = *model.BackintProtocolVersion
+	}
+	modelMap["hosts"] = model.Hosts
+	modelMap["script_dir"] = *model.ScriptDir
+	modelMap["source_name"] = *model.SourceName
 	return modelMap, nil
 }
 

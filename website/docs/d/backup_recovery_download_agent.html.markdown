@@ -30,7 +30,17 @@ Nested schema for **linux_params**:
 	  * Constraints: Allowable values are: `kScript`, `kRPM`, `kSuseRPM`, `kDEB`, `kPowerPCRPM`.
 * `platform` - (Required, String) Specifies the platform for which agent needs to be downloaded.
 * `file_path` - (Required, String) Specifies the absolute path for download.
-  * Constraints: Allowable values are: `kWindows`, `kLinux`.
+  * Constraints: Allowable values are: `kWindows`, `kLinux`, `kDB2`, `kSapHana`, `kSapOracle`.
+* `sap_hana_params` - (Optional, List) SapHana agent parameters.
+Nested schema for **sap_hana_params**:
+	* `agent_type` - (Required, String) Specifies the type of agent. kJava agent type is supported only for kScript package type.
+	  * Constraints: Allowable values are: `kJava`, `kLegacy`.
+	* `package_type` - (Required, String) Specifies the type of installer.
+	  * Constraints: Allowable values are: `kScript`, `kRPM`.
+* `sap_oracle_params` - (Optional, List) SapOracle agent parameters.
+Nested schema for **sap_oracle_params**:
+	* `package_type` - (Required, String) Specifies the type of installer.
+	  * Constraints: Allowable values are: `kScript`, `kRPM`.
 * `x_ibm_tenant_id` - (Required, String) Specifies the key to be used to encrypt the source credential. If includeSourceCredentials is set to true this key must be specified.
 * `endpoint_type` - (Optional, String) Backup Recovery Endpoint type. By default set to "public".
 * `instance_id` - (Optional, String) Backup Recovery instance ID. If provided here along with region, the provider constructs the endpoint URL using them, which overrides any value set through environment variables or the `endpoints.json` file.

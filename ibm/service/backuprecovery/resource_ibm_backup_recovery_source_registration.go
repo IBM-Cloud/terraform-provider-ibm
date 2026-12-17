@@ -163,6 +163,106 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 					},
 				},
 			},
+			"db2_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Specifies parameters to register a DB2 source.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"source_name": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies user friendly unique name provided for registering DB2 source.",
+						},
+						"hosts": &schema.Schema{
+							Type:        schema.TypeList,
+							Required:    true,
+							Description: "Specifies the IPs/hostnames for the nodes forming the DB2 source cluster.",
+							Elem:        &schema.Schema{Type: schema.TypeString},
+						},
+						"username": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies the username to access target DB2 entity.",
+						},
+						"profile_path": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies file location of DB2 Profile path of the instance.",
+						},
+						"script_dir": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies the absolute path of scripts used to interact with the DB2 source.",
+						},
+						"host_os_type": &schema.Schema{
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: "Specifies the type of DB2 host.",
+						},
+						"source_registration_arguments": &schema.Schema{
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							Description: "Specifies the map of custom arguments to be supplied to the source registration scripts.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"key": &schema.Schema{
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "key.",
+									},
+									"value": &schema.Schema{
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: "value.",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			"sap_hana_params": &schema.Schema{
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Specifies parameters to register a SAP HANA source.",
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"backint_protocol_version": &schema.Schema{
+							Type:        schema.TypeString,
+							Optional:    true,
+							Default:     "1.0",
+							Description: "Backint protocol version to be used during backup/restore.",
+						},
+						"hosts": &schema.Schema{
+							Type:        schema.TypeList,
+							Required:    true,
+							Description: "Specifies the IPs/hostnames for the nodes forming the SAP HANA source cluster.",
+							Elem:        &schema.Schema{Type: schema.TypeString},
+						},
+						"script_dir": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies the absolute path of scripts used to interact with the SAP HANA source.",
+						},
+						"source_name": &schema.Schema{
+							Type:        schema.TypeString,
+							Required:    true,
+							Description: "Specifies user friendly name for the source.",
+						},
+					},
+				},
+			},
+			"delete_connector_agent": &schema.Schema{
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Specifies whether to also delete the connector agent associated with the source when the source is unregistered. Has no effect if the source's connection is not a connector agent.",
+			},
 			"kubernetes_params": &schema.Schema{
 				Type:        schema.TypeList,
 				MaxItems:    1,
@@ -1144,6 +1244,131 @@ func ResourceIbmBackupRecoverySourceRegistration() *schema.Resource {
 								},
 							},
 						},
+						"oracle_params": &schema.Schema{
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							Description: "Object details for Oracle.",
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"database_entity_info": &schema.Schema{
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										Description: "Object details about Oracle database entity info.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"container_database_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the information about container database.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"pluggable_database_list": &schema.Schema{
+																Type:        schema.TypeList,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the list of Pluggable databases within a container database.",
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"database_id": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the database Id of the Pluggable DB.",
+																		},
+																		"database_name": &schema.Schema{
+																			Type:        schema.TypeString,
+																			Optional:    true,
+																			Computed:    true,
+																			Description: "Specifies the name of the Pluggable DB.",
+																		},
+																	},
+																},
+															},
+														},
+													},
+												},
+												"data_guard_info": &schema.Schema{
+													Type:        schema.TypeList,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the dataguard information about container database.",
+													Elem: &schema.Resource{
+														Schema: map[string]*schema.Schema{
+															"role": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the role of the Oracle DataGuard database.",
+															},
+															"standby_type": &schema.Schema{
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																Description: "Specifies the type of the standby oracle database.",
+															},
+														},
+													},
+												},
+												"db_type": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies database type of oracle database.",
+												},
+												"tde_encrypted_ts_count": &schema.Schema{
+													Type:        schema.TypeInt,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the number of TDE encrypted tablespaces found in the database.",
+												},
+												"version": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies version of oracle database.",
+												},
+											},
+										},
+									},
+									"host_info": &schema.Schema{
+										Type:        schema.TypeList,
+										Optional:    true,
+										Computed:    true,
+										Description: "Specifies the host information for a objects. This is mainly populated in case of App objects where app object is hosted by another object such as VM or physical server.",
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"id": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the id of the host object.",
+												},
+												"name": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the name of the host object.",
+												},
+												"environment": &schema.Schema{
+													Type:        schema.TypeString,
+													Optional:    true,
+													Computed:    true,
+													Description: "Specifies the environment of the object.",
+												},
+											},
+										},
+									},
+									"rman_backup_type": &schema.Schema{
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: "Specifies the type of Oracle RMAN backup type.",
+									},
+								},
+							},
+						},
 						"physical_params": &schema.Schema{
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -1460,6 +1685,20 @@ func resourceIbmBackupRecoverySourceRegistrationCreate(context context.Context, 
 		}
 		registerProtectionSourceOptions.SetPhysicalParams(physicalParamsModel)
 	}
+	if _, ok := d.GetOk("db2_params"); ok {
+		db2ParamsModel, err := ResourceIbmBackupRecoverySourceRegistrationMapToDB2SourceRegistrationParams(d.Get("db2_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "create", "parse-db2_params").GetDiag()
+		}
+		registerProtectionSourceOptions.SetDb2Params(db2ParamsModel)
+	}
+	if _, ok := d.GetOk("sap_hana_params"); ok {
+		sapHanaParamsModel, err := ResourceIbmBackupRecoverySourceRegistrationMapToSapHanaSourceRegistrationParams(d.Get("sap_hana_params.0").(map[string]interface{}))
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "create", "parse-sap_hana_params").GetDiag()
+		}
+		registerProtectionSourceOptions.SetSapHanaParams(sapHanaParamsModel)
+	}
 
 	sourceRegistrationReponseParams, _, err := backupRecoveryClient.RegisterProtectionSourceWithContext(context, registerProtectionSourceOptions)
 	if err != nil {
@@ -1626,6 +1865,26 @@ func resourceIbmBackupRecoverySourceRegistrationRead(context context.Context, d 
 		if err = d.Set("physical_params", []map[string]interface{}{physicalParamsMap}); err != nil {
 			err = fmt.Errorf("Error setting physical_params: %s", err)
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "read", "set-physical_params").GetDiag()
+		}
+	}
+	if !core.IsNil(sourceRegistrationReponseParams.Db2Params) {
+		db2ParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationDB2SourceRegistrationParamsToMap(sourceRegistrationReponseParams.Db2Params)
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "read", "db2_params-to-map").GetDiag()
+		}
+		if err = d.Set("db2_params", []map[string]interface{}{db2ParamsMap}); err != nil {
+			err = fmt.Errorf("Error setting db2_params: %s", err)
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "read", "set-db2_params").GetDiag()
+		}
+	}
+	if !core.IsNil(sourceRegistrationReponseParams.SapHanaParams) {
+		sapHanaParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationSapHanaSourceRegistrationParamsToMap(sourceRegistrationReponseParams.SapHanaParams)
+		if err != nil {
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "read", "sap_hana_params-to-map").GetDiag()
+		}
+		if err = d.Set("sap_hana_params", []map[string]interface{}{sapHanaParamsMap}); err != nil {
+			err = fmt.Errorf("Error setting sap_hana_params: %s", err)
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_backup_recovery_source_registration", "read", "set-sap_hana_params").GetDiag()
 		}
 	}
 	if !core.IsNil(sourceRegistrationReponseParams.KubernetesParams) {
@@ -1900,6 +2159,9 @@ func resourceIbmBackupRecoverySourceRegistrationDelete(context context.Context, 
 
 	deleteProtectionSourceRegistrationOptions.SetID(int64(id))
 	deleteProtectionSourceRegistrationOptions.SetXIBMTenantID(tenantId)
+	if v, ok := d.GetOkExists("delete_connector_agent"); ok {
+		deleteProtectionSourceRegistrationOptions.SetDeleteConnectorAgent(v.(bool))
+	}
 
 	_, err = backupRecoveryClient.DeleteProtectionSourceRegistrationWithContext(context, deleteProtectionSourceRegistrationOptions)
 	if err != nil {
@@ -2123,6 +2385,49 @@ func ResourceIbmBackupRecoverySourceRegistrationMapToKubernetesVlanInfo(modelMap
 	return model, nil
 }
 
+func ResourceIbmBackupRecoverySourceRegistrationMapToDB2SourceRegistrationParams(modelMap map[string]interface{}) (*backuprecoveryv1.DB2SourceRegistrationParams, error) {
+	model := &backuprecoveryv1.DB2SourceRegistrationParams{}
+	model.SourceName = core.StringPtr(modelMap["source_name"].(string))
+	hosts := []string{}
+	for _, hostsItem := range modelMap["hosts"].([]interface{}) {
+		hosts = append(hosts, hostsItem.(string))
+	}
+	model.Hosts = hosts
+	model.Username = core.StringPtr(modelMap["username"].(string))
+	model.ProfilePath = core.StringPtr(modelMap["profile_path"].(string))
+	model.ScriptDir = core.StringPtr(modelMap["script_dir"].(string))
+	if modelMap["host_os_type"] != nil && modelMap["host_os_type"].(string) != "" {
+		model.HostOsType = core.StringPtr(modelMap["host_os_type"].(string))
+	}
+	if modelMap["source_registration_arguments"] != nil {
+		sourceRegistrationArguments := []backuprecoveryv1.KeyValuePair{}
+		for _, argItem := range modelMap["source_registration_arguments"].([]interface{}) {
+			argItemModel, err := ResourceIbmBackupRecoverySourceRegistrationMapToKeyValuePair(argItem.(map[string]interface{}))
+			if err != nil {
+				return model, err
+			}
+			sourceRegistrationArguments = append(sourceRegistrationArguments, *argItemModel)
+		}
+		model.SourceRegistrationArguments = sourceRegistrationArguments
+	}
+	return model, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationMapToSapHanaSourceRegistrationParams(modelMap map[string]interface{}) (*backuprecoveryv1.SapHanaSourceRegistrationParams, error) {
+	model := &backuprecoveryv1.SapHanaSourceRegistrationParams{}
+	if modelMap["backint_protocol_version"] != nil && modelMap["backint_protocol_version"].(string) != "" {
+		model.BackintProtocolVersion = core.StringPtr(modelMap["backint_protocol_version"].(string))
+	}
+	hosts := []string{}
+	for _, hostsItem := range modelMap["hosts"].([]interface{}) {
+		hosts = append(hosts, hostsItem.(string))
+	}
+	model.Hosts = hosts
+	model.ScriptDir = core.StringPtr(modelMap["script_dir"].(string))
+	model.SourceName = core.StringPtr(modelMap["source_name"].(string))
+	return model, nil
+}
+
 func ResourceIbmBackupRecoverySourceRegistrationMapToPhysicalSourceRegistrationParams(modelMap map[string]interface{}) (*backuprecoveryv1.PhysicalSourceRegistrationParams, error) {
 	model := &backuprecoveryv1.PhysicalSourceRegistrationParams{}
 	model.Endpoint = core.StringPtr(modelMap["endpoint"].(string))
@@ -2167,6 +2472,54 @@ func ResourceIbmBackupRecoverySourceRegistrationKeyValuePairToMap(model *backupr
 	modelMap := make(map[string]interface{})
 	modelMap["key"] = *model.Key
 	modelMap["value"] = *model.Value
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDB2SourceRegistrationParamsToMap(model *backuprecoveryv1.DB2SourceRegistrationParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.SourceName != nil {
+		modelMap["source_name"] = *model.SourceName
+	}
+	if model.Hosts != nil {
+		modelMap["hosts"] = model.Hosts
+	}
+	if model.Username != nil {
+		modelMap["username"] = *model.Username
+	}
+	if model.ProfilePath != nil {
+		modelMap["profile_path"] = *model.ProfilePath
+	}
+	if model.ScriptDir != nil {
+		modelMap["script_dir"] = *model.ScriptDir
+	}
+	if model.HostOsType != nil {
+		modelMap["host_os_type"] = *model.HostOsType
+	}
+	if model.SourceRegistrationArguments != nil {
+		sourceRegistrationArguments := []map[string]interface{}{}
+		for _, argItem := range model.SourceRegistrationArguments {
+			argItemMap := map[string]interface{}{}
+			if argItem.Key != nil {
+				argItemMap["key"] = *argItem.Key
+			}
+			if argItem.Value != nil {
+				argItemMap["value"] = *argItem.Value
+			}
+			sourceRegistrationArguments = append(sourceRegistrationArguments, argItemMap)
+		}
+		modelMap["source_registration_arguments"] = sourceRegistrationArguments
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationSapHanaSourceRegistrationParamsToMap(model *backuprecoveryv1.SapHanaSourceRegistrationParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.BackintProtocolVersion != nil {
+		modelMap["backint_protocol_version"] = *model.BackintProtocolVersion
+	}
+	modelMap["hosts"] = model.Hosts
+	modelMap["script_dir"] = *model.ScriptDir
+	modelMap["source_name"] = *model.SourceName
 	return modelMap, nil
 }
 
@@ -2470,6 +2823,13 @@ func ResourceIbmBackupRecoverySourceRegistrationObjectToMap(model *backuprecover
 			return modelMap, err
 		}
 		modelMap["mssql_params"] = []map[string]interface{}{mssqlParamsMap}
+	}
+	if model.OracleParams != nil {
+		oracleParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationOracleObjectEntityParamsToMap(model.OracleParams)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["oracle_params"] = []map[string]interface{}{oracleParamsMap}
 	}
 	if model.PhysicalParams != nil {
 		physicalParamsMap, err := ResourceIbmBackupRecoverySourceRegistrationObjectPhysicalParamsToMap(model.PhysicalParams)
@@ -2891,6 +3251,94 @@ func ResourceIbmBackupRecoverySourceRegistrationHostInformationToMap(model *back
 	}
 	if model.Environment != nil {
 		modelMap["environment"] = *model.Environment
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationOracleObjectEntityParamsToMap(model *backuprecoveryv1.OracleObjectEntityParams) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseEntityInfo != nil {
+		databaseEntityInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoToMap(model.DatabaseEntityInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["database_entity_info"] = []map[string]interface{}{databaseEntityInfoMap}
+	}
+	if model.HostInfo != nil {
+		hostInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationHostInformationToMap(model.HostInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["host_info"] = []map[string]interface{}{hostInfoMap}
+	}
+	if model.RmanBackupType != nil {
+		modelMap["rman_backup_type"] = *model.RmanBackupType
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoToMap(model *backuprecoveryv1.DatabaseEntityInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.ContainerDatabaseInfo != nil {
+		containerDatabaseInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoContainerDatabaseInfoToMap(model.ContainerDatabaseInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["container_database_info"] = []map[string]interface{}{containerDatabaseInfoMap}
+	}
+	if model.DataGuardInfo != nil {
+		dataGuardInfoMap, err := ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoDataGuardInfoToMap(model.DataGuardInfo)
+		if err != nil {
+			return modelMap, err
+		}
+		modelMap["data_guard_info"] = []map[string]interface{}{dataGuardInfoMap}
+	}
+	if model.DbType != nil {
+		modelMap["db_type"] = *model.DbType
+	}
+	if model.TdeEncryptedTsCount != nil {
+		modelMap["tde_encrypted_ts_count"] = flex.IntValue(model.TdeEncryptedTsCount)
+	}
+	if model.Version != nil {
+		modelMap["version"] = *model.Version
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoContainerDatabaseInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoContainerDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.PluggableDatabaseList != nil {
+		pluggableDatabaseList := []map[string]interface{}{}
+		for _, pluggableDatabaseListItem := range model.PluggableDatabaseList {
+			pluggableDatabaseListItemMap, err := ResourceIbmBackupRecoverySourceRegistrationPluggableDatabaseInfoToMap(&pluggableDatabaseListItem) // #nosec G601
+			if err != nil {
+				return modelMap, err
+			}
+			pluggableDatabaseList = append(pluggableDatabaseList, pluggableDatabaseListItemMap)
+		}
+		modelMap["pluggable_database_list"] = pluggableDatabaseList
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationPluggableDatabaseInfoToMap(model *backuprecoveryv1.PluggableDatabaseInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.DatabaseID != nil {
+		modelMap["database_id"] = *model.DatabaseID
+	}
+	if model.DatabaseName != nil {
+		modelMap["database_name"] = *model.DatabaseName
+	}
+	return modelMap, nil
+}
+
+func ResourceIbmBackupRecoverySourceRegistrationDatabaseEntityInfoDataGuardInfoToMap(model *backuprecoveryv1.DatabaseEntityInfoDataGuardInfo) (map[string]interface{}, error) {
+	modelMap := make(map[string]interface{})
+	if model.Role != nil {
+		modelMap["role"] = *model.Role
+	}
+	if model.StandbyType != nil {
+		modelMap["standby_type"] = *model.StandbyType
 	}
 	return modelMap, nil
 }

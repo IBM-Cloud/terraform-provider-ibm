@@ -874,7 +874,7 @@ Nested schema for **root_nodes**:
 			Nested schema for **credentials**:
 				* `password` - (String) Specifies the password to access target entity.
 				* `username` - (String) Specifies the username to access target entity.
-			* `et_enable_log_backup_policy` - (Boolean) Specifies whether to enable cohesity policy triggered log backups along with externally triggered backups. Only applicable if etLogBackup capability is true.
+			* `et_enable_log_backup_policy` - (Boolean) Specifies whether to enable IBM policy triggered log backups along with externally triggered backups. Only applicable if etLogBackup capability is true.
 			* `et_enable_run_now` - (Boolean) Specifies if the user triggered runs are allowed along with externally triggered backups. Only applicable if etLogBackup is true.
 			* `host_type` - (String) Specifies the environment type for the host.
 			  * Constraints: Allowable values are: `kLinux`, `kWindows`, `kAix`, `kSolaris`, `kSapHana`, `kOther`, `kHPUX`, `kVOS`.
