@@ -1826,6 +1826,7 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 												"id": &schema.Schema{
 													Type:        schema.TypeInt,
 													Computed:    true,
+													Optional:    true,
 													Description: "Specifies the id of the pvc.",
 												},
 												"metadata_only": &schema.Schema{
@@ -1836,6 +1837,7 @@ func ResourceIbmBackupRecoveryProtectionGroup() *schema.Resource {
 												"name": &schema.Schema{
 													Type:        schema.TypeString,
 													Computed:    true,
+													Optional:    true,
 													Description: "Name of the pvc.",
 												},
 											},
@@ -7542,7 +7544,7 @@ func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesProtectionGroupObjec
 
 func ResourceIbmBackupRecoveryProtectionGroupMapToKubernetesPvcInfo(modelMap map[string]interface{}) (*backuprecoveryv1.KubernetesPvcInfo, error) {
 	model := &backuprecoveryv1.KubernetesPvcInfo{}
-	if modelMap["id"] != nil {
+	if modelMap["id"] != nil && modelMap["id"].(int) != 0 {
 		model.ID = core.Int64Ptr(int64(modelMap["id"].(int)))
 	}
 	if modelMap["metadata_only"] != nil {
