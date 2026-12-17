@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the tests of the App Configuration service through the Makefile.
 #
-#   ibm/service/appconfiguration/guide/appconfiguration-test.sh unit [resource]        unit tests (fake API), all or one resource
+#   ibm/service/appconfiguration/guide/appconfiguration-test.sh unit [regex]           unit tests (fake API), all or the ones whose name matches the regex
 #   ibm/service/appconfiguration/guide/appconfiguration-test.sh acc all                acceptance tests of every resource
 #   ibm/service/appconfiguration/guide/appconfiguration-test.sh acc <resource>...      acceptance tests of one or more resources
 #   ibm/service/appconfiguration/guide/appconfiguration-test.sh list                   resources that have acceptance tests
@@ -27,11 +27,23 @@ PKG_DIR="ibm/service/appconfiguration"
 cd "$ROOT" || exit 1
 export PATH="/usr/local/go/bin:$PATH"
 
-# Resources that have acceptance tests: the packages with a resource or data source test.
+# All the tests are in one package. The acceptance tests of a resource are found by name:
+# resource, and the pattern of the names of its tests (TestAccIbmAppConfig<pattern>).
+ACC_TESTS=(
+	"collection:Collection"
+	"environment:Environment"
+	"feature:Feature"
+	"feature_rule:Rule"
+	"guarded_rollout:GuardedRollout"
+	"metric:Metric"
+	"origin_config:OriginConfig"
+	"property:Propert"
+	"segment:Segment"
+)
+
 acc_resources() {
-	for dir in "$PKG_DIR"/*/; do
-		ls "$dir" | grep -q '^\(resource\|data_source\)_test.go$' && basename "$dir"
-	done
+	local entry
+	for entry in "${ACC_TESTS[@]}"; do echo "${entry%%:*}"; done
 }
 
 usage() {
@@ -47,11 +59,10 @@ run_make() {
 }
 
 unit() {
-	local target="./$PKG_DIR/..."
-	[[ -n "${1:-}" ]] && target="./$PKG_DIR/$1/"
-	[[ "$target" != *"..." && ! -d "${target#./}" ]] && { echo "Unknown resource: $1"; exit 1; }
 	# Acceptance tests skip themselves without TF_ACC, so a plain run is only unit tests.
-	run_make test TEST="$target"
+	local args=()
+	[[ -n "${1:-}" ]] && args=("-run=$1")
+	run_make test TEST="./$PKG_DIR/" TESTARGS="${args[*]:-}"
 }
 
 # Sets the variables the provider reads. Order of precedence: environment, .env, settings of this script.
@@ -81,27 +92,29 @@ acc() {
 	done
 	echo "Instance: $IBM_APPCONFIG_GUID${IC_REGION:+ ($IC_REGION)}${IBMCLOUD_APP_CONFIG_API_ENDPOINT:+ at $IBMCLOUD_APP_CONFIG_API_ENDPOINT}"
 
-	local targets=()
+	local pattern="" known name entry
+	known="$(acc_resources)"
 	if [[ "$1" == "all" ]]; then
-		targets=("./$PKG_DIR/...")
+		pattern="TestAcc"
 	else
-		local known
-		known="$(acc_resources)"
 		for name in "$@"; do
 			grep -qx "$name" <<<"$known" || { echo "No acceptance tests for: $name (see: list)"; exit 1; }
-			targets+=("./$PKG_DIR/$name/")
+			for entry in "${ACC_TESTS[@]}"; do
+				[[ "${entry%%:*}" == "$name" ]] && pattern+="${pattern:+|}TestAccIbmAppConfig${entry#*:}"
+			done
 		done
+		pattern="^($pattern)"
 	fi
-	# -p=1: the tests share one instance and use fixed ids, so packages must not run at the same time.
-	run_make testacc TEST="${targets[*]}" TESTARGS='-run=TestAcc -p=1' TEST_TIMEOUT=120m
+	# -p=1: the tests share one instance and use fixed ids, so they must not run at the same time.
+	run_make testacc TEST="./$PKG_DIR/" TESTARGS="-run=$pattern -p=1" TEST_TIMEOUT=120m
 }
 
 menu() {
 	PS3="Run: "
-	select choice in "Unit tests (all)" "Unit tests (one resource)" "Acceptance tests (all)" "Acceptance tests (one resource)" "Quit"; do
+	select choice in "Unit tests (all)" "Unit tests (by name)" "Acceptance tests (all)" "Acceptance tests (one resource)" "Quit"; do
 		case "$REPLY" in
 		1) unit ;;
-		2) read -r -p "Resource: " name && unit "$name" ;;
+		2) read -r -p "Test name regex: " name && unit "$name" ;;
 		3) acc all ;;
 		4) read -r -p "Resource(s), separated by spaces: " names && acc $names ;;
 		*) exit 0 ;;

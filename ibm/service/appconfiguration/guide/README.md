@@ -4,27 +4,34 @@ How a resource is built, and how to change it. All names below use a made-up res
 
 ## Layout
 
+Everything is in one package, `appconfiguration`, the one that `provider.go` imports:
+
 ```
 appconfiguration/
-  registry.go            re-exports the constructors, so provider.go imports one package
-  <resource>/            one folder per resource: environment, feature, rule, ...
-    schema.go            fields + the three constructors      <- change fields here
-    resource.go          SDK calls: create, get, update, delete
-    data_source.go       SDK calls: read one, read list
-    *_test.go            schema_test, lifecycle_test (fake API), resource_test / data_source_test (real API)
-  utils/                 the shared kit (below)
-    schematest/          fake API for unit tests
-    acceptance/          helpers shared by the real-API tests
+  utils.go                            client, ids, constructors (NewResource, NewDataSource, NewListDataSource), ListAll
+  utils_request.go                    request side: raw config (cty) -> SDK options (FillOptions, guards, ParseValue); response -> state
+  utils_schema.go                     schema builders (NewString, Mode, As*) and the shared field groups; key constants
+  utils_test.go                       unit tests of the kit + the fake API (`NewMeta`, `Apply`, ...)
+  utils_acceptance_test.go            helpers shared by the real-API tests (package appconfiguration_test)
+  resource_ibm_app_config_<name>.go    the resource, its schema (get<Name>Fields), the shared constants, and its SDK calls
+  data_source_ibm_app_config_<name>.go   data source of one item: constructor + read call
+  data_source_ibm_app_config_<name>s.go  data source of the list: constructor + read call
+  *_internal_test.go                  unit tests of the resource: schema + fake-API lifecycle
+  *_test.go                           real-API tests of the resource (package appconfiguration_test)
 ```
 
-A change to a field is a change to `schema.go` only. A change to behavior is `resource.go` / `data_source.go`.
+Inside `resource_ibm_app_config_<name>.go` the order is: constants, schema functions (`get<Name>Fields`), constructor, SDK calls (the ones that take a `*Call`), helpers. The data source files only hold their constructor and their read call; they reuse the schema function of the resource, called with `Output`. A data source without a resource (guarded rollout) keeps the shared schema in `data_source_ibm_app_config_guarded_rollout.go`.
+Names that several resources would share (`resourceName`, `idKeys`, `getFields`, ...) carry the resource as a prefix
+(`featureResourceName`, `metricIdKeys`, `getCollectionFields`), because there is one namespace.
 
-## 1. Fields: `getFields(mode)`
+A change to a field is a change to the fields function of the resource file. A change to behavior is a change to its SDK calls, in the same file.
+
+## 1. Fields: `get<Name>Fields(mode)`
 
 One function describes a resource. It is called twice:
 
-- `utils.Input`: the resource, what the user writes.
-- `utils.Output`: the data source, what the API returns.
+- `Input`: the resource, what the user writes.
+- `Output`: the data source, what the API returns.
 
 `Mode` turns the same field into the right flags:
 
@@ -37,20 +44,20 @@ One function describes a resource. It is called twice:
 | `mode.OptionalForceNew(f)` | optional, change = recreate | computed |
 
 ```go
-func getFields(mode utils.Mode) map[string]*schema.Schema {
-	return utils.Merge(
-		utils.GetIdentityFields(mode, "widget"), // name, description, tags
-		utils.GetAuditFields("widget"),          // created_time, updated_time, href (computed)
+func getWidgetFields(mode Mode) map[string]*schema.Schema {
+	return Merge(
+		GetIdentityFields(mode, "widget"), // name, description, tags
+		GetAuditFields("widget"),          // created_time, updated_time, href (computed)
 		map[string]*schema.Schema{
-			utils.WidgetID: mode.RequiredForceNew(utils.NewString("Widget Id.")),
-			"size":         mode.Optional(utils.NewInt("Size in cm.")),
-			"kind":         mode.OptionalComputed(utils.NewEnum("Kind.", "small", "large")),
+			WidgetID: mode.RequiredForceNew(NewString("Widget Id.")),
+			"size":         mode.Optional(NewInt("Size in cm.")),
+			"kind":         mode.OptionalComputed(NewEnum("Kind.", "small", "large")),
 		},
 	)
 }
 ```
 
-### Field builders (`utils/schema_builders.go`)
+### Field builders (`utils_schema.go`)
 
 They set the type and description. The `Mode` helper sets the flags.
 
@@ -60,15 +67,15 @@ They set the type and description. The `Mode` helper sets the flags.
 Modifiers return a copy: `AsRequired`, `AsOptional`, `AsComputed`, `AsOptionalComputed`, `AsForceNew`, `AsSensitive`.
 
 ```go
-"secret": mode.Required(utils.AsSensitive(utils.NewString("Secret."))),
-"limits": mode.Optional(utils.NewObject("Limits.", map[string]*schema.Schema{
-	"max": utils.NewInt("Maximum."),
+"secret": mode.Required(AsSensitive(NewString("Secret."))),
+"limits": mode.Optional(NewObject("Limits.", map[string]*schema.Schema{
+	"max": NewInt("Maximum."),
 })),
 ```
 
-Keep nested schemas in small named functions (`getLimitFields(mode)`) instead of inline.
+Keep nested schemas that are used twice, or are long, in small named functions (`getLimitFields(mode)`).
 
-### Shared field groups (`utils/schema_common.go`, `schema_rules.go`)
+### Shared field groups (`utils_schema.go`)
 
 | Helper | Gives |
 |---|---|
@@ -81,26 +88,26 @@ Keep nested schemas in small named functions (`getLimitFields(mode)`) instead of
 | `GetRuleFields`, `GetRolloutFields` | rule and rollout blocks |
 | `Merge(maps...)` | combines maps, a later map wins |
 
-Key names are constants in `utils/constants.go` (or `const` in the package). Do not repeat a string key.
+Key names are constants in `utils_schema.go` (or `const` in the resource file). Do not repeat a string key.
 
-## 2. Constructors (`schema.go`)
+## 2. Constructors
 
 ```go
-var idKeys = []string{utils.WidgetID} // the Terraform id is <guid>/<widget_id>
+var widgetIdKeys = []string{WidgetID} // the Terraform id is <guid>/<widget_id>
 
 func ResourceIBMAppConfigWidget() *schema.Resource {
-	return utils.NewResource("Widget", idKeys, getFields(utils.Input), utils.Calls{
+	return NewResource("Widget", widgetIdKeys, getWidgetFields(Input), Calls{
 		Create: createWidget, Get: getWidget, Update: updateWidget, Delete: deleteWidget,
-	}) // extra args = parent ids, e.g. utils.NewResource(..., calls, map[string]*schema.Schema{utils.EnvironmentID: utils.GetParentIDSchema("Environment Id.")})
+	}) // extra args = parent ids, e.g. NewResource(..., calls, map[string]*schema.Schema{EnvironmentID: GetParentIDSchema("Environment Id.")})
 }
 
 func DataSourceIBMAppConfigWidget() *schema.Resource {
-	return utils.NewDataSource("Widget", idKeys, getFields(utils.Output), readWidget)
+	return NewDataSource("Widget", widgetIdKeys, getWidgetFields(Output), readWidget)
 }
 
 func DataSourceIBMAppConfigWidgets() *schema.Resource {
-	return utils.NewListDataSource("widgets", "Array of widgets.", getFields(utils.Output), readWidgets,
-		utils.GetPageQuery())
+	return NewListDataSource("widgets", "Array of widgets.", getWidgetFields(Output), readWidgets,
+		GetPageQuery())
 }
 ```
 
@@ -112,14 +119,14 @@ and, for lists, the pagination fields.
 - A resource without a delete API: leave `Delete` nil. It is only removed from state.
 - Extra query arguments of a data source (`expand`, `include`, `sort`): pass them as the last argument(s).
 
-## 3. SDK calls (`resource.go`, `data_source.go`)
+## 3. SDK calls
 
-A call gets `*utils.Call`: `c.Ctx`, `c.Client` (the SDK), `c.Data`, `c.IDs` (ids after the guid), `c.Text(key)`.
+A call gets `*Call`: `c.Ctx`, `c.Client` (the SDK), `c.Data`, `c.IDs` (ids after the guid), `c.Text(key)`.
 
 ```go
-func createWidget(c *utils.Call) (any, error) {
-	options := c.Client.NewCreateWidgetOptions(c.Text(utils.Name), c.IDs[0]) // required SDK arguments
-	if err := c.Fill(utils.ForCreate, options); err != nil {                // everything else
+func createWidget(c *Call) (any, error) {
+	options := c.Client.NewCreateWidgetOptions(c.Text(Name), c.IDs[0]) // required SDK arguments
+	if err := c.Fill(ForRead, options); err != nil {                // everything else
 		return nil, err
 	}
 	result, _, err := c.Client.CreateWidgetWithContext(c.Ctx, options)
@@ -134,7 +141,7 @@ A schema key goes to the struct field whose `json` tag has the same name:
 
 ```go
 // SDK                                       // schema
-Size *int64 `json:"size,omitempty"`          "size": mode.Optional(utils.NewInt(...))
+Size *int64 `json:"size,omitempty"`          "size": mode.Optional(NewInt(...))
 ```
 
 So adding the field `size` to the schema is enough, if the SDK struct has `size`. If the names differ,
@@ -144,35 +151,35 @@ Guards decide what is sent:
 
 | Guard | Sends a field when |
 |---|---|
-| `ForCreate`, `ForRead` | the user wrote it (an explicit `false`/`0` counts) |
+| `ForRead` (also for create) | the user wrote it (an explicit `false`/`0` counts) |
 | `ForUpdate` | it changed and is still in the config |
-| `utils.Skip(guard, "a", "b")` | same as `guard`, but never `a` and `b` (you set them yourself) |
+| `Skip(guard, "a", "b")` | same as `guard`, but never `a` and `b` (you set them yourself) |
 
 Computed-only fields are never sent. Nested objects are sent as one object.
 
 ### Response side
 
 The result of a call is written to the state by matching the schema key to the response `json` key.
-A computed key that is not in the SDK response fails `TestComputedKeysMatchSDK`.
+A computed key that is not in the SDK response fails `TestComputedKeysMatchSDK` (see `resource_ibm_app_config_environment_internal_test.go`).
 If a response needs a change first (rename, format a value), return a `map[string]any` instead of the struct:
-`utils.FieldMap(result)` makes one from a struct.
+`FieldMap(result)` makes one from a struct.
 
 ### Lists
 
 ```go
-func readWidgets(c *utils.Call) (map[string]any, error) {
+func readWidgets(c *Call) (map[string]any, error) {
 	options := c.Client.NewListWidgetsOptions()
-	if err := c.Fill(utils.ForRead, options); err != nil {
+	if err := c.Fill(ForRead, options); err != nil {
 		return nil, err
 	}
-	return utils.ListAll(c, "widgets", &options.Offset, func() (any, error) {
+	return ListAll(c, "widgets", &options.Offset, func() (any, error) {
 		page, _, err := c.Client.ListWidgetsWithContext(c.Ctx, options)
 		return page, err
 	}) // fetches every page, unless the user set offset
 }
 ```
 
-### Other helpers (`utils/`)
+### Other helpers (`utils.go`, `utils_request.go`)
 
 | Helper | Use |
 |---|---|
@@ -190,34 +197,34 @@ If the SDK struct has the same `json` key, nothing else is needed. Run the unit 
 **Make a field immutable**: `mode.Optional(...)` becomes `mode.OptionalForceNew(...)`.
 
 **Add a resource**:
-1. Copy `environment/` (the smallest example), rename the package and the SDK calls.
-2. Add the constructors to `registry.go` (`ResourceIBMAppConfigWidget = widget.ResourceIBMAppConfigWidget`).
-3. Add one line each to `DataSourcesMap` / `ResourcesMap` in `ibm/provider/provider.go`.
-4. Add docs under `website/docs`.
+1. Copy `resource_ibm_app_config_environment.go`, `data_source_ibm_app_config_environment.go`, `data_source_ibm_app_config_environments.go` (the smallest example) and the two test files, rename the resource and the SDK calls. Prefix the package-level names with the resource.
+2. Add one line each to `DataSourcesMap` / `ResourcesMap` in `ibm/provider/provider.go` (`appconfiguration.ResourceIBMAppConfigWidget()`).
+3. Add docs under `website/docs`.
+4. Add the resource to `ACC_TESTS` in `guide/appconfiguration-test.sh` if it has acceptance tests.
 
 ## 5. Tests
 
 | File | Runs | What |
 |---|---|---|
-| `schema_test.go` | always | schema is valid; computed keys exist in the SDK structs |
-| `lifecycle_test.go` | always | create / update / refresh / delete / pagination against a fake API (`utils/schematest`) |
-| `resource_test.go`, `data_source_test.go` | `TF_ACC=1` + credentials | real API |
+| `resource_ibm_app_config_<name>_internal_test.go` | always | schema is valid; computed keys exist in the SDK structs; create / update / refresh / delete / pagination against a fake API |
+| `resource_ibm_app_config_<name>_test.go` | `TF_ACC=1` + credentials | real API (package `appconfiguration_test`) |
+| `utils_test.go` | always | tests of the kit, and the fake API |
 
 Fake API example:
 
 ```go
-meta, calls := schematest.NewMeta(t, func(r schematest.Request) schematest.Reply {
-	return schematest.Reply{Status: http.StatusOK, Body: map[string]any{"widget_id": "w1", "name": "W"}}
+meta, calls := NewMeta(t, func(r Request) Reply {
+	return Reply{Status: http.StatusOK, Body: map[string]any{"widget_id": "w1", "name": "W"}}
 })
-state := schematest.Apply(t, ResourceIBMAppConfigWidget(), meta, nil, map[string]any{"guid": "g", "widget_id": "w1", "name": "W"})
+state := Apply(t, ResourceIBMAppConfigWidget(), meta, nil, map[string]any{"guid": "g", "widget_id": "w1", "name": "W"})
 // (*calls) holds every request, so you can check method, query and body.
 ```
 
-Also: `Refresh`, `Destroy`, `TryApply`, `ReadDataSource`.
+Also: `Refresh`, `Destroy`, `TryApply`, `ReadDataSource`, `ValidateResource`, `ValidateDataSource`.
 
-`utils/acceptance` holds only what several real-API tests share: `PreCheck`, `GUIDConfig`, `EnvironmentConfig`,
+`utils_acceptance_test.go` holds only what several real-API tests share: `PreCheck`, `GUIDConfig`, `EnvironmentConfig`,
 `FeatureConfig` (Terraform config to build on), `CheckExists`, `CheckDestroy`. The fetch of one resource
-(`getWidget`) lives in that resource's own `resource_test.go`.
+(`getWidget`) lives in that resource's own `_test.go` file.
 A resource that needs another service (Git, Event Notifications, Key Protect, ServiceNow) has no acceptance test,
 only the fake-API one. The API checks the Git repository of a snapshot and the Secrets Manager secret of a workflow,
 so dummy values are rejected.
@@ -229,9 +236,9 @@ lines the provider prints when it loads.
 
 ```
 ibm/service/appconfiguration/guide/appconfiguration-test.sh unit                  # unit tests of the whole service
-ibm/service/appconfiguration/guide/appconfiguration-test.sh unit feature          # unit tests of one resource
+ibm/service/appconfiguration/guide/appconfiguration-test.sh unit Feature           # unit tests whose name matches a regex
 ibm/service/appconfiguration/guide/appconfiguration-test.sh acc all               # acceptance tests of every resource
-ibm/service/appconfiguration/guide/appconfiguration-test.sh acc collection rule   # acceptance tests of some resources
+ibm/service/appconfiguration/guide/appconfiguration-test.sh acc collection feature_rule   # acceptance tests of some resources
 ibm/service/appconfiguration/guide/appconfiguration-test.sh list                  # resources that have acceptance tests
 ibm/service/appconfiguration/guide/appconfiguration-test.sh                       # menu
 ```
@@ -264,7 +271,7 @@ Without the script:
 
 ```
 make test TEST=./ibm/service/appconfiguration/...
-make testacc TEST=./ibm/service/appconfiguration/environment/ TESTARGS='-run=TestAcc -p=1' TEST_TIMEOUT=120m
+make testacc TEST=./ibm/service/appconfiguration/ TESTARGS='-run=TestAccIbmAppConfigEnvironment -p=1' TEST_TIMEOUT=120m
 ```
 
 ## 6. Behavior to know
@@ -275,5 +282,5 @@ make testacc TEST=./ibm/service/appconfiguration/environment/ TESTARGS='-run=Tes
 - Integration keeps the source name and description the user wrote.
 - A rule value is parsed by the type of its feature.
 - Integration, origin config and guarded rollout lack update/delete where the API has none.
-- `ibm_app_config_integration_en` and `_kms` are older resources with their own schema. They stay in the package root (`resource_ibm_app_config_integration_*.go`) for existing users, and their docs point to `ibm_app_config_integration`. Do not extend them.
+- `ibm_app_config_integration_en` and `_kms` are older resources with their own schema. They stay in their own files (`resource_ibm_app_config_integration_en.go`, `_kms.go`) for existing users, and their docs point to `ibm_app_config_integration`. Do not extend them.
 - Integration: `CustomizeDiff` (`validateMetadata`) checks that the `metadata` has the settings its `integration_type` needs.

@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/appconfiguration/utils"
 	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
 	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -80,7 +79,7 @@ func ResourceIBMAppConfigIntegrationEn() *schema.Resource {
 
 func resourceIntegrationEnCreate(d *schema.ResourceData, meta interface{}) error {
 	guid := d.Get("guid").(string)
-	appconfigClient, err := utils.NewClient(meta, guid)
+	appconfigClient, err := NewClient(meta, guid)
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}
@@ -122,7 +121,7 @@ func resourceIntegrationEnRead(d *schema.ResourceData, meta interface{}) error {
 	if err != nil {
 		return nil
 	}
-	appconfigClient, err := utils.NewClient(meta, parts[0])
+	appconfigClient, err := NewClient(meta, parts[0])
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}
@@ -166,7 +165,7 @@ func resourceIntegrationEnDelete(d *schema.ResourceData, meta interface{}) error
 		return nil
 	}
 
-	appconfigClient, err := utils.NewClient(meta, parts[0])
+	appconfigClient, err := NewClient(meta, parts[0])
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}

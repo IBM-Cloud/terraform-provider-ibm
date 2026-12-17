@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/service/appconfiguration/utils"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
 	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
@@ -81,7 +80,7 @@ func DataSourceIBMAppConfigIntegrationKms() *schema.Resource {
 func dataSourceIbmAppConfigIntegrationKmsRead(d *schema.ResourceData, meta interface{}) error {
 	guid := d.Get("guid").(string)
 
-	appconfigClient, err := utils.NewClient(meta, guid)
+	appconfigClient, err := NewClient(meta, guid)
 	if err != nil {
 		return flex.FmtErrorf("getAppConfigClient failed %s", err)
 	}

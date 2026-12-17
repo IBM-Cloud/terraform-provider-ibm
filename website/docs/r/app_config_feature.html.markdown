@@ -125,6 +125,16 @@ In addition to all argument references list, you can access the following attrib
 - `enabled` - (Boolean) The state of the feature flag.
 - `evaluation_time` - (Timestamp) The last occurrence of the feature flag value evaluation.
 - `href` - (String) feature URL.
+- `rollout_configuration` - (List) Configuration that controls the rollout behaviour for a `PROGRESSIVE` or `GUARDED` rollout type.
+
+  Nested scheme for `rollout_configuration`:
+  - `metrics` - (List) The metrics monitored during the rollout.
+
+    Nested scheme for `metrics`:
+    - `direction` - (String) Whether a higher or lower metric value indicates improvement.
+    - `metric_name` - (String) The display name of the metric.
+    - `metric_type` - (String) The type of metric.
+  - `status` - (String) The current execution status of the rollout: `QUEUED`, `RUNNING` or `STOPPED`.
 - `rollout_percentage` - (Integer) Rollout percentage. Supported only for Lite and Enterprise plans.
 - `rollout_rule` - (List) The rule of the feature flag that is currently under a progressive rollout. Only one rule can be under rollout at a time.
 

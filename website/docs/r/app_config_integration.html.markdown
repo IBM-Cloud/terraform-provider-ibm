@@ -64,6 +64,12 @@ In addition to all argument references list, you can access the following attrib
 - `id` - (String) The unique identifier of the integration resource. The format is `<guid>/<integration_id>`.
 - `created_time` - (Timestamp) Creation time of the integration.
 - `href` - (String) integration URL.
+- `metadata` - (List) Settings of the integration, which depend on the integration type.
+
+  Nested scheme for `metadata`:
+  - `event_notifications_source_id` - (String) Event Notifications source id.
+  - `key_status` - (String) Key Protect instance root key status.
+  - `kms_scheme_type` - (String) For the service name "kms" the schema type is "BYOK".
 - `updated_time` - (Timestamp) Last modified time of the integration.
 
 ## Import

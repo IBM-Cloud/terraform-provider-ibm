@@ -61,6 +61,16 @@ In addition to all argument references list, you can access the following attrib
 - `id` - (String) The unique identifier of the feature flag rule resource. The format is `<guid>/<environment_id>/<feature_id>/<rule_id>`.
 - `href` - (String) Feature flag rule URL.
 - `order` - (Integer) Order of the rule, used during evaluation. The value of the first matching rule is used for evaluation.
+- `rollout_configuration` - (List) Configuration that controls the rollout behaviour for a `PROGRESSIVE` or `GUARDED` rollout type.
+
+  Nested scheme for `rollout_configuration`:
+  - `metrics` - (List) The metrics monitored during the rollout.
+
+    Nested scheme for `metrics`:
+    - `direction` - (String) Whether a higher or lower metric value indicates improvement.
+    - `metric_name` - (String) The display name of the metric.
+    - `metric_type` - (String) The type of metric.
+  - `status` - (String) The current execution status of the rollout: `QUEUED`, `RUNNING` or `STOPPED`.
 - `rollout_percentage` - (Integer) Rollout percentage. Supported only for Lite and Enterprise plans.
 - `rollout_type` - (String) The rollout strategy type. `MANUAL` is the default. `PROGRESSIVE` enables automatic phase-based rollout. `GUARDED` enables automatic phase-based rollout that is monitored against the configured metrics. Supported values are MANUAL, PROGRESSIVE, GUARDED.
 
