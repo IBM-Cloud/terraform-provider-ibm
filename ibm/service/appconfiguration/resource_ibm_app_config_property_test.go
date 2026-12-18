@@ -1,4 +1,4 @@
-// Copyright IBM Corp. 2022 All Rights Reserved.
+// Copyright IBM Corp. 2021 All Rights Reserved.
 // Licensed under the Mozilla Public License v2.0
 
 package appconfiguration_test
@@ -8,139 +8,128 @@ import (
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
 	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIbmIbmAppConfigPropertyBasic(t *testing.T) {
-	var conf appconfigurationv1.Property
-	instanceName := fmt.Sprintf("tf_app_config_test_%d", acctest.RandIntRange(10, 100))
-	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	propertyID := fmt.Sprintf("tf_property_id_%d", acctest.RandIntRange(10, 100))
-	typeVar := "BOOLEAN"
-	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	tags := fmt.Sprintf("tf_tags_%d", acctest.RandIntRange(10, 100))
-	nameUpdate := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	descriptionUpdate := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	tagsUpdate := fmt.Sprintf("tf_tags_%d", acctest.RandIntRange(10, 100))
+const propertyResource = "ibm_app_config_property.test"
+
+func TestAccIbmAppConfigPropertyBasic(t *testing.T) {
+	propertyID := fmt.Sprintf("tf_property_%d", acctest.RandIntRange(10, 1000))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		PreCheck:     func() { PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: testAccCheckIbmAppConfigPropertyDestroy,
+		CheckDestroy: CheckDestroy("ibm_app_config_property", getProperty),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIbmAppConfigPropertyConfigBasic(instanceName, name, propertyID, typeVar, description, tags),
+				Config: testAccPropertyConfig(propertyID, "Timeout", "30", "first"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckIbmAppConfigPropertyExists("ibm_app_config_property.ibm_app_config_property_resource1", conf),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "environment_id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "name"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "property_id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "type"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "description"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "tags"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "created_time"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "updated_time"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "href"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_property.ibm_app_config_property_resource1", "segment_exists"),
+					CheckExists(propertyResource, getProperty),
+					resource.TestCheckResourceAttrSet(propertyResource, "id"),
+					resource.TestCheckResourceAttrSet(propertyResource, "href"),
+					resource.TestCheckResourceAttrSet(propertyResource, "created_time"),
+					resource.TestCheckResourceAttr(propertyResource, "property_id", propertyID),
+					resource.TestCheckResourceAttr(propertyResource, "type", "NUMERIC"),
+					resource.TestCheckResourceAttr(propertyResource, "name", "Timeout"),
+					resource.TestCheckResourceAttr(propertyResource, "value", "30"),
+					resource.TestCheckResourceAttr(propertyResource, "description", "first"),
 				),
 			},
 			{
-				Config: testAccCheckIbmAppConfigPropertyConfigBasic(instanceName, nameUpdate, propertyID, typeVar, descriptionUpdate, tagsUpdate),
+				Config: testAccPropertyConfig(propertyID, "Request timeout", "60", "second"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_app_config_property.ibm_app_config_property_resource1", "name", nameUpdate),
-					resource.TestCheckResourceAttr("ibm_app_config_property.ibm_app_config_property_resource1", "description", descriptionUpdate),
-					resource.TestCheckResourceAttr("ibm_app_config_property.ibm_app_config_property_resource1", "tags", tagsUpdate),
+					resource.TestCheckResourceAttr(propertyResource, "name", "Request timeout"),
+					resource.TestCheckResourceAttr(propertyResource, "value", "60"),
+					resource.TestCheckResourceAttr(propertyResource, "description", "second"),
+				),
+			},
+			{
+				ResourceName:      propertyResource,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccPropertyConfig(propertyID, name, value, description string) string {
+	return EnvironmentConfig() + fmt.Sprintf(`
+		resource "ibm_app_config_property" "test" {
+			guid           = local.guid
+			environment_id = ibm_app_config_environment.test.environment_id
+			property_id    = "%s"
+			name           = "%s"
+			type           = "NUMERIC"
+			value          = "%s"
+			description    = "%s"
+			tags           = "test"
+		}`, propertyID, name, value, description)
+}
+
+// getProperty fetches the resource, to check that it exists.
+func getProperty(c *appconfigurationv1.AppConfigurationV1, ids []string) (*core.DetailedResponse, error) {
+	_, response, err := c.GetProperty(c.NewGetPropertyOptions(ids[0], ids[1]))
+	return response, err
+}
+
+func TestAccIbmAppConfigPropertyDataSourceBasic(t *testing.T) {
+	propertyID := fmt.Sprintf("tf_property_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_property.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_property", getProperty),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPropertyConfig(propertyID, "Timeout", "30", "first") + `
+					data "ibm_app_config_property" "test" {
+						guid           = ibm_app_config_property.test.guid
+						environment_id = ibm_app_config_property.test.environment_id
+						property_id    = ibm_app_config_property.test.property_id
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "href"),
+					resource.TestCheckResourceAttr(data, "name", "Timeout"),
+					resource.TestCheckResourceAttr(data, "type", "NUMERIC"),
+					resource.TestCheckResourceAttr(data, "value", "30"),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmAppConfigPropertyConfigBasic(instanceName, name, propertyID, typeVar, description, tags string) string {
-	return fmt.Sprintf(`
-    	resource "ibm_resource_instance" "app_config_terraform_test476" {
-    		name     = "%s"
-    		location = "us-south"
-    		service  = "apprapp"
-    		plan     = "lite"
-    	}
-    		resource "ibm_app_config_property" "ibm_app_config_property_resource1" {
-    			guid 					= ibm_resource_instance.app_config_terraform_test476.guid
-    			environment_id = "dev"
-    			name = "%s"
-    			property_id = "%s"
-    			type = "%s"
-    			value = "false"
-    			description = "%s"
-    			tags = "%s"
-    		}`, instanceName, name, propertyID, typeVar, description, tags)
-}
+func TestAccIbmAppConfigPropertiesDataSourceBasic(t *testing.T) {
+	// A unique name keeps the search from matching items that are already in the instance.
+	name := fmt.Sprintf("Timeout %d", acctest.RandIntRange(10, 100000))
+	propertyID := fmt.Sprintf("tf_property_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_properties.test"
 
-func testAccCheckIbmAppConfigPropertyExists(n string, obj appconfigurationv1.Property) resource.TestCheckFunc {
-
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return flex.FmtErrorf("Not found: %s", n)
-		}
-
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetPropertyOptions{}
-
-		options.SetEnvironmentID("dev")
-		options.SetPropertyID(parts[1])
-
-		property, _, err := appconfigClient.GetProperty(options)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		obj = *property
-		return nil
-	}
-}
-
-func testAccCheckIbmAppConfigPropertyDestroy(s *terraform.State) error {
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "ibm_app-config-property" {
-			continue
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetPropertyOptions{}
-
-		options.SetEnvironmentID("dev")
-		options.SetPropertyID(parts[1])
-
-		// Try to find the key
-		_, response, err := appconfigClient.GetProperty(options)
-
-		if err == nil {
-			return flex.FmtErrorf("app_config_property still exists: %s", rs.Primary.ID)
-		} else if response.StatusCode != 404 {
-			return flex.FmtErrorf("Error checking for app_config_property (%s) has been destroyed: %s", rs.Primary.ID, err)
-		}
-	}
-
-	return nil
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_property", getProperty),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPropertyConfig(propertyID, name, "30", "first") + `
+					data "ibm_app_config_properties" "test" {
+						guid           = ibm_app_config_property.test.guid
+						environment_id = ibm_app_config_property.test.environment_id
+						search         = ibm_app_config_property.test.name
+						expand         = true
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "total_count"),
+					resource.TestCheckResourceAttr(data, "properties.#", "1"),
+					resource.TestCheckResourceAttr(data, "properties.0.property_id", propertyID),
+					resource.TestCheckResourceAttr(data, "properties.0.type", "NUMERIC"),
+				),
+			},
+		},
+	})
 }

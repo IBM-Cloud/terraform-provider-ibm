@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+// ResourceIBMAppConfigIntegrationKms is kept for existing configurations. New configurations use `ibm_app_config_integration`.
 func ResourceIBMAppConfigIntegrationKms() *schema.Resource {
 	return &schema.Resource{
 		Read:     resourceIntegrationKmsRead,
@@ -78,7 +79,7 @@ func ResourceIBMAppConfigIntegrationKms() *schema.Resource {
 
 func resourceIntegrationKmsCreate(d *schema.ResourceData, meta interface{}) error {
 	guid := d.Get("guid").(string)
-	appconfigClient, err := getAppConfigClient(meta, guid)
+	appconfigClient, err := NewClient(meta, guid)
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}
@@ -110,7 +111,7 @@ func resourceIntegrationKmsRead(d *schema.ResourceData, meta interface{}) error 
 	if err != nil {
 		return nil
 	}
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
+	appconfigClient, err := NewClient(meta, parts[0])
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}
@@ -160,7 +161,7 @@ func resourceIntegrationKmsDelete(d *schema.ResourceData, meta interface{}) erro
 		return nil
 	}
 
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
+	appconfigClient, err := NewClient(meta, parts[0])
 	if err != nil {
 		return flex.FmtErrorf("%s", fmt.Sprintf("%s", err))
 	}

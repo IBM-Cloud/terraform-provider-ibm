@@ -8,149 +8,129 @@ import (
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-
+	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
-	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
 )
 
+const environmentResource = "ibm_app_config_environment.test"
+
 func TestAccIbmAppConfigEnvironmentBasic(t *testing.T) {
-	var conf appconfigurationv1.Environment
-	colorCode := "#e2a222"
-	newColorCode := "#431133"
-	name := fmt.Sprintf("name_%d", acctest.RandIntRange(10, 100))
-	envName := fmt.Sprintf("env_%d", acctest.RandIntRange(10, 100))
-	newEnvName := fmt.Sprintf("env_%d", acctest.RandIntRange(10, 100))
-	description := fmt.Sprintf("description_%d", acctest.RandIntRange(10, 100))
-	newDescription := fmt.Sprintf("description_%d", acctest.RandIntRange(10, 100))
-	environmentID := fmt.Sprintf("environment_id_%d", acctest.RandIntRange(10, 100))
+	environmentID := fmt.Sprintf("tf_env_%d", acctest.RandIntRange(10, 1000))
+	name1 := fmt.Sprintf("Development %d", acctest.RandIntRange(10, 100000))
+	name2 := fmt.Sprintf("Testing %d", acctest.RandIntRange(10, 100000))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		PreCheck:     func() { PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: testAccCheckIbmAppConfigEnvironmentDestroy,
+		CheckDestroy: CheckDestroy("ibm_app_config_environment", getEnvironment),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIbmAppConfigEnvironmentConfigBasic(name, envName, environmentID, description, colorCode),
+				Config: testAccEnvironmentConfig(environmentID, name1, "#e2a222", "first"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckIbmAppConfigEnvironmentExists("ibm_app_config_environment.app_config_environment_resource1", conf),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "name"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "tags"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "href"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "color_code"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "description"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "created_time"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "updated_time"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_environment.app_config_environment_resource1", "environment_id"),
+					CheckExists(environmentResource, getEnvironment),
+					resource.TestCheckResourceAttrSet(environmentResource, "id"),
+					resource.TestCheckResourceAttrSet(environmentResource, "href"),
+					resource.TestCheckResourceAttrSet(environmentResource, "created_time"),
+					resource.TestCheckResourceAttrSet(environmentResource, "updated_time"),
+					resource.TestCheckResourceAttr(environmentResource, "environment_id", environmentID),
+					resource.TestCheckResourceAttr(environmentResource, "name", name1),
+					resource.TestCheckResourceAttr(environmentResource, "color_code", "#e2a222"),
+					resource.TestCheckResourceAttr(environmentResource, "description", "first"),
 				),
 			},
 			{
-				Config: testAccCheckIbmAppConfigEnvironmentConfigBasic(name, newEnvName, environmentID, newDescription, newColorCode),
+				Config: testAccEnvironmentConfig(environmentID, name2, "#431133", "second"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_app_config_environment.app_config_environment_resource1", "name", newEnvName),
-					resource.TestCheckResourceAttr("ibm_app_config_environment.app_config_environment_resource1", "color_code", newColorCode),
-					resource.TestCheckResourceAttr("ibm_app_config_environment.app_config_environment_resource1", "description", newDescription),
+					resource.TestCheckResourceAttr(environmentResource, "name", name2),
+					resource.TestCheckResourceAttr(environmentResource, "color_code", "#431133"),
+					resource.TestCheckResourceAttr(environmentResource, "description", "second"),
+				),
+			},
+			{
+				ResourceName:      environmentResource,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccEnvironmentConfig(environmentID, name, colorCode, description string) string {
+	return GUIDConfig() + fmt.Sprintf(`
+		resource "ibm_app_config_environment" "test" {
+			guid           = local.guid
+			environment_id = "%s"
+			name           = "%s"
+			color_code     = "%s"
+			description    = "%s"
+			tags           = "version v1"
+		}`, environmentID, name, colorCode, description)
+}
+
+// getEnvironment fetches the resource, to check that it exists.
+func getEnvironment(c *appconfigurationv1.AppConfigurationV1, ids []string) (*core.DetailedResponse, error) {
+	_, response, err := c.GetEnvironment(c.NewGetEnvironmentOptions(ids[0]))
+	return response, err
+}
+
+func TestAccIbmAppConfigEnvironmentDataSourceBasic(t *testing.T) {
+	environmentID := fmt.Sprintf("tf_env_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_environment.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_environment", getEnvironment),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccEnvironmentConfig(environmentID, "Development", "#e2a222", "first") + `
+					data "ibm_app_config_environment" "test" {
+						guid           = ibm_app_config_environment.test.guid
+						environment_id = ibm_app_config_environment.test.environment_id
+						expand         = true
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "href"),
+					resource.TestCheckResourceAttrSet(data, "created_time"),
+					resource.TestCheckResourceAttrSet(data, "updated_time"),
+					resource.TestCheckResourceAttr(data, "name", "Development"),
+					resource.TestCheckResourceAttr(data, "color_code", "#e2a222"),
+					resource.TestCheckResourceAttr(data, "description", "first"),
+					resource.TestCheckResourceAttr(data, "tags", "version v1"),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmAppConfigEnvironmentConfigBasic(name, envName, environmentID, description, colorCode string) string {
-	return fmt.Sprintf(`
-		 resource "ibm_resource_instance" "app_config_terraform_test454"{
-			 name     = "%s"
-			 location = "us-south"
-			 service  = "apprapp"
-			 plan     = "lite"
-		 }
-		 resource "ibm_app_config_environment" "app_config_environment_resource1" {
-			 name          		= "%s"
-			 environment_id   = "%s"
-			 description      = "%s"
-			 color_code       = "%s"
-			 tags							= "version v1"
-			 guid 						= ibm_resource_instance.app_config_terraform_test454.guid
-		 }`, name, envName, environmentID, description, colorCode)
-}
-func getAppConfigClient(meta interface{}, guid string) (*appconfigurationv1.AppConfigurationV1, error) {
-	bluemixSession, err := meta.(conns.ClientSession).BluemixSession()
-	if err != nil {
-		return nil, err
-	}
-	appConfigURL := fmt.Sprintf("https://%s.apprapp.cloud.ibm.com", bluemixSession.Config.Region)
-	url := fmt.Sprintf("%s/apprapp/feature/v1/instances/%s", conns.EnvFallBack([]string{"IBMCLOUD_APP_CONFIG_API_ENDPOINT"}, appConfigURL), guid)
-	appconfigClient, err := meta.(conns.ClientSession).AppConfigurationV1()
-	if err != nil {
-		return nil, err
-	}
-	appconfigClient.Service.Options.URL = url
-	return appconfigClient, nil
-}
+func TestAccIbmAppConfigEnvironmentsDataSourceBasic(t *testing.T) {
+	// A unique name keeps the search from matching items that are already in the instance.
+	name := fmt.Sprintf("Development %d", acctest.RandIntRange(10, 100000))
+	environmentID := fmt.Sprintf("tf_env_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_environments.test"
 
-func testAccCheckIbmAppConfigEnvironmentExists(n string, obj appconfigurationv1.Environment) resource.TestCheckFunc {
-
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return flex.FmtErrorf("Not found: %s", n)
-		}
-
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		options := &appconfigurationv1.GetEnvironmentOptions{}
-		options.SetEnvironmentID(parts[1])
-
-		result, _, err := appconfigClient.GetEnvironment(options)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		obj = *result
-		return nil
-	}
-}
-
-func testAccCheckIbmAppConfigEnvironmentDestroy(s *terraform.State) error {
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "app_config_environment_resource1" {
-			continue
-		}
-
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetEnvironmentOptions{}
-		options.SetEnvironmentID(parts[1])
-
-		// Try to find the key
-		_, response, err := appconfigClient.GetEnvironment(options)
-
-		if err == nil {
-			return flex.FmtErrorf("Environment still exists: %s", rs.Primary.ID)
-		} else if response.StatusCode != 404 {
-			return flex.FmtErrorf("[ERROR] Error checking for environment (%s) has been destroyed: %s", rs.Primary.ID, err)
-		}
-	}
-
-	return nil
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_environment", getEnvironment),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccEnvironmentConfig(environmentID, name, "#e2a222", "first") + `
+					data "ibm_app_config_environments" "test" {
+						guid   = ibm_app_config_environment.test.guid
+						search = ibm_app_config_environment.test.name
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "total_count"),
+					resource.TestCheckResourceAttr(data, "environments.#", "1"),
+					resource.TestCheckResourceAttr(data, "environments.0.environment_id", environmentID),
+					resource.TestCheckResourceAttr(data, "environments.0.name", name),
+				),
+			},
+		},
+	})
 }
