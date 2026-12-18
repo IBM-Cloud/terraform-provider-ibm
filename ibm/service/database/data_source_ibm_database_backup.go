@@ -164,7 +164,6 @@ func (c *dataSourceIBMDatabaseBackupClassicBackend) Read(context context.Context
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting backup_id: %s", err), "(Data) ibm_database_backup", "read")
 		return tfErr.GetDiag()
 	}
-
 	if err = d.Set("deployment_id", backup.Backup.DeploymentID); err != nil {
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("Error setting deployment_id: %s", err), "(Data) ibm_database_backup", "read")
 		return tfErr.GetDiag()
