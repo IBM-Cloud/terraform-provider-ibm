@@ -664,6 +664,11 @@ func lbListenerGet(context context.Context, d *schema.ResourceData, meta interfa
 			err = fmt.Errorf("Error setting certificate_instance: %s", err)
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_listener", "read", "set-certificate_instance").GetDiag()
 		}
+	} else {
+		if err = d.Set(isLBListenerCertificateInstance, ""); err != nil {
+			err = fmt.Errorf("Error setting certificate_instance: %s", err)
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_listener", "read", "set-certificate_instance").GetDiag()
+		}
 	}
 	if loadBalancerListener.ClientAuthentication != nil {
 		clientAuthList := make([]map[string]interface{}, 0)
