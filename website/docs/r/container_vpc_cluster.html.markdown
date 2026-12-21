@@ -167,6 +167,8 @@ ibm_container_vpc_cluster provides the following [Timeouts](https://www.terrafor
 * `delete` - (Default 45 minutes) Used for deleting Cluster.
 * `update` - (Default 60 minutes) Used for updating Cluster.
 
+**Note** When `update_all_workers` or `patch_version` replaces workers, `update` and `delete` apply to each wait of each worker separately, not to the whole worker rollout. A rollout of many workers can therefore run much longer than `update`.
+
 ## Argument reference
 Review the argument references that you can specify for your resource.
 
@@ -209,7 +211,7 @@ Review the argument references that you can specify for your resource.
 - `worker_labels` (Optional, Map)  Labels on all the workers in the default worker pool. This field only affects cluster creation, to manage the default worker pool, create a dedicated worker pool resource.
 - `resource_group_id` - (Optional, Forces new resource, String) The ID of the resource group. You can retrieve the value by running `ibmcloud resource groups` or by using the `ibm_resource_group` data source. If no value is provided, the `default` resource group is used.
 - `tags` (Optional, Array of Strings) A list of tags that you want to associate with your VPC cluster. **Note** For users on account to add tags to a resource, they must be assigned the [appropriate permissions]/docs/account?topic=account-access).
-- `update_all_workers` - (Optional, Bool)  Set to true, if you want to update workers Kubernetes version with the cluster kube_version.
+- `update_all_workers` - (Optional, Bool)  Set to true, if you want to update workers Kubernetes version with the cluster kube_version. For a zone-by-zone rollout that can be resumed, limited per run and gated on Kubernetes health checks, use the [`ibm_container_vpc_worker_update`](../actions/container_vpc_worker_update.html) action instead.
 - `vpc_id` - (Required, String) The ID of the VPC that you want to use for your cluster. To list available VPCs, run `ibmcloud is vpcs`.
 - `zones` - (Required, List) A nested block describes the zones of this VPC cluster's default worker pool. This field only affects cluster creation, to manage the default worker pool, create a dedicated worker pool resource.
 
