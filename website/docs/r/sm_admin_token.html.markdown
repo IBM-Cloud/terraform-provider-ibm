@@ -13,7 +13,7 @@ A resource for creating a Vault admin token for authenticating to your Vault Ded
 ## Example Usage
 
 ```hcl
-data "ibm_sm_admin_token" "sm_admin_token" {
+resource "ibm_sm_admin_token" "sm_admin_token" {
 	instance_id = "bfc50c2e-d66d-4f37-9ccf-9713f8325b39"
 }
 ```
@@ -29,7 +29,7 @@ You can specify the following arguments for this resource.
 
 ## Attribute Reference
 
-After your data source is created, you can read values from the following attributes.
+After your resource is created, you can read values from the following attributes.
 
 * `id` - The unique identifier of the sm_admin_token.
 * `created_at` - (String) The date that the admin token was created. The date format follows RFC 3339.
