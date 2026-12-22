@@ -35,6 +35,13 @@ resource "ibm_is_security_group_target" "example" {
 }
 ```
 
+## Timeouts
+The `ibm_is_security_group_target` resource provides the following [Timeouts](https://www.terraform.io/docs/language/resources/syntax.html) configuration options:
+
+- **create** - (Default 10 minutes) Used for adding a target to the security group.
+- **delete** - (Default 10 minutes) Used for removing a target from the security group.
+
+
 ## Argument reference
 Review the argument references that you can specify for your resource. 
 
