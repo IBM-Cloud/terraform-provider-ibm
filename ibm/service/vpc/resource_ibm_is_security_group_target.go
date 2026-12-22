@@ -119,35 +119,43 @@ func resourceIBMISSecurityGroupTargetCreate(context context.Context, d *schema.R
 	conns.IbmMutexKV.Lock(isSGTargetPrefixKey)
 	defer conns.IbmMutexKV.Unlock(isSGTargetPrefixKey)
 
-	sg, _, err := sess.CreateSecurityGroupTargetBindingWithContext(context, createSecurityGroupTargetBindingOptions)
-	if err != nil || sg == nil {
-
-		if strings.Contains(strings.ToLower(err.Error()), "load balancer") && ((strings.Contains(strings.ToUpper(err.Error()), "UPDATE_PENDING")) || (strings.Contains(strings.ToUpper(err.Error()), "CREATE_PENDING"))) {
-			log.Printf("[INFO] Load balancer with ID '%s' is in UPDATE_PENDING state. Waiting for it to become available before retrying...", targetID)
-
-			// Wait for the load balancer to become available
-			_, waitErr := isWaitForSGTargetLBAvailable(sess, targetID, d.Timeout(schema.TimeoutCreate))
-			if waitErr != nil {
-				err = fmt.Errorf("isWaitForSGTargetLBAvailable failed: waiting for load balancer to become available while creating Security Group Target Binding: %s", waitErr)
-				tfErr := flex.TerraformErrorf(waitErr, fmt.Sprintf("isWaitForLbSgTargetCreateAvailable failed: %s", waitErr.Error()), "ibm_is_security_group_target", "create")
-				log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-				return tfErr.GetDiag()
-			}
-
-			sg, _, err = sess.CreateSecurityGroupTargetBindingWithContext(context, createSecurityGroupTargetBindingOptions)
-			// Check for errors after the initial attempt or retry
-			if err != nil || sg == nil {
-				tfErr := flex.TerraformErrorf(err, fmt.Sprintf("CreateSecurityGroupTargetBindingWithContext failed: %s", err.Error()), "ibm_is_security_group_target", "create")
-				log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-				return tfErr.GetDiag()
-			}
-		} else {
+	// A load balancer can go back into a pending state between the moment we see
+	// it active and the moment the binding request lands.
+	// So instead of a single retry, keep waiting and retrying until the create
+	// timeout is used up.
+	deadline := time.Now().Add(d.Timeout(schema.TimeoutCreate))
+	var sg vpcv1.SecurityGroupTargetReferenceIntf
+	for attempt := 1; ; attempt++ {
+		sg, _, err = sess.CreateSecurityGroupTargetBindingWithContext(context, createSecurityGroupTargetBindingOptions)
+		if err == nil {
+			break
+		}
+		if !isSGTargetLBTransitionError(err) {
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("CreateSecurityGroupTargetBindingWithContext failed: %s", err.Error()), "ibm_is_security_group_target", "create")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
 		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 || context.Err() != nil {
+			err = fmt.Errorf("timed out after %d attempt(s) waiting for load balancer %s to accept the security group binding; last error: %s", attempt, targetID, err)
+			tfErr := flex.TerraformErrorf(err, err.Error(), "ibm_is_security_group_target", "create")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
+		log.Printf("[INFO] Load balancer %s is busy (attempt %d): %s. Waiting for it to become active before retrying the security group binding.", targetID, attempt, err)
+		if _, waitErr := isWaitForSGTargetLBAvailable(sess, targetID, remaining); waitErr != nil {
+			tfErr := flex.TerraformErrorf(waitErr, fmt.Sprintf("isWaitForSGTargetLBAvailable failed while creating security group target binding: %s", waitErr.Error()), "ibm_is_security_group_target", "create")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
 	}
-	sgtarget := sg.(*vpcv1.SecurityGroupTargetReference)
+	sgtarget, ok := sg.(*vpcv1.SecurityGroupTargetReference)
+	if !ok || sgtarget == nil || sgtarget.ID == nil {
+		err = fmt.Errorf("CreateSecurityGroupTargetBindingWithContext returned an unexpected response for target %s: %T", targetID, sg)
+		tfErr := flex.TerraformErrorf(err, err.Error(), "ibm_is_security_group_target", "create")
+		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+		return tfErr.GetDiag()
+	}
 	d.SetId(fmt.Sprintf("%s/%s", securityGroupID, *sgtarget.ID))
 	crn := sgtarget.CRN
 	if crn != nil && *crn != "" && strings.Contains(*crn, "load-balancer") {
@@ -270,30 +278,29 @@ func resourceIBMISSecurityGroupTargetDelete(context context.Context, d *schema.R
 	defer conns.IbmMutexKV.Unlock(isSGTargetPrefixKey)
 
 	deleteSecurityGroupTargetBindingOptions := sess.NewDeleteSecurityGroupTargetBindingOptions(securityGroupID, securityGroupTargetID)
-	response, err = sess.DeleteSecurityGroupTargetBindingWithContext(context, deleteSecurityGroupTargetBindingOptions)
-	if err != nil {
-		// Check if error is due to load balancer being in UPDATE_PENDING or CREATE_PENDING state
-		if strings.Contains(strings.ToLower(err.Error()), "load balancer") && ((strings.Contains(strings.ToUpper(err.Error()), "UPDATE_PENDING")) || (strings.Contains(strings.ToUpper(err.Error()), "CREATE_PENDING"))) {
-			log.Printf("[INFO] Load balancer with ID '%s' is in UPDATE_PENDING state. Waiting for it to become available before retrying deletion...", securityGroupTargetID)
-
-			// Wait for the load balancer to become available
-			_, waitErr := isWaitForSGTargetLBAvailable(sess, securityGroupTargetID, d.Timeout(schema.TimeoutDelete))
-			if waitErr != nil {
-				err = fmt.Errorf("isWaitForSGTargetLBAvailable failed: waiting for load balancer to become available while deleting Security Group Target Binding: %s", waitErr)
-				tfErr := flex.TerraformErrorf(waitErr, fmt.Sprintf("isWaitForSGTargetLBAvailable failed: %s", waitErr.Error()), "ibm_is_security_group_target", "delete")
-				log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-				return tfErr.GetDiag()
-			}
-
-			// Retry the deletion after load balancer becomes available
-			response, err = sess.DeleteSecurityGroupTargetBindingWithContext(context, deleteSecurityGroupTargetBindingOptions)
-			if err != nil {
-				tfErr := flex.TerraformErrorf(err, fmt.Sprintf("DeleteSecurityGroupTargetBindingWithContext failed after retry: %s", err.Error()), "ibm_is_security_group_target", "delete")
-				log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-				return tfErr.GetDiag()
-			}
-		} else {
+	// Same race as on create: keep waiting and retrying while the load balancer
+	// is mid-transition, until the delete timeout is used up.
+	deadline := time.Now().Add(d.Timeout(schema.TimeoutDelete))
+	for attempt := 1; ; attempt++ {
+		_, err = sess.DeleteSecurityGroupTargetBindingWithContext(context, deleteSecurityGroupTargetBindingOptions)
+		if err == nil {
+			break
+		}
+		if !isSGTargetLBTransitionError(err) {
 			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("DeleteSecurityGroupTargetBindingWithContext failed: %s", err.Error()), "ibm_is_security_group_target", "delete")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 || context.Err() != nil {
+			err = fmt.Errorf("timed out after %d attempt(s) waiting for load balancer %s to accept removal of the security group binding; last error: %s", attempt, securityGroupTargetID, err)
+			tfErr := flex.TerraformErrorf(err, err.Error(), "ibm_is_security_group_target", "delete")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
+		log.Printf("[INFO] Load balancer %s is busy (attempt %d): %s. Waiting for it to become active before retrying the security group unbinding.", securityGroupTargetID, attempt, err)
+		if _, waitErr := isWaitForSGTargetLBAvailable(sess, securityGroupTargetID, remaining); waitErr != nil {
+			tfErr := flex.TerraformErrorf(waitErr, fmt.Sprintf("isWaitForSGTargetLBAvailable failed while deleting security group target binding: %s", waitErr.Error()), "ibm_is_security_group_target", "delete")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
 		}
@@ -462,17 +469,29 @@ func isVNISgTargetRefreshFunc(vpcClient *vpcv1.VpcV1, vniId string) resource.Sta
 	}
 }
 
+// isSGTargetLBTransitionError reports whether err is the VPC API refusing a
+// security group (un)binding because the target load balancer is still in
+// create_pending or update_pending, which clears on its own and is worth retrying.
+func isSGTargetLBTransitionError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "load balancer") &&
+		(strings.Contains(msg, "update_pending") || strings.Contains(msg, "create_pending"))
+}
+
 // New function to wait for a load balancer to become available before attaching a security group
 func isWaitForSGTargetLBAvailable(sess *vpcv1.VpcV1, lbId string, timeout time.Duration) (interface{}, error) {
 	log.Printf("Waiting for load balancer (%s) to be available before attaching security group.", lbId)
 
 	stateConf := &resource.StateChangeConf{
-		Pending:    []string{"retry", isLBProvisioning, "update_pending"},
-		Target:     []string{isLBProvisioningDone, ""},
-		Refresh:    isSGTargetLBRefreshFunc(sess, lbId),
-		Timeout:    timeout,
-		Delay:      10 * time.Second,
-		MinTimeout: 10 * time.Second,
+		Pending:      []string{"retry", isLBProvisioning, "update_pending"},
+		Target:       []string{isLBProvisioningDone, ""},
+		Refresh:      isSGTargetLBRefreshFunc(sess, lbId),
+		Timeout:      timeout,
+		Delay:        10 * time.Second,
+		PollInterval: 5 * time.Second,
 	}
 
 	return stateConf.WaitForState()
