@@ -85,6 +85,11 @@ func DataSourceIbmBackupRecoveryProtectionSources() *schema.Resource {
 				Optional:    true,
 				Description: "Return the Object subtree for the passed in Protection Source id.",
 			},
+			"backup_recovery_protection_sources_id": &schema.Schema{
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Description: "Return the Object subtree for the passed in Protection Source id.",
+			},
 			"num_levels": &schema.Schema{
 				Type:        schema.TypeFloat,
 				Optional:    true,
@@ -24115,12 +24120,87 @@ func dataSourceIbmBackupRecoveryProtectionSourcesRead(context context.Context, d
 			}
 			protectionSources = append(protectionSources, protectionSourcesItemMap)
 		}
-		if err = d.Set("protection_sources", protectionSources); err != nil {
+		// The API can return a source tree deeper than the nesting modeled in the
+		// schema (for example Kubernetes clusters with namespaces and workloads).
+		// Drop anything the schema cannot hold so d.Set does not fail, and warn.
+		protectionSourcesSchema := DataSourceIbmBackupRecoveryProtectionSources().Schema["protection_sources"]
+		prunedProtectionSources, truncated := DataSourceIbmBackupRecoveryProtectionSourcesPruneToSchema(protectionSources, protectionSourcesSchema)
+		if err = d.Set("protection_sources", prunedProtectionSources); err != nil {
 			return flex.DiscriminatedTerraformErrorf(err, fmt.Sprintf("Error setting protection_sources: %s", err), "(Data) ibm_backup_recovery_protection_sources", "read", "set-protection_sources").GetDiag()
+		}
+		if truncated {
+			log.Printf("[WARN] (Data) ibm_backup_recovery_protection_sources: the protection source hierarchy returned by the API is deeper than the data source schema supports. Nodes beyond the supported depth were omitted.")
+			return diag.Diagnostics{
+				diag.Diagnostic{
+					Severity: diag.Warning,
+					Summary:  "Protection source hierarchy truncated",
+					Detail:   "The protection source hierarchy returned by the API is deeper than this data source can represent. Nodes beyond the supported depth were omitted from protection_sources. Set num_levels to 3 or lower, or use backup_recovery_protection_sources_id to read a deeper subtree.",
+				},
+			}
 		}
 	}
 
 	return nil
+}
+
+// DataSourceIbmBackupRecoveryProtectionSourcesPruneToSchema removes every map key
+// that has no matching attribute in the given schema, at every nesting level.
+// A nested block whose element schema has no attributes is dropped entirely.
+// The second return value reports whether any populated data was dropped.
+func DataSourceIbmBackupRecoveryProtectionSourcesPruneToSchema(value interface{}, s *schema.Schema) (interface{}, bool) {
+	if s == nil || value == nil {
+		return value, false
+	}
+	res, ok := s.Elem.(*schema.Resource)
+	if !ok || (s.Type != schema.TypeList && s.Type != schema.TypeSet) {
+		return value, false
+	}
+	var items []map[string]interface{}
+	switch v := value.(type) {
+	case []map[string]interface{}:
+		items = v
+	case []interface{}:
+		for _, item := range v {
+			if m, isMap := item.(map[string]interface{}); isMap {
+				items = append(items, m)
+			}
+		}
+	default:
+		return value, false
+	}
+	truncated := false
+	pruned := make([]map[string]interface{}, 0, len(items))
+	for _, item := range items {
+		out := make(map[string]interface{}, len(item))
+		for key, val := range item {
+			child, known := res.Schema[key]
+			if !known {
+				truncated = true
+				continue
+			}
+			if childRes, isRes := child.Elem.(*schema.Resource); isRes && len(childRes.Schema) == 0 {
+				if dataSourceIbmBackupRecoveryProtectionSourcesHasNestedData(val) {
+					truncated = true
+				}
+				continue
+			}
+			prunedVal, childTruncated := DataSourceIbmBackupRecoveryProtectionSourcesPruneToSchema(val, child)
+			truncated = truncated || childTruncated
+			out[key] = prunedVal
+		}
+		pruned = append(pruned, out)
+	}
+	return pruned, truncated
+}
+
+func dataSourceIbmBackupRecoveryProtectionSourcesHasNestedData(val interface{}) bool {
+	switch v := val.(type) {
+	case []map[string]interface{}:
+		return len(v) > 0
+	case []interface{}:
+		return len(v) > 0
+	}
+	return val != nil
 }
 
 // dataSourceIbmBackupRecoveryProtectionSourcesID returns a reasonable ID for the list.
@@ -24132,7 +24212,7 @@ func DataSourceIbmBackupRecoveryProtectionSourcesProtectionSourceNodesToMap(mode
 	modelMap := make(map[string]interface{})
 	if model.ApplicationNodes != nil {
 		nodes := []map[string]interface{}{}
-		for _, appNodesItem := range model.Nodes {
+		for _, appNodesItem := range model.ApplicationNodes {
 			nodesItemMap, err := DataSourceIbmBackupRecoveryProtectionSourcesProtectionSourceNodesToMap(&appNodesItem) // #nosec G601
 			if err != nil {
 				return modelMap, err

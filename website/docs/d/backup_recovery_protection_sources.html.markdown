@@ -54,7 +54,7 @@ You can specify the following arguments for this data source.
 * `include_vm_folders` - (Optional, Boolean) Set this parameter to true to also return kVMFolder object types found in the Source in addition to their Object subtrees. By default, VM folder objects are not returned.
 * `is_security_group` - (Optional, Boolean) If set to true, Groups which are security enabled will be returned.
 * `node_id` - (Optional, Integer) Specifies the entity id for the Node at any level within the Source entity hierarchy whose children are to be paginated.
-* `num_levels` - (Optional, Float) Specifies the expected number of levels from the root node to be returned in the entity hierarchy response.
+* `num_levels` - (Optional, Float) Specifies the expected number of levels from the root node to be returned in the entity hierarchy response. The `protection_sources` attribute can hold at most three levels of child `nodes` below each root source. If the API returns a deeper hierarchy (for example a Kubernetes cluster with namespaces, workloads, and pods), the deeper nodes are left out and Terraform shows a warning. To read a deeper part of the tree, use `backup_recovery_protection_sources_id` to start from a lower node.
 * `page_size` - (Optional, Integer) Specifies the maximum number of entities to be returned within the page.
 * `prune_aggregation_info` - (Optional, Boolean) Specifies whether to prune the aggregation information about the number of entities protected/unprotected.
 * `prune_non_critical_info` - (Optional, Boolean) Specifies whether to prune non critical info within entities. Incase of VMs, virtual disk information will be pruned. Incase of Office365, metadata about user entities will be pruned. This can be used to limit the size of the response by caller.
@@ -68,7 +68,7 @@ You can specify the following arguments for this data source.
 After your data source is created, you can read values from the following attributes.
 
 * `id` - The unique identifier of the Protection Sources Response.
-* `protection_sources` - (List) Specifies list of protection sources.
+* `protection_sources` - (List) Specifies list of protection sources. Each source holds at most three levels of child `nodes`. Nodes deeper than that are left out, and the read returns a warning instead of an error.
 Nested schema for **protection_sources**:
 	* `application_nodes` - (List) Specifies the child subtree used to store additional application-level Objects. Different environments use the subtree to store application-level information. For example for SQL Server, this subtree stores the SQL Server instances running on a VM.
 	Nested schema for **application_nodes**:
