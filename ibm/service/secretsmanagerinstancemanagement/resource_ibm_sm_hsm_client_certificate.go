@@ -424,8 +424,21 @@ func resourceIbmSmHsmClientCertificateDelete(context context.Context, d *schema.
 	deleteInstanceHsmDestinationClientCertificateOptions.SetDestinationID(parts[1])
 	deleteInstanceHsmDestinationClientCertificateOptions.SetCertID(parts[2])
 
-	_, err = secretsManagerInstanceManagementClient.DeleteInstanceHsmDestinationClientCertificateWithContext(context, deleteInstanceHsmDestinationClientCertificateOptions)
+	response, err := secretsManagerInstanceManagementClient.DeleteInstanceHsmDestinationClientCertificateWithContext(context, deleteInstanceHsmDestinationClientCertificateOptions)
 	if err != nil {
+		if response != nil && response.StatusCode == 404 {
+			d.SetId("")
+			return nil
+		}
+		if response != nil && response.StatusCode == 409 {
+			// The service refuses to delete an active Client Certificate. It is removed together with its destination.
+			d.SetId("")
+			return diag.Diagnostics{{
+				Severity: diag.Warning,
+				Summary:  "Active Client Certificate was not deleted",
+				Detail:   fmt.Sprintf("Client Certificate %s is active and cannot be deleted individually by the service. It was removed from the Terraform state and will be deleted with its destination.", parts[2]),
+			}}
+		}
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("DeleteInstanceHsmDestinationClientCertificateWithContext failed: %s", err.Error()), "ibm_sm_hsm_client_certificate", "delete")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
