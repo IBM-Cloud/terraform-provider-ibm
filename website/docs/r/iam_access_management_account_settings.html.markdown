@@ -15,6 +15,9 @@ As a result, the `terraform apply` command would apply the values supplied
 in the plan and this would override any existing settings values previously set. 
 Also note that the delete operation (`terraform destroy`) resets the resource with default values.
 
+**Note**: Only the identity types (`user`, `service_id` and `service`) that are specified in the configuration are managed.
+The settings of an omitted identity type are left unchanged and are not tracked in the Terraform state, so changes made to them outside of Terraform are not detected.
+
 
 ## Example Usage
 
