@@ -3852,7 +3852,16 @@ func (u *DatabaseUser) isUpdatable() bool {
 	return u.Type != "ops_manager"
 }
 
+// Sentinel value copied from hcl2shim.UnknownVariableValue
+// Internal to the plugin SDK but stable since Terraform 0.12
+const unknownVariableValue = "74D93920-ED26-11E3-AC10-0800200C9A66"
+
 func (u *DatabaseUser) ValidatePassword() (err error) {
+	// Do not try to validate the password at plan time if it's not yet known
+	if u.Password == unknownVariableValue {
+		return nil
+	}
+
 	var errs []error
 
 	var specialChars string

@@ -100,6 +100,14 @@ func TestValidateUserPassword(t *testing.T) {
 			},
 			expectedError: "",
 		},
+		{
+			user: DatabaseUser{
+				Username: "testy",
+				Password: unknownVariableValue,
+				Type:     "database",
+			},
+			expectedError: "",
+		},
 	}
 	for _, tc := range testcases {
 		err := tc.user.ValidatePassword()
