@@ -21,6 +21,8 @@ provider "ibm" {
 }
 ```
 
+~> **Note:** Each `ibm_is_lb_pool_member` is a separate update of the load balancer, and updates of the same load balancer run one after another. To manage all the members of a pool in a single update, use [`ibm_is_lb_pool_members`](is_lb_pool_members.html). Do not use both resources for the same pool.
+
 ## Example usage
 
 ### Sample to create a load balancer pool member for application load balancer.
