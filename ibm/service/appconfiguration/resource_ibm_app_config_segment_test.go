@@ -1,3 +1,6 @@
+// Copyright IBM Corp. 2021 All Rights Reserved.
+// Licensed under the Mozilla Public License v2.0
+
 package appconfiguration_test
 
 import (
@@ -5,129 +8,128 @@ import (
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
 	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIbmIbmAppConfigSegmentBasic(t *testing.T) {
-	var conf appconfigurationv1.Segment
-	instanceName := fmt.Sprintf("tf_app_config_test_%d", acctest.RandIntRange(10, 100))
-	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	segmentID := fmt.Sprintf("tf_segment_id_%d", acctest.RandIntRange(10, 100))
+const segmentResource = "ibm_app_config_segment.test"
 
-	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	descriptionUpdate := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	nameUpdate := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
+func TestAccIbmAppConfigSegmentBasic(t *testing.T) {
+	segmentID := fmt.Sprintf("tf_segment_%d", acctest.RandIntRange(10, 1000))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		PreCheck:     func() { PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: testAccCheckIbmAppConfigSegmentDestroy,
+		CheckDestroy: CheckDestroy("ibm_app_config_segment", getSegment),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIbmAppConfigSegmentConfigBasic(instanceName, name, segmentID, description),
+				Config: testAccSegmentConfig(segmentID, "Beta users", "endsWith", "@example.com"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckIbmAppConfigSegmentExists("ibm_app_config_segment.ibm_app_config_segment_resource1", conf),
-					resource.TestCheckResourceAttrSet("ibm_app_config_segment.ibm_app_config_segment_resource1", "id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_segment.ibm_app_config_segment_resource1", "name"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_segment.ibm_app_config_segment_resource1", "segment_id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_segment.ibm_app_config_segment_resource1", "description"),
+					CheckExists(segmentResource, getSegment),
+					resource.TestCheckResourceAttrSet(segmentResource, "id"),
+					resource.TestCheckResourceAttrSet(segmentResource, "href"),
+					resource.TestCheckResourceAttrSet(segmentResource, "created_time"),
+					resource.TestCheckResourceAttr(segmentResource, "segment_id", segmentID),
+					resource.TestCheckResourceAttr(segmentResource, "name", "Beta users"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.#", "1"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.0.attribute_name", "email"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.0.operator", "endsWith"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.0.values.0", "@example.com"),
 				),
 			},
 			{
-				Config: testAccCheckIbmAppConfigSegmentConfigBasic(instanceName, nameUpdate, segmentID, descriptionUpdate),
+				Config: testAccSegmentConfig(segmentID, "Internal users", "startsWith", "dev."),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_app_config_segment.ibm_app_config_segment_resource1", "name", nameUpdate),
-					resource.TestCheckResourceAttr("ibm_app_config_segment.ibm_app_config_segment_resource1", "description", descriptionUpdate),
+					resource.TestCheckResourceAttr(segmentResource, "name", "Internal users"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.0.operator", "startsWith"),
+					resource.TestCheckResourceAttr(segmentResource, "rules.0.values.0", "dev."),
+				),
+			},
+			{
+				ResourceName:      segmentResource,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccSegmentConfig(segmentID, name, operator, value string) string {
+	return GUIDConfig() + fmt.Sprintf(`
+		resource "ibm_app_config_segment" "test" {
+			guid        = local.guid
+			segment_id  = "%s"
+			name        = "%s"
+			description = "segment for tests"
+			tags        = "test"
+			rules {
+				attribute_name = "email"
+				operator       = "%s"
+				values         = ["%s"]
+			}
+		}`, segmentID, name, operator, value)
+}
+
+// getSegment fetches the resource, to check that it exists.
+func getSegment(c *appconfigurationv1.AppConfigurationV1, ids []string) (*core.DetailedResponse, error) {
+	_, response, err := c.GetSegment(c.NewGetSegmentOptions(ids[0]))
+	return response, err
+}
+
+func TestAccIbmAppConfigSegmentDataSourceBasic(t *testing.T) {
+	segmentID := fmt.Sprintf("tf_segment_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_segment.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_segment", getSegment),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSegmentConfig(segmentID, "Beta users", "endsWith", "@example.com") + `
+					data "ibm_app_config_segment" "test" {
+						guid       = ibm_app_config_segment.test.guid
+						segment_id = ibm_app_config_segment.test.segment_id
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "href"),
+					resource.TestCheckResourceAttr(data, "name", "Beta users"),
+					resource.TestCheckResourceAttr(data, "description", "segment for tests"),
+					resource.TestCheckResourceAttr(data, "rules.0.operator", "endsWith"),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmAppConfigSegmentConfigBasic(name, envName, segmentID, description string) string {
-	return fmt.Sprintf(`
-		resource "ibm_resource_instance" "app_config_terraform_test456" {
-			name     = "%s"
-			location = "us-south"
-			service  = "apprapp"
-			plan     = "lite"
-		}
-		resource "ibm_app_config_segment" "ibm_app_config_segment_resource1" {
-			guid           	    = ibm_resource_instance.app_config_terraform_test456.guid
-			name            	= "%s"
-			segment_id     	    = "%s"
-			rules {
-				attribute_name	= "countary"
-				operator = "contains"
-				values = ["india", "UK"]
-			}	
-			description    	    = "%s"
+func TestAccIbmAppConfigSegmentsDataSourceBasic(t *testing.T) {
+	// A unique name keeps the search from matching items that are already in the instance.
+	name := fmt.Sprintf("Beta users %d", acctest.RandIntRange(10, 100000))
+	segmentID := fmt.Sprintf("tf_segment_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_segments.test"
 
-		}`, name, envName, segmentID, description)
-}
-
-func testAccCheckIbmAppConfigSegmentExists(n string, obj appconfigurationv1.Segment) resource.TestCheckFunc {
-
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return flex.FmtErrorf("Not found: %s", n)
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		options := &appconfigurationv1.GetSegmentOptions{}
-
-		options.SetSegmentID(parts[1])
-
-		result, _, err := appconfigClient.GetSegment(options)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		obj = *result
-		return nil
-	}
-}
-
-func testAccCheckIbmAppConfigSegmentDestroy(s *terraform.State) error {
-
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "ibm_app_config_segment_resource1" {
-			continue
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetSegmentOptions{}
-
-		options.SetSegmentID(parts[1])
-
-		// Try to find the key
-		_, response, err := appconfigClient.GetSegment(options)
-
-		if err == nil {
-			return flex.FmtErrorf("Segment still exists: %s", rs.Primary.ID)
-		} else if response.StatusCode != 404 {
-			return flex.FmtErrorf("[ERROR] Error checking for Segment (%s) has been destroyed: %s", rs.Primary.ID, err)
-		}
-	}
-
-	return nil
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_segment", getSegment),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSegmentConfig(segmentID, name, "endsWith", "@example.com") + `
+					data "ibm_app_config_segments" "test" {
+						guid   = ibm_app_config_segment.test.guid
+						search = ibm_app_config_segment.test.name
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "total_count"),
+					resource.TestCheckResourceAttr(data, "segments.#", "1"),
+					resource.TestCheckResourceAttr(data, "segments.0.segment_id", segmentID),
+					resource.TestCheckResourceAttr(data, "segments.0.name", name),
+				),
+			},
+		},
+	})
 }

@@ -4,222 +4,75 @@
 package appconfiguration
 
 import (
-	"fmt"
-
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-func ResourceIBMAppConfigEnvironment() *schema.Resource {
-	return &schema.Resource{
-		Read:     resourceEnvironmentRead,
-		Create:   resourceEnvironmentCreate,
-		Update:   resourceEnvironmentUpdate,
-		Delete:   resourceEnvironmentDelete,
-		Importer: &schema.ResourceImporter{},
+const (
+	environmentResourceName  = "environment"
+	environmentResourcesName = "environments"
+)
 
-		Schema: map[string]*schema.Schema{
-			"guid": {
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
-				Description: "GUID of the App Configuration service. Get it from the service instance credentials section of the dashboard.",
-			},
-			"name": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "Environment name.",
-			},
-			"environment_id": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "Environment Id.",
-			},
-			"description": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: "Environment description",
-			},
-			"tags": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: "Tags associated with the environment",
-			},
-			"color_code": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: "Color code to distinguish the environment.",
-			},
-			"created_time": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Creation time of the environment.",
-			},
-			"updated_time": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Last modified time of the environment data.",
-			},
-			"href": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Environment URL.",
-			},
+var environmentIncludeValues = []string{Features, Properties, Snapshots, WorkflowApproval}
+
+var environmentIdKeys = []string{EnvironmentID}
+
+// getFields returns the fields of an environment. Every schema of this package is built from them:
+// a resource sets what the user writes (Input), a data source reports what the API returns (Output).
+func getEnvironmentFields(mode Mode) map[string]*schema.Schema {
+	return Merge(
+		GetIdentityFields(mode, environmentResourceName),
+		GetAuditFields(environmentResourceName),
+		map[string]*schema.Schema{
+			EnvironmentID: mode.RequiredForceNew(NewString(
+				"Environment Id. Allowed special characters are dot ( . ), hyphen( - ), underscore ( _ ) only.",
+			)),
+			ColorCode: mode.OptionalComputed(NewString(
+				"Color code to distinguish the environment. The Hex code for the color. For example `#FF0000` for `red`.",
+			)),
+			Features:         GetAssociatedSchema("feature", FeatureID, environmentResourceName),
+			Properties:       GetAssociatedSchema("property", PropertyID, environmentResourceName),
+			Snapshots:        GetAssociatedSchema("git config", GitConfigID, environmentResourceName),
+			WorkflowApproval: GetWorkflowApprovalSchema(),
 		},
-	}
+	)
 }
 
-func resourceEnvironmentCreate(d *schema.ResourceData, meta interface{}) error {
-	guid := d.Get("guid").(string)
-	appconfigClient, err := getAppConfigClient(meta, guid)
-	if err != nil {
-		return flex.FmtErrorf("%s", err)
-	}
-	options := &appconfigurationv1.CreateEnvironmentOptions{}
-
-	options.SetName(d.Get("name").(string))
-	options.SetEnvironmentID(d.Get("environment_id").(string))
-	if _, ok := GetFieldExists(d, "description"); ok {
-		options.SetDescription(d.Get("description").(string))
-	}
-	if _, ok := GetFieldExists(d, "tags"); ok {
-		options.SetTags(d.Get("tags").(string))
-	}
-	if _, ok := GetFieldExists(d, "color_code"); ok && d.Get("color_code").(string) != "" {
-		options.SetColorCode(d.Get("color_code").(string))
-	}
-	_, response, err := appconfigClient.CreateEnvironment(options)
-
-	if err != nil {
-		return flex.FmtErrorf("[ERROR] CreateEnvironment failed %s\n%s", err, response)
-	}
-	d.SetId(fmt.Sprintf("%s/%s", guid, *options.EnvironmentID))
-
-	return resourceEnvironmentRead(d, meta)
+// ResourceIBMAppConfigEnvironment returns the `ibm_app_config_environment` resource.
+func ResourceIBMAppConfigEnvironment() *schema.Resource {
+	return NewResource("Environment", environmentIdKeys, getEnvironmentFields(Input), Calls{
+		Create: createEnvironment,
+		Get:    getEnvironment,
+		Update: updateEnvironment,
+		Delete: deleteEnvironment,
+	})
 }
 
-func resourceEnvironmentUpdate(d *schema.ResourceData, meta interface{}) error {
-	if ok := d.HasChanges("name", "tags", "color_code", "description"); ok {
-		parts, err := flex.IdParts(d.Id())
-		if err != nil {
-			return nil
-		}
-		appconfigClient, err := getAppConfigClient(meta, parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		options := &appconfigurationv1.UpdateEnvironmentOptions{}
-
-		options.SetName(d.Get("name").(string))
-		options.SetEnvironmentID(d.Get("environment_id").(string))
-		if _, ok := GetFieldExists(d, "description"); ok {
-			options.SetDescription(d.Get("description").(string))
-		}
-		if _, ok := GetFieldExists(d, "tags"); ok {
-			options.SetTags(d.Get("tags").(string))
-		}
-		if _, ok := GetFieldExists(d, "color_code"); ok && d.Get("color_code").(string) != "" {
-			options.SetColorCode(d.Get("color_code").(string))
-		}
-
-		_, response, err := appconfigClient.UpdateEnvironment(options)
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] UpdateEnvironment failed %s\n%s", err, response)
-		}
-		return resourceEnvironmentRead(d, meta)
+func createEnvironment(c *Call) (any, error) {
+	options := c.Client.NewCreateEnvironmentOptions(c.Text(Name), c.IDs[0])
+	if err := c.Fill(ForRead, options); err != nil {
+		return nil, err
 	}
-	return nil
+	result, _, err := c.Client.CreateEnvironmentWithContext(c.Ctx, options)
+	return result, err
 }
 
-func resourceEnvironmentRead(d *schema.ResourceData, meta interface{}) error {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return nil
-	}
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
-	if err != nil {
-		return flex.FmtErrorf("%s", err)
-	}
-
-	options := &appconfigurationv1.GetEnvironmentOptions{}
-
-	options.SetExpand(true)
-	options.SetEnvironmentID(parts[1])
-
-	result, response, err := appconfigClient.GetEnvironment(options)
-
-	if err != nil {
-		return flex.FmtErrorf("[ERROR] GetEnvironment failed %s\n%s", err, response)
-	}
-	d.Set("guid", parts[0])
-	if result.Name != nil {
-		if err = d.Set("name", result.Name); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting name: %s", err)
-		}
-	}
-	if result.EnvironmentID != nil {
-		if err = d.Set("environment_id", result.EnvironmentID); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting environment_id: %s", err)
-		}
-	}
-	if result.Description != nil {
-		if err = d.Set("description", result.Description); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting description: %s", err)
-		}
-	}
-	if result.Tags != nil {
-		if err = d.Set("tags", result.Tags); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting tags: %s", err)
-		}
-	}
-	if result.ColorCode != nil {
-		if err = d.Set("color_code", result.ColorCode); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting color_code: %s", err)
-		}
-	}
-	if result.CreatedTime != nil {
-		if err = d.Set("created_time", result.CreatedTime.String()); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting created_time: %s", err)
-		}
-	}
-	if result.UpdatedTime != nil {
-		if err = d.Set("updated_time", result.UpdatedTime.String()); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting updated_time: %s", err)
-		}
-	}
-	if result.Href != nil {
-		if err = d.Set("href", result.Href); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting href: %s", err)
-		}
-	}
-	return nil
+// getEnvironment asks for the expanded view: without it the API leaves out most fields.
+func getEnvironment(c *Call) (any, *core.DetailedResponse, error) {
+	options := c.Client.NewGetEnvironmentOptions(c.IDs[0]).SetExpand(true)
+	return c.Client.GetEnvironmentWithContext(c.Ctx, options)
 }
 
-func resourceEnvironmentDelete(d *schema.ResourceData, meta interface{}) error {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return nil
+func updateEnvironment(c *Call) (any, error) {
+	options := c.Client.NewUpdateEnvironmentOptions(c.IDs[0])
+	if err := c.Fill(ForUpdate, options); err != nil {
+		return nil, err
 	}
+	result, _, err := c.Client.UpdateEnvironmentWithContext(c.Ctx, options)
+	return result, err
+}
 
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
-	if err != nil {
-		return flex.FmtErrorf("%s", err)
-	}
-
-	options := &appconfigurationv1.DeleteEnvironmentOptions{}
-	options.SetEnvironmentID(parts[1])
-
-	response, err := appconfigClient.DeleteEnvironment(options)
-
-	if err != nil {
-		if response != nil && response.StatusCode == 404 {
-			d.SetId("")
-			return nil
-		}
-		return flex.FmtErrorf("[ERROR] DeleteEnvironment failed %s\n%s", err, response)
-	}
-	d.SetId("")
-	return nil
+func deleteEnvironment(c *Call) (*core.DetailedResponse, error) {
+	_, response, err := c.Client.DeleteEnvironmentWithContext(c.Ctx, c.Client.NewDeleteEnvironmentOptions(c.IDs[0]))
+	return response, err
 }

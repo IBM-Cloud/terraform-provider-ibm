@@ -1,293 +1,85 @@
+// Copyright IBM Corp. 2021 All Rights Reserved.
+// Licensed under the Mozilla Public License v2.0
+
 package appconfiguration
 
 import (
-	"fmt"
-
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-func ResourceIBMAppConfigCollection() *schema.Resource {
-	return &schema.Resource{
-		Read:     resourceIbmIbmAppConfigCollectiontRead,
-		Create:   resourceIbmIbmAppConfigCollectiontCreate,
-		Update:   resourceIbmIbmAppConfigCollectionUpdate,
-		Delete:   resourceIbmIbmAppConfigCollectionDelete,
-		Importer: &schema.ResourceImporter{},
+// Field names of the API that only this package uses.
+const (
+	featuresCount   = "features_count"
+	propertiesCount = "properties_count"
+	snapshotCount   = "snapshot_count"
+)
 
-		Schema: map[string]*schema.Schema{
-			"guid": {
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
-				Description: "GUID of the App Configuration service. Get it from the service instance credentials section of the dashboard.",
-			},
-			"name": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "Collection name.",
-			},
-			"collection_id": {
-				Type:        schema.TypeString,
-				Required:    true,
-				Description: "Collection Id.",
-			},
-			"description": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: "Collection description",
-			},
-			"tags": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: "Tags associated with the collection",
-			},
-			"created_time": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Creation time of the collection.",
-			},
-			"updated_time": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Last modified time of the collection data.",
-			},
-			"href": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Collection URL.",
-			},
-			"features_count": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Number of features associated with the collection.",
-			},
-			"properties_count": {
-				Type:        schema.TypeString,
-				Computed:    true,
-				Description: "Number of properties associated with the collection.",
-			},
+const (
+	collectionResourceName  = "collection"
+	collectionResourcesName = "collections"
+)
+
+var collectionIncludeValues = []string{Features, Properties, Snapshots, WorkflowApproval}
+
+var collectionIdKeys = []string{CollectionID}
+
+// getFields returns the fields of a collection. Every schema of this package is built from them:
+// a resource sets what the user writes (Input), a data source reports what the API returns (Output).
+func getCollectionFields(mode Mode) map[string]*schema.Schema {
+	return Merge(
+		GetIdentityFields(mode, collectionResourceName),
+		GetAuditFields(collectionResourceName),
+		map[string]*schema.Schema{
+			CollectionID: mode.RequiredForceNew(NewString(
+				"Collection Id. Allowed special characters are dot ( . ), hyphen( - ), underscore ( _ ) only.",
+			)),
+			Features:         GetAssociatedSchema("feature", FeatureID, collectionResourceName),
+			Properties:       GetAssociatedSchema("property", PropertyID, collectionResourceName),
+			Snapshots:        GetAssociatedSchema("git config", GitConfigID, collectionResourceName),
+			featuresCount:    AsComputed(NewInt("Number of features associated with the collection.")),
+			propertiesCount:  AsComputed(NewInt("Number of properties associated with the collection.")),
+			snapshotCount:    AsComputed(NewInt("Number of snapshots associated with the collection.")),
+			WorkflowApproval: GetWorkflowApprovalSchema(),
 		},
-	}
+	)
 }
 
-func resourceIbmIbmAppConfigCollectiontCreate(d *schema.ResourceData, meta interface{}) error {
-
-	guid := d.Get("guid").(string)
-	appconfigClient, err := getAppConfigClient(meta, guid)
-	if err != nil {
-		return flex.FmtErrorf("getAppConfigClient failed %s", err)
-	}
-	options := &appconfigurationv1.CreateCollectionOptions{}
-	options.SetName(d.Get("name").(string))
-	options.SetCollectionID(d.Get("collection_id").(string))
-
-	if _, ok := GetFieldExists(d, "description"); ok {
-		options.SetDescription(d.Get("description").(string))
-	}
-	if _, ok := GetFieldExists(d, "tags"); ok {
-		options.SetTags(d.Get("tags").(string))
-	}
-
-	collection, response, err := appconfigClient.CreateCollection(options)
-
-	if err != nil {
-		return flex.FmtErrorf("CreateCollection failed %s\n%s", err, response)
-	}
-	d.SetId(fmt.Sprintf("%s/%s", guid, *collection.CollectionID))
-
-	return resourceIbmIbmAppConfigCollectiontRead(d, meta)
+// ResourceIBMAppConfigCollection returns the `ibm_app_config_collection` resource.
+func ResourceIBMAppConfigCollection() *schema.Resource {
+	return NewResource("Collection", collectionIdKeys, getCollectionFields(Input), Calls{
+		Create: createCollection,
+		Get:    getCollection,
+		Update: updateCollection,
+		Delete: deleteCollection,
+	})
 }
 
-func resourceIbmIbmAppConfigCollectiontRead(d *schema.ResourceData, meta interface{}) error {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return nil
+func createCollection(c *Call) (any, error) {
+	options := c.Client.NewCreateCollectionOptions(c.Text(Name), c.IDs[0])
+	if err := c.Fill(ForRead, options); err != nil {
+		return nil, err
 	}
-	if len(parts) != 2 {
-		return flex.FmtErrorf("Kindly check the id")
-	}
-
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
-	if err != nil {
-		return flex.FmtErrorf("getAppConfigClient failed %s", err)
-	}
-
-	options := &appconfigurationv1.GetCollectionOptions{}
-	options.SetCollectionID(parts[1])
-
-	result, response, err := appconfigClient.GetCollection(options)
-	if err != nil {
-		if response != nil && response.StatusCode == 404 {
-			d.SetId("")
-		}
-		return flex.FmtErrorf("[ERROR] GetCollection failed %s\n%s", err, response)
-	}
-
-	d.Set("guid", parts[0])
-
-	if result.Name != nil {
-		if err = d.Set("name", result.Name); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting name: %s", err)
-		}
-	}
-	if result.CollectionID != nil {
-		if err = d.Set("collection_id", result.CollectionID); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting collection_id: %s", err)
-		}
-	}
-	if result.Description != nil {
-		if err = d.Set("description", result.Description); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting description: %s", err)
-		}
-	}
-	if result.Tags != nil {
-		if err = d.Set("tags", result.Tags); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting tags: %s", err)
-		}
-	}
-	if result.CreatedTime != nil {
-		if err = d.Set("created_time", result.CreatedTime.String()); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting createdTime: %s", err)
-		}
-	}
-	if result.UpdatedTime != nil {
-		if err = d.Set("updated_time", result.UpdatedTime.String()); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting updatedTime: %s", err)
-		}
-	}
-	if result.Href != nil {
-		if err = d.Set("href", result.Href); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting href: %s", err)
-		}
-	}
-	if result.FeaturesCount != nil {
-		if err = d.Set("features_count", result.FeaturesCount); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting features_count: %s", err)
-		}
-	}
-	if result.FeaturesCount != nil {
-		if err = d.Set("features_count", result.FeaturesCount); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting features_count: %s", err)
-		}
-	}
-	if result.PropertiesCount != nil {
-		if err = d.Set("properties_count", result.PropertiesCount); err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting properties_count: %s", err)
-		}
-	}
-	if result.Features != nil {
-		err = d.Set("features", resourceIbmAppConfigCollectionFeatureToMap(result.Features))
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting features %s", err)
-		}
-	}
-	if result.Properties != nil {
-		err = d.Set("properties", resourceIbmAppConfigCollectionPropertiesToMap(result.Properties))
-		if err != nil {
-			return flex.FmtErrorf("[ERROR] Error setting properties %s", err)
-		}
-	}
-
-	return nil
+	result, _, err := c.Client.CreateCollectionWithContext(c.Ctx, options)
+	return result, err
 }
 
-func resourceIbmAppConfigCollectionFeatureToMap(result []appconfigurationv1.FeatureOutput) (features []map[string]interface{}) {
-	for _, featuresItem := range result {
-		features = append(features, resourceCollectionFeaturesToMap(featuresItem))
-	}
-	return features
+// getCollection asks for the expanded view: without it the API leaves out the description, tags, times and href.
+func getCollection(c *Call) (any, *core.DetailedResponse, error) {
+	options := c.Client.NewGetCollectionOptions(c.IDs[0]).SetExpand(true)
+	return c.Client.GetCollectionWithContext(c.Ctx, options)
 }
 
-func resourceIbmAppConfigCollectionPropertiesToMap(result []appconfigurationv1.PropertyOutput) (properties []map[string]interface{}) {
-	for _, propertiesItem := range result {
-		properties = append(properties, resourceCollectionPropertiesToMap(propertiesItem))
+func updateCollection(c *Call) (any, error) {
+	options := c.Client.NewUpdateCollectionOptions(c.IDs[0])
+	if err := c.Fill(ForUpdate, options); err != nil {
+		return nil, err
 	}
-	return properties
+	result, _, err := c.Client.UpdateCollectionWithContext(c.Ctx, options)
+	return result, err
 }
 
-func resourceCollectionFeaturesToMap(featuresItem appconfigurationv1.FeatureOutput) (featuresMap map[string]interface{}) {
-	featuresMap = map[string]interface{}{}
-
-	if featuresItem.FeatureID != nil {
-		featuresMap["feature_id"] = featuresItem.FeatureID
-	}
-	if featuresItem.Name != nil {
-		featuresMap["name"] = featuresItem.Name
-	}
-	return featuresMap
-}
-
-func resourceCollectionPropertiesToMap(propertiesItem appconfigurationv1.PropertyOutput) (propertiesMap map[string]interface{}) {
-	propertiesMap = map[string]interface{}{}
-
-	if propertiesItem.PropertyID != nil {
-		propertiesMap["property_id"] = propertiesItem.PropertyID
-	}
-	if propertiesItem.Name != nil {
-		propertiesMap["name"] = propertiesItem.Name
-	}
-	return propertiesMap
-}
-
-func resourceIbmIbmAppConfigCollectionUpdate(d *schema.ResourceData, meta interface{}) error {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return nil
-	}
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
-	if err != nil {
-		return flex.FmtErrorf("getAppConfigClient failed %s", err)
-	}
-	options := &appconfigurationv1.UpdateCollectionOptions{}
-
-	options.SetCollectionID(parts[1])
-
-	if ok := d.HasChanges("name", "description", "tags"); ok {
-
-		if _, ok := GetFieldExists(d, "name"); ok {
-			options.SetName(d.Get("name").(string))
-		}
-		if _, ok := GetFieldExists(d, "description"); ok {
-			options.SetDescription(d.Get("description").(string))
-		}
-		if _, ok := GetFieldExists(d, "tags"); ok {
-			options.SetTags(d.Get("tags").(string))
-		}
-
-		_, response, err := appconfigClient.UpdateCollection(options)
-		if err != nil {
-			return flex.FmtErrorf("UpdateCollection failed %s\n%s", err, response)
-		}
-		return resourceIbmIbmAppConfigCollectiontRead(d, meta)
-	}
-	return nil
-}
-
-func resourceIbmIbmAppConfigCollectionDelete(d *schema.ResourceData, meta interface{}) error {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return nil
-	}
-	appconfigClient, err := getAppConfigClient(meta, parts[0])
-	if err != nil {
-		return flex.FmtErrorf("getAppConfigClient failed %s", err)
-	}
-
-	options := &appconfigurationv1.DeleteCollectionOptions{}
-	options.SetCollectionID(parts[1])
-
-	response, err := appconfigClient.DeleteCollection(options)
-	if err != nil {
-		if response != nil && response.StatusCode == 404 {
-			d.SetId("")
-			return nil
-		}
-		return flex.FmtErrorf("[ERROR] DeleteCollection failed %s\n%s", err, response)
-	}
-
-	d.SetId("")
-
-	return nil
+func deleteCollection(c *Call) (*core.DetailedResponse, error) {
+	_, response, err := c.Client.DeleteCollectionWithContext(c.Ctx, c.Client.NewDeleteCollectionOptions(c.IDs[0]))
+	return response, err
 }

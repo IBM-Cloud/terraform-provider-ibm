@@ -8,127 +8,124 @@ import (
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
 	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccIbmIbmAppConfigCollectionBasic(t *testing.T) {
-	var conf appconfigurationv1.Collection
-	instanceName := fmt.Sprintf("tf_app_config_test_%d", acctest.RandIntRange(10, 100))
-	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	collectionId := fmt.Sprintf("tf_collection_id_%d", acctest.RandIntRange(10, 100))
-	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	descriptionUpdate := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	nameUpdate := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	tags := fmt.Sprintf("tags_%d", acctest.RandIntRange(10, 100))
-	tagsUpdated := fmt.Sprintf("tags_updated_%d", acctest.RandIntRange(10, 100))
+const collectionResource = "ibm_app_config_collection.test"
+
+func TestAccIbmAppConfigCollectionBasic(t *testing.T) {
+	collectionID := fmt.Sprintf("tf_collection_%d", acctest.RandIntRange(10, 1000))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		PreCheck:     func() { PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: testAccCheckIbmAppConfigCollectionDestroy,
+		CheckDestroy: CheckDestroy("ibm_app_config_collection", getCollection),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIbmAppConfigCollectionConfigBasic(instanceName, name, collectionId, description, tags),
+				Config: testAccCollectionConfig(collectionID, "Web", "first", "tag1"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckIbmAppConfigCollectionExists("ibm_app_config_collection.ibm_app_config_collection_resource1", conf),
-					resource.TestCheckResourceAttrSet("ibm_app_config_collection.ibm_app_config_collection_resource1", "id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_collection.ibm_app_config_collection_resource1", "name"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_collection.ibm_app_config_collection_resource1", "tags"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_collection.ibm_app_config_collection_resource1", "collection_id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_collection.ibm_app_config_collection_resource1", "description"),
+					CheckExists(collectionResource, getCollection),
+					resource.TestCheckResourceAttrSet(collectionResource, "id"),
+					resource.TestCheckResourceAttrSet(collectionResource, "href"),
+					resource.TestCheckResourceAttrSet(collectionResource, "created_time"),
+					resource.TestCheckResourceAttrSet(collectionResource, "updated_time"),
+					resource.TestCheckResourceAttr(collectionResource, "collection_id", collectionID),
+					resource.TestCheckResourceAttr(collectionResource, "name", "Web"),
+					resource.TestCheckResourceAttr(collectionResource, "description", "first"),
+					resource.TestCheckResourceAttr(collectionResource, "tags", "tag1"),
 				),
 			},
 			{
-				Config: testAccCheckIbmAppConfigCollectionConfigBasic(instanceName, nameUpdate, collectionId, descriptionUpdate, tagsUpdated),
+				Config: testAccCollectionConfig(collectionID, "Mobile", "second", "tag2"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_app_config_collection.ibm_app_config_collection_resource1", "name", nameUpdate),
-					resource.TestCheckResourceAttr("ibm_app_config_collection.ibm_app_config_collection_resource1", "tags", tagsUpdated),
-					resource.TestCheckResourceAttr("ibm_app_config_collection.ibm_app_config_collection_resource1", "description", descriptionUpdate),
+					resource.TestCheckResourceAttr(collectionResource, "name", "Mobile"),
+					resource.TestCheckResourceAttr(collectionResource, "description", "second"),
+					resource.TestCheckResourceAttr(collectionResource, "tags", "tag2"),
+				),
+			},
+			{
+				ResourceName:      collectionResource,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccCollectionConfig(collectionID, name, description, tags string) string {
+	return GUIDConfig() + fmt.Sprintf(`
+		resource "ibm_app_config_collection" "test" {
+			guid          = local.guid
+			collection_id = "%s"
+			name          = "%s"
+			description   = "%s"
+			tags          = "%s"
+		}`, collectionID, name, description, tags)
+}
+
+// getCollection fetches the resource, to check that it exists.
+func getCollection(c *appconfigurationv1.AppConfigurationV1, ids []string) (*core.DetailedResponse, error) {
+	_, response, err := c.GetCollection(c.NewGetCollectionOptions(ids[0]))
+	return response, err
+}
+
+func TestAccIbmAppConfigCollectionDataSourceBasic(t *testing.T) {
+	collectionID := fmt.Sprintf("tf_collection_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_collection.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_collection", getCollection),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCollectionConfig(collectionID, "Web", "first", "tag1") + `
+					data "ibm_app_config_collection" "test" {
+						guid          = ibm_app_config_collection.test.guid
+						collection_id = ibm_app_config_collection.test.collection_id
+						expand        = true
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "href"),
+					resource.TestCheckResourceAttrSet(data, "created_time"),
+					resource.TestCheckResourceAttr(data, "name", "Web"),
+					resource.TestCheckResourceAttr(data, "description", "first"),
+					resource.TestCheckResourceAttr(data, "tags", "tag1"),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmAppConfigCollectionConfigBasic(name, envName, collectionID, description, tags string) string {
-	return fmt.Sprintf(`
-		resource "ibm_resource_instance" "app_config_terraform_test456" {
-			name     = "%s"
-			location = "us-south"
-			service  = "apprapp"
-			plan     = "lite"
-		}
-		resource "ibm_app_config_collection" "ibm_app_config_collection_resource1" {
-			guid           	    = ibm_resource_instance.app_config_terraform_test456.guid
-			name            	= "%s"
-			collection_id     	= "%s"
-			description    	    = "%s"
-			tags    		    = "%s"
-		}`, name, envName, collectionID, description, tags)
-}
+func TestAccIbmAppConfigCollectionsDataSourceBasic(t *testing.T) {
+	// A unique name keeps the search from matching items that are already in the instance.
+	name := fmt.Sprintf("Web %d", acctest.RandIntRange(10, 100000))
+	collectionID := fmt.Sprintf("tf_collection_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_collections.test"
 
-func testAccCheckIbmAppConfigCollectionExists(n string, obj appconfigurationv1.Collection) resource.TestCheckFunc {
-
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return flex.FmtErrorf("Not found: %s", n)
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		options := &appconfigurationv1.GetCollectionOptions{}
-
-		options.SetCollectionID(parts[1])
-
-		result, _, err := appconfigClient.GetCollection(options)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		obj = *result
-		return nil
-	}
-}
-
-func testAccCheckIbmAppConfigCollectionDestroy(s *terraform.State) error {
-
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "ibm_app_config_collection_resource1" {
-			continue
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetCollectionOptions{}
-
-		options.SetCollectionID(parts[1])
-
-		// Try to find the key
-		_, response, err := appconfigClient.GetCollection(options)
-
-		if err == nil {
-			return flex.FmtErrorf("Collection still exists: %s", rs.Primary.ID)
-		} else if response.StatusCode != 404 {
-			return flex.FmtErrorf("[ERROR] Error checking for Collection (%s) has been destroyed: %s", rs.Primary.ID, err)
-		}
-	}
-
-	return nil
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_collection", getCollection),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCollectionConfig(collectionID, name, "first", "tag1") + `
+					data "ibm_app_config_collections" "test" {
+						guid   = ibm_app_config_collection.test.guid
+						search = ibm_app_config_collection.test.name
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "total_count"),
+					resource.TestCheckResourceAttr(data, "collections.#", "1"),
+					resource.TestCheckResourceAttr(data, "collections.0.collection_id", collectionID),
+					resource.TestCheckResourceAttr(data, "collections.0.name", name),
+				),
+			},
+		},
+	})
 }

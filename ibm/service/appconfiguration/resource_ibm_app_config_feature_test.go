@@ -8,142 +8,174 @@ import (
 	"testing"
 
 	acc "github.com/IBM-Cloud/terraform-provider-ibm/ibm/acctest"
-	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/flex"
-
+	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
-	"github.com/IBM/appconfiguration-go-admin-sdk/appconfigurationv1"
 )
 
-func TestAccIbmIbmAppConfigFeatureBasic(t *testing.T) {
-	var conf appconfigurationv1.Feature
-	instanceName := fmt.Sprintf("tf_app_config_test_%d", acctest.RandIntRange(10, 100))
-	name := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	featureID := fmt.Sprintf("tf_feature_id_%d", acctest.RandIntRange(10, 100))
-	featureType := "BOOLEAN"
-	description := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	descriptionUpdate := fmt.Sprintf("tf_description_%d", acctest.RandIntRange(10, 100))
-	nameUpdate := fmt.Sprintf("tf_name_%d", acctest.RandIntRange(10, 100))
-	tags := fmt.Sprintf("tags_%d", acctest.RandIntRange(10, 100))
-	tagsUpdated := fmt.Sprintf("tags_updated_%d", acctest.RandIntRange(10, 100))
+const featureResource = "ibm_app_config_feature.test"
+
+func TestAccIbmAppConfigFeatureBasic(t *testing.T) {
+	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		PreCheck:     func() { PreCheck(t) },
 		Providers:    acc.TestAccProviders,
-		CheckDestroy: testAccCheckIbmAppConfigFeatureDestroy,
+		CheckDestroy: CheckDestroy("ibm_app_config_feature", getFeature),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccCheckIbmAppConfigFeatureConfigBasic(instanceName, name, featureID, featureType, description, tags),
+				Config: testAccFeatureConfig(featureID, "Checkout", "false", "first"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccCheckIbmAppConfigFeatureExists("ibm_app_config_feature.ibm_app_config_feature_resource1", conf),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "type"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "name"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "tags"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "feature_id"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "description"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "enabled"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "enabled_value"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "disabled_value"),
-					resource.TestCheckResourceAttrSet("ibm_app_config_feature.ibm_app_config_feature_resource1", "rollout_percentage"),
+					CheckExists(featureResource, getFeature),
+					resource.TestCheckResourceAttrSet(featureResource, "id"),
+					resource.TestCheckResourceAttrSet(featureResource, "href"),
+					resource.TestCheckResourceAttrSet(featureResource, "created_time"),
+					resource.TestCheckResourceAttr(featureResource, "feature_id", featureID),
+					resource.TestCheckResourceAttr(featureResource, "type", "BOOLEAN"),
+					resource.TestCheckResourceAttr(featureResource, "name", "Checkout"),
+					resource.TestCheckResourceAttr(featureResource, "enabled", "false"),
+					resource.TestCheckResourceAttr(featureResource, "enabled_value", "true"),
+					resource.TestCheckResourceAttr(featureResource, "disabled_value", "false"),
+					resource.TestCheckResourceAttr(featureResource, "description", "first"),
 				),
 			},
 			{
-				Config: testAccCheckIbmAppConfigFeatureConfigBasic(instanceName, nameUpdate, featureID, featureType, descriptionUpdate, tagsUpdated),
+				// The API rejects enabling a feature flag that is in no collection, so `enabled` stays false.
+				Config: testAccFeatureConfig(featureID, "New checkout", "false", "second"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("ibm_app_config_feature.ibm_app_config_feature_resource1", "name", nameUpdate),
-					resource.TestCheckResourceAttr("ibm_app_config_feature.ibm_app_config_feature_resource1", "tags", tagsUpdated),
-					resource.TestCheckResourceAttr("ibm_app_config_feature.ibm_app_config_feature_resource1", "description", descriptionUpdate),
+					resource.TestCheckResourceAttr(featureResource, "name", "New checkout"),
+					resource.TestCheckResourceAttr(featureResource, "enabled", "false"),
+					resource.TestCheckResourceAttr(featureResource, "description", "second"),
+				),
+			},
+			{
+				ResourceName:      featureResource,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// A feature flag that is created in the second environment already exists there, because the API creates
+// it in every environment. The resource then updates it instead of failing.
+func TestAccIbmAppConfigFeatureExistingInOtherEnvironment(t *testing.T) {
+	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
+	// The name and the description belong to the feature in every environment, and names are unique in an
+	// instance, so a name left by an earlier run would fail the update.
+	name := fmt.Sprintf("Checkout %d", acctest.RandIntRange(10, 100000))
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:  func() { PreCheck(t) },
+		Providers: acc.TestAccProviders,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFeatureConfig(featureID, name, "false", "first") + fmt.Sprintf(`
+					resource "ibm_app_config_environment" "other" {
+						guid           = local.guid
+						environment_id = "tf_other"
+						name           = "Other"
+					}
+					resource "ibm_app_config_feature" "other" {
+						guid           = local.guid
+						environment_id = ibm_app_config_environment.other.environment_id
+						feature_id     = "%s"
+						name           = "%s"
+						description    = "first"
+						type           = "BOOLEAN"
+						enabled_value  = "true"
+						disabled_value = "false"
+						depends_on     = [ibm_app_config_feature.test]
+					}`, featureID, name),
+				Check: resource.TestCheckResourceAttr("ibm_app_config_feature.other", "name", name),
+			},
+		},
+	})
+}
+
+func testAccFeatureConfig(featureID, name, enabled, description string) string {
+	return EnvironmentConfig() + fmt.Sprintf(`
+		resource "ibm_app_config_feature" "test" {
+			guid           = local.guid
+			environment_id = ibm_app_config_environment.test.environment_id
+			feature_id     = "%s"
+			name           = "%s"
+			type           = "BOOLEAN"
+			enabled_value  = "true"
+			disabled_value = "false"
+			enabled        = %s
+			description    = "%s"
+			tags           = "test"
+		}`, featureID, name, enabled, description)
+}
+
+// getFeature fetches the resource, to check that it exists.
+func getFeature(c *appconfigurationv1.AppConfigurationV1, ids []string) (*core.DetailedResponse, error) {
+	_, response, err := c.GetFeature(c.NewGetFeatureOptions(ids[0], ids[1]))
+	return response, err
+}
+
+func TestAccIbmAppConfigFeatureDataSourceBasic(t *testing.T) {
+	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_feature.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_feature", getFeature),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFeatureConfig(featureID, "Checkout", "false", "first") + `
+					data "ibm_app_config_feature" "test" {
+						guid           = ibm_app_config_feature.test.guid
+						environment_id = ibm_app_config_feature.test.environment_id
+						feature_id     = ibm_app_config_feature.test.feature_id
+						include        = ["rules"]
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "href"),
+					resource.TestCheckResourceAttrSet(data, "segment_exists"),
+					resource.TestCheckResourceAttr(data, "name", "Checkout"),
+					resource.TestCheckResourceAttr(data, "type", "BOOLEAN"),
+					resource.TestCheckResourceAttr(data, "enabled_value", "true"),
+					resource.TestCheckResourceAttr(data, "disabled_value", "false"),
+					resource.TestCheckResourceAttr(data, "enabled", "false"),
 				),
 			},
 		},
 	})
 }
 
-func testAccCheckIbmAppConfigFeatureConfigBasic(name, envName, featureID, featureType, description, tags string) string {
-	return fmt.Sprintf(`
-		resource "ibm_resource_instance" "app_config_terraform_test456" {
-			name     = "%s"
-			location = "us-south"
-			service  = "apprapp"
-			plan     = "lite"
-		}
-		resource "ibm_app_config_feature" "ibm_app_config_feature_resource1" {
-			guid           	    = ibm_resource_instance.app_config_terraform_test456.guid
-			name            	= "%s"
-			environment_id      = "dev"
-			feature_id     	    = "%s"
-			type            	= "%s"
-			enabled_value  	    = true
-			disabled_value 	    = false
-			description    	    = "%s"
-			tags    		    = "%s"
-			rollout_percentage  = "80"
-			enabled             = false
-		}`, name, envName, featureID, featureType, description, tags)
-}
+func TestAccIbmAppConfigFeaturesDataSourceBasic(t *testing.T) {
+	// A unique name keeps the search from matching items that are already in the instance.
+	name := fmt.Sprintf("Checkout %d", acctest.RandIntRange(10, 100000))
+	featureID := fmt.Sprintf("tf_feature_%d", acctest.RandIntRange(10, 1000))
+	const data = "data.ibm_app_config_features.test"
 
-func testAccCheckIbmAppConfigFeatureExists(n string, obj appconfigurationv1.Feature) resource.TestCheckFunc {
-
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[n]
-		if !ok {
-			return flex.FmtErrorf("Not found: %s", n)
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		options := &appconfigurationv1.GetFeatureOptions{}
-
-		options.SetEnvironmentID("dev")
-		options.SetFeatureID(parts[1])
-
-		result, _, err := appconfigClient.GetFeature(options)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-
-		obj = *result
-		return nil
-	}
-}
-
-func testAccCheckIbmAppConfigFeatureDestroy(s *terraform.State) error {
-
-	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "ibm_app_config_feature_resource1" {
-			continue
-		}
-		parts, err := flex.IdParts(rs.Primary.ID)
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		appconfigClient, err := getAppConfigClient(acc.TestAccProvider.Meta(), parts[0])
-		if err != nil {
-			return flex.FmtErrorf("%s", err)
-		}
-		options := &appconfigurationv1.GetFeatureOptions{}
-
-		options.SetEnvironmentID("dev")
-		options.SetFeatureID(parts[1])
-
-		// Try to find the key
-		_, response, err := appconfigClient.GetFeature(options)
-
-		if err == nil {
-			return flex.FmtErrorf("Feature still exists: %s", rs.Primary.ID)
-		} else if response.StatusCode != 404 {
-			return flex.FmtErrorf("[ERROR] Error checking for Feature (%s) has been destroyed: %s", rs.Primary.ID, err)
-		}
-	}
-
-	return nil
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { PreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: CheckDestroy("ibm_app_config_feature", getFeature),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFeatureConfig(featureID, name, "false", "first") + `
+					data "ibm_app_config_features" "test" {
+						guid           = ibm_app_config_feature.test.guid
+						environment_id = ibm_app_config_feature.test.environment_id
+						search         = ibm_app_config_feature.test.name
+						expand         = true
+					}`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(data, "id"),
+					resource.TestCheckResourceAttrSet(data, "total_count"),
+					resource.TestCheckResourceAttr(data, "features.#", "1"),
+					resource.TestCheckResourceAttr(data, "features.0.feature_id", featureID),
+					resource.TestCheckResourceAttr(data, "features.0.name", name),
+					resource.TestCheckResourceAttr(data, "features.0.type", "BOOLEAN"),
+				),
+			},
+		},
+	})
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/IBM/go-sdk-core/v5/core"
 )
 
+// DataSourceIBMAppConfigIntegrationKms is kept for existing configurations. New configurations use `ibm_app_config_integration`.
 func DataSourceIBMAppConfigIntegrationKms() *schema.Resource {
 	return &schema.Resource{
 		Read: dataSourceIbmAppConfigIntegrationKmsRead,
@@ -79,7 +80,7 @@ func DataSourceIBMAppConfigIntegrationKms() *schema.Resource {
 func dataSourceIbmAppConfigIntegrationKmsRead(d *schema.ResourceData, meta interface{}) error {
 	guid := d.Get("guid").(string)
 
-	appconfigClient, err := getAppConfigClient(meta, guid)
+	appconfigClient, err := NewClient(meta, guid)
 	if err != nil {
 		return flex.FmtErrorf("getAppConfigClient failed %s", err)
 	}
