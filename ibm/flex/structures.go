@@ -2043,6 +2043,28 @@ func GenerateExternalAccountIdentityInteraction(d *schema.ResourceData) iampolic
 	return iampolicymanagementv1.ExternalAccountIdentityInteractionPatch{}
 }
 
+// RestrictAMSettingsToConfiguredIdentityTypes removes the identity types that are not present in the
+// resource data from the flattened settings. The API always returns every identity type, but a
+// configuration may only manage some of them; keeping the unmanaged ones in state makes the
+// identity_types set element differ from the configuration on every plan.
+func RestrictAMSettingsToConfiguredIdentityTypes(d *schema.ResourceData, externalIdentityInteraction []map[string]interface{}) []map[string]interface{} {
+	configured := getFirstElementFromSet(getElementFromResource(d, "external_account_identity_interaction")["identity_types"])
+	for _, interaction := range externalIdentityInteraction {
+		identityTypes, ok := interaction["identity_types"].([]map[string]interface{})
+		if !ok {
+			continue
+		}
+		for _, identityType := range identityTypes {
+			for _, name := range []string{"user", "service_id", "service"} {
+				if getFirstElementFromSet(configured[name]) == nil {
+					identityType[name] = make([]map[string]interface{}, 0)
+				}
+			}
+		}
+	}
+	return externalIdentityInteraction
+}
+
 func getFirstElementFromSet(elem interface{}) map[string]interface{} {
 	set, ok := elem.(*schema.Set)
 	if ok && len(set.List()) != 0 {

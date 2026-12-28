@@ -154,7 +154,7 @@ func resourceIBMAccountSettingsExternalInteractionGet(context context.Context, d
 		return tfErr.GetDiag()
 	}
 	if _, ok := d.GetOk("external_account_identity_interaction"); ok {
-		d.Set("external_account_identity_interaction", flex.FlattenAMSettingsExternalIdentityInteraction(amAccountSettings))
+		d.Set("external_account_identity_interaction", flex.RestrictAMSettingsToConfiguredIdentityTypes(d, flex.FlattenAMSettingsExternalIdentityInteraction(amAccountSettings)))
 	}
 
 	d.SetId(accountID)
