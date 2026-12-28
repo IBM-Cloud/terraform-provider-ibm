@@ -78,6 +78,7 @@ func ResourceIBMEnFCMDestination() *schema.Resource {
 									"private_key": {
 										Type:        schema.TypeString,
 										Required:    true,
+										Sensitive:   true,
 										Description: "The FCM private_key.",
 									},
 									"client_email": {

@@ -229,6 +229,7 @@ func ResourceIBMCdTektonPipelineTrigger() *schema.Resource {
 						"value": &schema.Schema{
 							Type:             schema.TypeString,
 							Optional:         true,
+							Sensitive:        true,
 							DiffSuppressFunc: flex.SuppressGenericWebhookRawSecret,
 							Description:      "Secret value, not needed if secret type is `internal_validation`.",
 						},

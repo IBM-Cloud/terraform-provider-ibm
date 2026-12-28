@@ -78,6 +78,7 @@ func ResourceIBMEnSlackDestination() *schema.Resource {
 									"token": {
 										Type:        schema.TypeString,
 										Optional:    true,
+										Sensitive:   true,
 										Description: "Slack Bot token. Required in case of type is direct_message",
 									},
 								},

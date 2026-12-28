@@ -52,7 +52,7 @@ Review the argument reference that you can specify for your resource.
   Nested scheme for **params**:
 
   - `client_id` - (String) Project Id value for Huawei project.
-  - `client_secret` - (String) Private Key value for Huawei project
+  - `client_secret` - (Required, String, Sensitive) Private Key value for Huawei project
   - `pre_prod` - (Optional, bool) The flag to set your destination as pre prod destination or Prod Destination. The option is only available with Standard plan
 
 ## Attribute reference
