@@ -131,6 +131,9 @@ func TestAccIbmSmHsmLifecycleStep11DestinationApply(t *testing.T) {
 func TestAccIbmSmHsmLifecycleStep12DestinationHealth(t *testing.T) {
 	hsmLifecycleStep(t, (*hsmFlow).step12DestinationHealth)
 }
+func TestAccIbmSmHsmLifecycleStep12aDestinationHealthCheck(t *testing.T) {
+	hsmLifecycleStep(t, (*hsmFlow).step12aDestinationHealthCheck)
+}
 func TestAccIbmSmHsmLifecycleStep13DestinationDataSources(t *testing.T) {
 	hsmLifecycleStep(t, (*hsmFlow).step13DestinationDataSources)
 }
@@ -145,6 +148,11 @@ func TestAccIbmSmHsmLifecycleStep16ServerCaDataSource(t *testing.T) {
 }
 func TestAccIbmSmHsmLifecycleStep17ClientCertificateDataSources(t *testing.T) {
 	hsmLifecycleStep(t, (*hsmFlow).step17ClientCertificateDataSources)
+}
+
+// Step 17a runs after the steps that need a completed path, because the reset moves the path out of completed.
+func TestAccIbmSmHsmLifecycleStep17aPathReset(t *testing.T) {
+	hsmLifecycleStep(t, (*hsmFlow).step17aPathReset)
 }
 
 // Step 18 always runs, even after a failed step, so the destination is not left behind.
@@ -430,6 +438,23 @@ func (f *hsmFlow) step12DestinationHealth(t *testing.T) {
 	checkSet(t, d, "health_as_of")
 }
 
+// step12aDestinationHealthCheck runs the ibm_sm_hsm_destination_health_check resource. Create waits until the
+// health is evaluated. As in step 12, the HA group uses placeholder serials, so any evaluated state is accepted.
+func (f *hsmFlow) step12aDestinationHealthCheck(t *testing.T) {
+	d := f.create(t, "ibm_sm_hsm_destination_health_check", map[string]interface{}{
+		"instance_id":    f.instanceID,
+		"destination_id": f.destinationID(),
+	})
+	switch state := d.Get("health_state").(string); state {
+	case secretsmanagerinstancemanagementv2.DestinationHealthSnapshot_HealthState_Healthy,
+		secretsmanagerinstancemanagementv2.DestinationHealthSnapshot_HealthState_Degraded,
+		secretsmanagerinstancemanagementv2.DestinationHealthSnapshot_HealthState_Unhealthy:
+	default:
+		t.Fatalf("destination health_state is %q, want healthy, degraded or unhealthy", state)
+	}
+	checkSet(t, d, "health_as_of")
+}
+
 // checkAttr fails the step when a data source attribute is not the expected value.
 func checkAttr(t *testing.T, d *schema.ResourceData, key string, want interface{}) {
 	t.Helper()
@@ -538,6 +563,30 @@ func (f *hsmFlow) step17ClientCertificateDataSources(t *testing.T) {
 		"destination_id": f.destinationID(),
 	})
 	checkListHas(t, list, "client_certificates", certID)
+}
+
+// step17aPathReset runs the ibm_sm_hsm_path_reset resource on the completed path. The service only resets a
+// completed path when its health_state is unhealthy, so for this healthy path it is expected to answer 409
+// reset_not_allowed. That rejection passes the step. Any other error fails it.
+func (f *hsmFlow) step17aPathReset(t *testing.T) {
+	r := acc.TestAccProvider.ResourcesMap["ibm_sm_hsm_path_reset"]
+	if r == nil {
+		t.Fatal("ibm_sm_hsm_path_reset is not registered in the provider")
+	}
+	d := schema.TestResourceDataRaw(t, r.Schema, map[string]interface{}{
+		"instance_id":    f.instanceID,
+		"destination_id": f.destinationID(),
+		"path_id":        f.pathID(),
+	})
+	diags := r.CreateContext(f.ctx, d, f.meta)
+	if !diags.HasError() {
+		checkSet(t, d, "href")
+		return
+	}
+	if msg := diagString(diags); !strings.Contains(msg, "reset_not_allowed") {
+		t.Fatalf("ibm_sm_hsm_path_reset create failed with an unexpected error: %s", msg)
+	}
+	t.Log("path reset was rejected with reset_not_allowed, as expected for a path that is not unhealthy")
 }
 
 func testAccHsmLifecycleSignCSR(csrPEM, caCertPath, caKeyPath string) (string, error) {

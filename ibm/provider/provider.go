@@ -1750,10 +1750,12 @@ func Provider() *schema.Provider {
 			"ibm_sm_hsm_client_certificate_activation": secretsmanagerinstancemanagement.ResourceIbmSmHsmClientCertificateActivation(),
 			"ibm_sm_hsm_destination":                   secretsmanagerinstancemanagement.ResourceIbmSmHsmDestination(),
 			"ibm_sm_hsm_destination_apply":             secretsmanagerinstancemanagement.ResourceIbmSmHsmDestinationApply(),
+			"ibm_sm_hsm_destination_health_check":      secretsmanagerinstancemanagement.ResourceIbmSmHsmDestinationHealthCheck(),
 			"ibm_sm_hsm_ha_group":                      secretsmanagerinstancemanagement.ResourceIbmSmHsmHaGroup(),
 			"ibm_sm_hsm_path":                          secretsmanagerinstancemanagement.ResourceIbmSmHsmPath(),
 			"ibm_sm_hsm_path_build":                    secretsmanagerinstancemanagement.ResourceIbmSmHsmPathBuild(),
 			"ibm_sm_hsm_path_health_check":             secretsmanagerinstancemanagement.ResourceIbmSmHsmPathHealthCheck(),
+			"ibm_sm_hsm_path_reset":                    secretsmanagerinstancemanagement.ResourceIbmSmHsmPathReset(),
 			"ibm_sm_hsm_server_ca":                     secretsmanagerinstancemanagement.ResourceIbmSmHsmServerCa(),
 
 			// satellite  resources
@@ -2442,10 +2444,12 @@ func Validator() validate.ValidatorDict {
 				"ibm_sm_hsm_client_certificate_activation":                           secretsmanagerinstancemanagement.ResourceIbmSmHsmClientCertificateActivationValidator(),
 				"ibm_sm_hsm_destination":                                             secretsmanagerinstancemanagement.ResourceIbmSmHsmDestinationValidator(),
 				"ibm_sm_hsm_destination_apply":                                       secretsmanagerinstancemanagement.ResourceIbmSmHsmDestinationApplyValidator(),
+				"ibm_sm_hsm_destination_health_check":                                secretsmanagerinstancemanagement.ResourceIbmSmHsmDestinationHealthCheckValidator(),
 				"ibm_sm_hsm_ha_group":                                                secretsmanagerinstancemanagement.ResourceIbmSmHsmHaGroupValidator(),
 				"ibm_sm_hsm_path":                                                    secretsmanagerinstancemanagement.ResourceIbmSmHsmPathValidator(),
 				"ibm_sm_hsm_path_build":                                              secretsmanagerinstancemanagement.ResourceIbmSmHsmPathBuildValidator(),
 				"ibm_sm_hsm_path_health_check":                                       secretsmanagerinstancemanagement.ResourceIbmSmHsmPathHealthCheckValidator(),
+				"ibm_sm_hsm_path_reset":                                              secretsmanagerinstancemanagement.ResourceIbmSmHsmPathResetValidator(),
 				"ibm_sm_hsm_server_ca":                                               secretsmanagerinstancemanagement.ResourceIbmSmHsmServerCaValidator(),
 
 				// // Added for Code Engine
