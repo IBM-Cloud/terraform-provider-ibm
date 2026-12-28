@@ -2504,6 +2504,120 @@ func testAccCheckIBMISLBPoolHealthMonitorCodesRemovedConfig(vpcname, subnetname,
 	`, vpcname, subnetname, zone, cidr, name, poolName)
 }
 
+// TestAccIBMISLBPool_health_monitor_codes_reset_to_default verifies that removing
+// response.codes while response.body_regex stays resets codes to the service
+// default ["200"].
+func TestAccIBMISLBPool_health_monitor_codes_reset_to_default(t *testing.T) {
+	var lb string
+	vpcname := fmt.Sprintf("tflbp-vpc-%d", acctest.RandIntRange(10, 100))
+	subnetname := fmt.Sprintf("tflbpc-name-%d", acctest.RandIntRange(10, 100))
+	name := fmt.Sprintf("tfcreate%d", acctest.RandIntRange(10, 100))
+	poolName := fmt.Sprintf("tflbpoolc%d", acctest.RandIntRange(10, 100))
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolDestroy,
+		Steps: []resource.TestStep{
+			// Step 1: create pool with explicit codes and body_regex
+			{
+				Config: testAccCheckIBMISLBPoolHealthMonitorCodesBodyRegexConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, name, poolName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckIBMISLBPoolExists("ibm_is_lb_pool.testacc_lb_pool", lb),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.codes.#", "1"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.codes.0", "202"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.body_regex", "ACTIVE"),
+				),
+			},
+			// Step 2: remove codes, keep body_regex - codes must reset to the default.
+			// The test framework also asserts the post-apply plan is empty, which
+			// covers the diff suppression for a pool left on the default ["200"].
+			{
+				Config: testAccCheckIBMISLBPoolHealthMonitorCodesBodyRegexRemovedConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, name, poolName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckIBMISLBPoolExists("ibm_is_lb_pool.testacc_lb_pool", lb),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.codes.#", "1"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.codes.0", "200"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool.testacc_lb_pool", "health_monitor.0.response.0.body_regex", "ACTIVE"),
+				),
+			},
+		},
+	})
+}
+
+func testAccCheckIBMISLBPoolHealthMonitorCodesBodyRegexConfig(vpcname, subnetname, zone, cidr, name, poolName string) string {
+	return fmt.Sprintf(`
+	resource "ibm_is_vpc" "testacc_vpc" {
+		name = "%s"
+	}
+	resource "ibm_is_subnet" "testacc_subnet" {
+		name            = "%s"
+		vpc             = ibm_is_vpc.testacc_vpc.id
+		zone            = "%s"
+		ipv4_cidr_block = "%s"
+	}
+	resource "ibm_is_lb" "testacc_LB" {
+		name    = "%s"
+		subnets = [ibm_is_subnet.testacc_subnet.id]
+	}
+	resource "ibm_is_lb_pool" "testacc_lb_pool" {
+		name           = "%s"
+		lb             = ibm_is_lb.testacc_LB.id
+		algorithm      = "round_robin"
+		protocol       = "http"
+		health_delay   = 45
+		health_retries = 5
+		health_timeout = 15
+		health_type    = "http"
+		health_monitor {
+			request {
+				method = "get"
+			}
+			response {
+				body_regex = "ACTIVE"
+				codes      = ["202"]
+			}
+		}
+	}
+	`, vpcname, subnetname, zone, cidr, name, poolName)
+}
+
+func testAccCheckIBMISLBPoolHealthMonitorCodesBodyRegexRemovedConfig(vpcname, subnetname, zone, cidr, name, poolName string) string {
+	return fmt.Sprintf(`
+	resource "ibm_is_vpc" "testacc_vpc" {
+		name = "%s"
+	}
+	resource "ibm_is_subnet" "testacc_subnet" {
+		name            = "%s"
+		vpc             = ibm_is_vpc.testacc_vpc.id
+		zone            = "%s"
+		ipv4_cidr_block = "%s"
+	}
+	resource "ibm_is_lb" "testacc_LB" {
+		name    = "%s"
+		subnets = [ibm_is_subnet.testacc_subnet.id]
+	}
+	resource "ibm_is_lb_pool" "testacc_lb_pool" {
+		name           = "%s"
+		lb             = ibm_is_lb.testacc_LB.id
+		algorithm      = "round_robin"
+		protocol       = "http"
+		health_delay   = 45
+		health_retries = 5
+		health_timeout = 15
+		health_type    = "http"
+		health_monitor {
+			request {
+				method = "get"
+			}
+			response {
+				body_regex = "ACTIVE"
+			}
+		}
+	}
+	`, vpcname, subnetname, zone, cidr, name, poolName)
+}
+
 // TestAccIBMISLBPool_health_monitor_body_removal verifies that removing
 // request.body from config sends null to the API (not just clearing in state).
 func TestAccIBMISLBPool_health_monitor_body_removal(t *testing.T) {
