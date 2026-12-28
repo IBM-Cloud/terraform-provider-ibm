@@ -70,7 +70,7 @@ Review the argument reference that you can specify for your resource.
 
   - `type` - (Required, String) The Slack destination type. The supported type are incoming_webhook and direct_message
   - `url` - (Optional, String) Slack Webhook url.
-  - `token` - (Optional, String) Token of slack application.
+  - `token` - (Optional, String, Sensitive) Token of slack application.
 
 ## Attribute reference
 
