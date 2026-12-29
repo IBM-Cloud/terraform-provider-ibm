@@ -90,6 +90,41 @@ func TestAccIBMISLBPoolMembers_basic(t *testing.T) {
 	})
 }
 
+// The API saves and returns a weight on a round_robin pool of an application load
+// balancer. The weight has to be sent, or the next plan shows a change from 50 to 30.
+func TestAccIBMISLBPoolMembers_roundRobinWeight(t *testing.T) {
+	suffix := acctest.RandIntRange(1000, 9999)
+	config := testAccCheckIBMISLBPoolMembersBaseConfigAlgorithm(suffix, "round_robin") + `
+	resource "ibm_is_lb_pool_members" "testacc_members" {
+		lb   = ibm_is_lb.testacc_lb.id
+		pool = ibm_is_lb_pool.testacc_pool.pool_id
+		members {
+			port           = 8080
+			target_address = "192.168.0.1"
+			weight         = 30
+		}
+	}`
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMembersDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.TestCheckTypeSetElemNestedAttrs(testAccLBPoolMembersName, "members.*", map[string]string{
+					"target_address": "192.168.0.1", "weight": "30",
+				}),
+			},
+			{
+				// The second plan is empty.
+				Config:   config,
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func TestAccIBMISLBPoolMembers_poolNotEmpty(t *testing.T) {
 	suffix := acctest.RandIntRange(1000, 9999)
 
@@ -158,6 +193,125 @@ func TestAccIBMISLBPoolMembers_invalidMembers(t *testing.T) {
 	})
 }
 
+// A weight that is removed from the configuration is the default weight again.
+// The API keeps the old weight of a member that is sent without one, so the
+// weight has to be sent as 50.
+func TestAccIBMISLBPoolMembers_weightBackToDefault(t *testing.T) {
+	suffix := acctest.RandIntRange(1000, 9999)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMembersDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMISLBPoolMembersConfig(suffix, `
+					members {
+						port           = 8080
+						target_address = "192.168.0.1"
+						weight         = 10
+					}`),
+				Check: resource.TestCheckTypeSetElemNestedAttrs(testAccLBPoolMembersName, "members.*", map[string]string{
+					"target_address": "192.168.0.1", "weight": "10",
+				}),
+			},
+			{
+				Config: testAccCheckIBMISLBPoolMembersConfig(suffix, `
+					members {
+						port           = 8080
+						target_address = "192.168.0.1"
+					}`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(testAccLBPoolMembersName, "members.*", map[string]string{
+						"target_address": "192.168.0.1", "weight": "50",
+					}),
+					resource.TestCheckResourceAttr(testAccLBPoolMembersName, "member_details.0.weight", "50"),
+				),
+			},
+		},
+	})
+}
+
+// A private path load balancer does not return a weight that its algorithm
+// ignores, so the weight is refused before any member is created.
+func TestAccIBMISLBPoolMembers_privatePathWeight(t *testing.T) {
+	suffix := acctest.RandIntRange(1000, 9999)
+	config := func(weight int) string {
+		return fmt.Sprintf(`
+		resource "ibm_is_vpc" "testacc_vpc" {
+			name = "tflbpms-vpc-%[1]d"
+		}
+		resource "ibm_is_subnet" "testacc_subnet" {
+			name            = "tflbpms-subnet-%[1]d"
+			vpc             = ibm_is_vpc.testacc_vpc.id
+			zone            = "%[2]s"
+			ipv4_cidr_block = "%[3]s"
+		}
+		resource "ibm_is_lb" "testacc_lb" {
+			name    = "tflbpms-lb-%[1]d"
+			profile = "network-private-path"
+			type    = "private_path"
+			subnets = [ibm_is_subnet.testacc_subnet.id]
+		}
+		resource "ibm_is_lb_pool" "testacc_pool" {
+			name           = "tflbpms-pool-%[1]d"
+			lb             = ibm_is_lb.testacc_lb.id
+			algorithm      = "round_robin"
+			protocol       = "tcp"
+			health_delay   = 45
+			health_retries = 5
+			health_timeout = 30
+			health_type    = "tcp"
+		}
+		resource "ibm_is_lb_pool_members" "testacc_members" {
+			lb   = ibm_is_lb.testacc_lb.id
+			pool = ibm_is_lb_pool.testacc_pool.pool_id
+			members {
+				port           = 8080
+				target_address = "192.168.0.1"
+				weight         = %[4]d
+			}
+		}`, suffix, acc.ISZoneName, acc.ISCIDR, weight)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMembersDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config:      config(30),
+				ExpectError: regexp.MustCompile(`does\s+not\s+use\s+member\s+weights`),
+			},
+			{
+				Config: config(50),
+				Check:  resource.TestCheckResourceAttr(testAccLBPoolMembersName, "members.#", "1"),
+			},
+		},
+	})
+}
+
+// A target that does not exist is an error, and the pool stays without members.
+func TestAccIBMISLBPoolMembers_unknownTarget(t *testing.T) {
+	suffix := acctest.RandIntRange(1000, 9999)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMembersDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMISLBPoolMembersConfig(suffix, `
+					members {
+						port      = 8080
+						target_id = "0717_00000000-0000-0000-0000-000000000000"
+					}`),
+				ExpectError: regexp.MustCompile(`ReplaceLoadBalancerPoolMembersWithContext\s+failed`),
+			},
+		},
+	})
+}
+
 // testAccLBPoolMembersIDs records the member ID of each address in ids. For the
 // addresses in unchanged, it first checks that the ID is the recorded one.
 func testAccLBPoolMembersIDs(ids map[string]string, unchanged []string) resource.TestCheckFunc {
@@ -218,6 +372,10 @@ func testAccCheckIBMISLBPoolMembersDestroy(s *terraform.State) error {
 }
 
 func testAccCheckIBMISLBPoolMembersBaseConfig(suffix int) string {
+	return testAccCheckIBMISLBPoolMembersBaseConfigAlgorithm(suffix, "weighted_round_robin")
+}
+
+func testAccCheckIBMISLBPoolMembersBaseConfigAlgorithm(suffix int, algorithm string) string {
 	return fmt.Sprintf(`
 	resource "ibm_is_vpc" "testacc_vpc" {
 		name = "tflbpms-vpc-%[1]d"
@@ -235,14 +393,14 @@ func testAccCheckIBMISLBPoolMembersBaseConfig(suffix int) string {
 	resource "ibm_is_lb_pool" "testacc_pool" {
 		name           = "tflbpms-pool-%[1]d"
 		lb             = ibm_is_lb.testacc_lb.id
-		algorithm      = "weighted_round_robin"
+		algorithm      = "%[4]s"
 		protocol       = "http"
 		health_delay   = 45
 		health_retries = 5
 		health_timeout = 30
 		health_type    = "tcp"
 	}
-	`, suffix, acc.ISZoneName, acc.ISCIDR)
+	`, suffix, acc.ISZoneName, acc.ISCIDR, algorithm)
 }
 
 func testAccCheckIBMISLBPoolMembersConfig(suffix int, members string) string {

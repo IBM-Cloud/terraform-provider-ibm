@@ -61,12 +61,40 @@ resource "ibm_is_lb_pool_members" "example" {
 }
 ```
 
+### One pool for each load balancer in a nested map
+
+```terraform
+locals {
+  alb_data = {
+    lb1 = { target_address_backend = ["10.240.0.4", "10.240.0.5", "10.240.0.6"] }
+    lb2 = { target_address_backend = ["10.240.64.4", "10.240.64.5"] }
+  }
+}
+
+resource "ibm_is_lb_pool_members" "example" {
+  for_each = local.alb_data
+
+  lb   = ibm_is_lb.alb[each.key].id
+  pool = ibm_is_lb_pool.alb_pool[each.key].pool_id
+
+  dynamic "members" {
+    for_each = each.value.target_address_backend
+    content {
+      port           = 443
+      target_address = members.value
+    }
+  }
+}
+```
+
 ## Availability during an update
-If only some members change, only those are updated, one after another. The resource waits until each change is provisioned, but it does not wait for the health checks. If you change the port of every member, for example, all of them can be unhealthy for a short time.
+Every change is sent as one request with the complete list of members. The API keeps a member that has the same target and port, with the same ID, and changes its weight if needed. A member with a new port or a new target is a new member with a new ID, and the old one is removed. If the configuration already matches the pool, no request is sent.
 
-If none of the current targets stays in the configuration, all members are replaced with one request. The pool can be without a healthy member until the new members pass their health checks. To avoid this, add the new members in one apply, and remove the old ones in a second apply.
+The resource waits until the change is provisioned and the removed members are gone, but it does not wait for the health checks. If you change the port or the target of every member, the pool can be without a healthy member until the new members pass their health checks. To avoid this, add the new members in one apply, and remove the old ones in a second apply.
 
-An update fails if a member that it created or changed ends in the `failed` status. A member that was already `failed` and that the update does not change does not make the update fail.
+An update fails if a member ends in the `failed` status because of the update, or if a removed member is still in the pool afterwards. A member that was already `failed` before the update does not make the update fail.
+
+If you change the algorithm of the pool, for example from `weighted_round_robin` to `round_robin` on an application load balancer, the API can reset the weights of the members to `50`. Run `terraform apply` a second time to set the weights again.
 
 If the members are created but do not become ready, the resource reports a warning and not an error. An error would make Terraform delete and create all members in the next apply. To stop on this, check the status in a `check` block or a postcondition:
 
@@ -99,7 +127,7 @@ Review the argument references that you can specify for your resource.
   - `target_address` - (Optional, String) The IP address of the member. Exactly one of `target_address`, `target_id`, or `target_fqdn` must be set.
   - `target_fqdn` - (Optional, String) The fully qualified domain name of the member. The load balancer must have `fqdn_pool_members_supported` set to `true`.
   - `target_id` - (Optional, String) The unique identifier of the virtual server instance, reserved IP, or application load balancer.
-  - `weight` - (Optional, Integer) The weight of the member, from `0` to `100`. Default: `50`. It is used only if the pool algorithm is `weighted_round_robin`.
+  - `weight` - (Optional, Integer) The weight of the member, from `0` to `100`. Default: `50`. The weight is always sent to the API. A private path network load balancer saves a weight but does not return it, unless the pool algorithm is `weighted_round_robin` or `weighted_forwarding`. Terraform would then show a change after every apply, so for such a load balancer a weight other than `50` is an error.
 
 ~> **Note:** The resource cannot be created for a pool that already has members. Import the pool members instead.
 

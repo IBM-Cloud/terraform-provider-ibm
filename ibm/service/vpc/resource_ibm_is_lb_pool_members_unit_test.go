@@ -4,97 +4,23 @@
 package vpc
 
 import (
-	"context"
+	"encoding/json"
 	"fmt"
-	"sort"
 	"testing"
-	"time"
 
+	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/IBM/vpc-go-sdk/vpcv1"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func lbMember(port int, field, value string, weight ...int) map[string]interface{} {
-	member := map[string]interface{}{"port": port, field: value}
-	if len(weight) > 0 {
-		member["weight"] = weight[0]
-	}
-	return member
-}
-
-func lbMembersData(t *testing.T, id string, members ...interface{}) *schema.ResourceData {
-	d := schema.TestResourceDataRaw(t, ResourceIBMISLBPoolMembers().Schema, map[string]interface{}{"lb": "lb1", "pool": "p1", "members": members})
-	d.SetId(id)
-	return d
-}
-
-func lbMembersOf(d *schema.ResourceData) []string {
-	out := []string{}
-	for _, spec := range expandLBPoolMemberSpecs(d) {
-		out = append(out, fmt.Sprintf("%s w%d", spec.key(), spec.Weight))
-	}
-	sort.Strings(out)
-	return out
-}
 
 func TestLBPoolMembersSchema(t *testing.T) {
 	assert.NoError(t, ResourceIBMISLBPoolMembers().InternalValidate(nil, true))
 }
 
-func TestLBPoolMembersCreateUsesOnePut(t *testing.T) {
-	fake, meta := newFakeLB(t, "weighted_round_robin")
-	d := lbMembersData(t, "", lbMember(80, "target_address", "10.0.0.1", 20), lbMember(80, "target_id", "vsi1"), lbMember(80, "target_fqdn", "A.example.com", 0))
-	requireNoDiagErrors(t, resourceIBMISLBPoolMembersCreate(context.Background(), d, meta))
-
-	// Weight 0 is sent, and the default weight is left out.
-	assert.Equal(t, []string{`PUT members {"members":[` +
-		`{"port":80,"target":{"address":"10.0.0.1"},"weight":20},` +
-		`{"port":80,"target":{"fqdn":"A.example.com"},"weight":0},` +
-		`{"port":80,"target":{"id":"vsi1"}}]}`}, fake.take())
-	assert.Equal(t, "lb1/p1", d.Id())
-	assert.Equal(t, []string{"address:10.0.0.1|80 w20", "fqdn:a.example.com|80 w0", "id:vsi1|80 w50"}, lbMembersOf(d))
-	assert.Len(t, d.Get("member_details"), 3)
-	assert.Equal(t, "crn:lb1", d.Get("related_crn"))
-}
-
-func TestLBPoolMembersCreateGuards(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.1"}})
-	d := lbMembersData(t, "", lbMember(80, "target_address", "10.0.0.2"))
-	diags := resourceIBMISLBPoolMembersCreate(context.Background(), d, meta)
-	require.True(t, diags.HasError())
-	assert.Contains(t, diags[0].Summary, "lb1/p1")
-	assert.Empty(t, d.Id())
-
-	fake.members, fake.instanceGroup = nil, true
-	diags = resourceIBMISLBPoolMembersCreate(context.Background(), d, meta)
-	require.True(t, diags.HasError())
-	assert.Contains(t, diags[0].Summary, "instance group (ig1)")
-
-	fake.instanceGroup, fake.lbStatus = false, "failed"
-	diags = resourceIBMISLBPoolMembersCreate(context.Background(), d, meta)
-	require.True(t, diags.HasError())
-	assert.Empty(t, fake.take())
-}
-
-func TestLBPoolMembersWeightIsNotSentToRoundRobinPool(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	d := lbMembersData(t, "", lbMember(80, "target_address", "10.0.0.1", 20))
-	diags := resourceIBMISLBPoolMembersCreate(context.Background(), d, meta)
-	requireNoDiagErrors(t, diags)
-	require.Len(t, diags, 1)
-	assert.Equal(t, diag.Warning, diags[0].Severity)
-	assert.NotContains(t, fake.take()[0], "weight")
-	// The configured weight stays in the state, so there is no permanent diff.
-	assert.Equal(t, []string{"address:10.0.0.1|80 w20"}, lbMembersOf(d))
-}
-
-func TestLBPoolMembersPlan(t *testing.T) {
+func TestLBPoolMembersUnchanged(t *testing.T) {
 	live := func(items ...string) []vpcv1.LoadBalancerPoolMember {
 		members := []vpcv1.LoadBalancerPoolMember{}
 		for _, item := range items {
@@ -102,7 +28,11 @@ func TestLBPoolMembersPlan(t *testing.T) {
 			var port, weight int64
 			_, err := fmt.Sscanf(item, "%s %s %d %d", &id, &address, &port, &weight)
 			require.NoError(t, err)
-			members = append(members, vpcv1.LoadBalancerPoolMember{ID: &id, Port: &port, Weight: &weight, Target: &vpcv1.LoadBalancerPoolMemberTarget{Address: &address}})
+			member := vpcv1.LoadBalancerPoolMember{ID: &id, Port: &port, Weight: &weight, Target: &vpcv1.LoadBalancerPoolMemberTarget{Address: &address}}
+			if weight < 0 { // the API returned no weight
+				member.Weight = nil
+			}
+			members = append(members, member)
 		}
 		return members
 	}
@@ -113,85 +43,27 @@ func TestLBPoolMembersPlan(t *testing.T) {
 		name    string
 		desired []lbPoolMemberSpec
 		live    []vpcv1.LoadBalancerPoolMember
-		want    string
+		want    bool
 	}{
-		{"nothing to do", nil, nil, "replace=false patch=[] create=0 delete=[]"},
-		{"empty pool", []lbPoolMemberSpec{spec("a", 80, 50)}, nil, "replace=true patch=[] create=0 delete=[]"},
-		{"remove all", nil, live("m1 a 80 50"), "replace=true patch=[] create=0 delete=[]"},
-		{"unchanged", []lbPoolMemberSpec{spec("a", 80, 50)}, live("m1 a 80 50"), "replace=false patch=[] create=0 delete=[]"},
-		{"weight", []lbPoolMemberSpec{spec("a", 80, 10), spec("b", 80, 50)}, live("m1 a 80 50", "m2 b 80 50"), "replace=false patch=[m1:weight] create=0 delete=[]"},
-		{"port of all members", []lbPoolMemberSpec{spec("a", 81, 50), spec("b", 81, 50)}, live("m1 a 80 50", "m2 b 80 50"), "replace=false patch=[m1:port m2:port] create=0 delete=[]"},
-		{"add", []lbPoolMemberSpec{spec("a", 80, 50), spec("b", 80, 50)}, live("m1 a 80 50"), "replace=false patch=[] create=1 delete=[]"},
-		{"remove", []lbPoolMemberSpec{spec("b", 80, 50)}, live("m1 a 80 50", "m2 b 80 50"), "replace=false patch=[] create=0 delete=[m1]"},
-		{"one other target", []lbPoolMemberSpec{spec("a", 80, 50), spec("c", 80, 50)}, live("m1 a 80 50", "m2 b 80 50"), "replace=false patch=[m2:target] create=0 delete=[]"},
-		{"all other targets", []lbPoolMemberSpec{spec("c", 80, 50), spec("d", 80, 50)}, live("m1 a 80 50", "m2 b 80 50"), "replace=true patch=[] create=0 delete=[]"},
-		{"single other target", []lbPoolMemberSpec{spec("c", 80, 50)}, live("m1 a 80 50"), "replace=false patch=[m1:target] create=0 delete=[]"},
-		{"same target on shifted ports", []lbPoolMemberSpec{spec("a", 81, 50), spec("a", 82, 50)}, live("m1 a 80 50", "m2 a 81 50"), "replace=false patch=[m1:port] create=0 delete=[]"},
+		{"nothing", nil, nil, true},
+		{"unchanged", []lbPoolMemberSpec{spec("a", 80, 50), spec("b", 80, 20)}, live("m1 b 80 20", "m2 a 80 50"), true},
+		{"weight back to 50", []lbPoolMemberSpec{spec("a", 80, 50)}, live("m1 a 80 10"), false},
+		{"weight", []lbPoolMemberSpec{spec("a", 80, 10)}, live("m1 a 80 50"), false},
+		{"no weight returned", []lbPoolMemberSpec{spec("a", 80, 50)}, live("m1 a 80 -1"), true},
+		{"port", []lbPoolMemberSpec{spec("a", 81, 50)}, live("m1 a 80 50"), false},
+		{"target", []lbPoolMemberSpec{spec("b", 80, 50)}, live("m1 a 80 50"), false},
+		{"added", []lbPoolMemberSpec{spec("a", 80, 50), spec("b", 80, 50)}, live("m1 a 80 50"), false},
+		{"removed", []lbPoolMemberSpec{spec("a", 80, 50)}, live("m1 a 80 50", "m2 b 80 50"), false},
+		{"all removed", nil, live("m1 a 80 50"), false},
+		{"first added", []lbPoolMemberSpec{spec("a", 80, 50)}, nil, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			plan, err := planLBPoolMembers(tc.desired, tc.live)
+			unchanged, err := lbPoolMembersUnchanged(tc.desired, tc.live)
 			require.NoError(t, err)
-			patches := []string{}
-			for _, patch := range plan.Patches {
-				body, err := patch.Patch.AsPatch()
-				require.NoError(t, err)
-				for field := range body {
-					patches = append(patches, patch.ID+":"+field)
-				}
-			}
-			sort.Strings(patches)
-			assert.Equal(t, tc.want, fmt.Sprintf("replace=%t patch=%v create=%d delete=%v", plan.Replace, patches, len(plan.Creates), plan.Deletes))
+			assert.Equal(t, tc.want, unchanged)
 		})
 	}
-}
-
-func TestLBPoolMembersDelete(t *testing.T) {
-	for _, refuse := range []bool{false, true} {
-		fake, meta := newFakeLB(t, "round_robin")
-		fake.refuseEmpty = refuse
-		for _, address := range []string{"10.0.0.1", "10.0.0.2"} {
-			fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": address}})
-		}
-		d := lbMembersData(t, "lb1/p1")
-		requireNoDiagErrors(t, resourceIBMISLBPoolMembersDelete(context.Background(), d, meta))
-		assert.Empty(t, fake.members)
-		assert.Empty(t, d.Id())
-		calls := fake.take()
-		assert.Equal(t, `PUT members {"members":[]}`, calls[0])
-		if refuse {
-			assert.Equal(t, []string{"DELETE members/m01", "DELETE members/m02"}, calls[1:])
-		} else {
-			assert.Len(t, calls, 1)
-		}
-	}
-
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.gone = true
-	d := lbMembersData(t, "lb1/p1")
-	requireNoDiagErrors(t, resourceIBMISLBPoolMembersDelete(context.Background(), d, meta))
-	assert.Empty(t, d.Id())
-
-	fake, meta = newFakeLB(t, "round_robin")
-	fake.instanceGroup = true
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"id": "vsi1"}})
-	d = lbMembersData(t, "lb1/p1")
-	diags := resourceIBMISLBPoolMembersDelete(context.Background(), d, meta)
-	requireNoDiagErrors(t, diags)
-	assert.Len(t, diags, 1)
-	assert.Empty(t, d.Id())
-	assert.Empty(t, fake.take())
-}
-
-func TestLBPoolMembersReadMissingPool(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.gone = true
-	d := lbMembersData(t, "lb1/p1")
-	requireNoDiagErrors(t, resourceIBMISLBPoolMembersRead(context.Background(), d, meta))
-	assert.Empty(t, d.Id())
-
-	d = lbMembersData(t, "lb1/p1/m1")
-	assert.True(t, resourceIBMISLBPoolMembersRead(context.Background(), d, meta).HasError())
 }
 
 func TestLBPoolMembersConfigValidation(t *testing.T) {
@@ -251,132 +123,216 @@ func TestLBPoolMembersEmptyNeedsAllowEmpty(t *testing.T) {
 			}
 		})
 	}
+}
 
-	// The members can also turn out to be empty during the apply.
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.1"}})
-	state := lbMembersData(t, "lb1/p1", lbMember(80, "target_address", "10.0.0.1")).State()
-	resourceMembers := ResourceIBMISLBPoolMembers()
-	for _, allowEmpty := range []bool{false, true} {
-		raw := map[string]interface{}{"lb": "lb1", "pool": "p1"}
-		if allowEmpty {
-			raw["allow_empty"] = true
-		}
-		diff, err := resourceMembers.Diff(context.Background(), state, terraform.NewResourceConfigRaw(raw), meta)
-		require.NoError(t, err)
-		_, diags := resourceMembers.Apply(context.Background(), state, diff, meta)
-		assert.Equal(t, !allowEmpty, diags.HasError())
-		if allowEmpty {
-			assert.Empty(t, fake.members)
-		} else {
-			assert.Empty(t, fake.take())
-			assert.Len(t, fake.members, 1)
+func TestLBPoolMemberSpecKey(t *testing.T) {
+	spec := func(port int64, target lbPoolMemberTarget) lbPoolMemberSpec {
+		return lbPoolMemberSpec{Port: port, Target: target}
+	}
+	// The same target in another spelling is the same member.
+	assert.Equal(t, spec(80, lbPoolMemberTarget{Fqdn: "A.example.com."}).key(), spec(80, lbPoolMemberTarget{Fqdn: "a.example.com"}).key())
+	// Another port, or another kind of target, is another member.
+	assert.NotEqual(t, spec(80, lbPoolMemberTarget{ID: "a"}).key(), spec(81, lbPoolMemberTarget{ID: "a"}).key())
+	assert.NotEqual(t, spec(80, lbPoolMemberTarget{ID: "a"}).key(), spec(80, lbPoolMemberTarget{Address: "a"}).key())
+}
+
+func TestFlattenLBPoolMembers(t *testing.T) {
+	member := func(id string, port int64, weight *int64, target *vpcv1.LoadBalancerPoolMemberTarget) vpcv1.LoadBalancerPoolMember {
+		return vpcv1.LoadBalancerPoolMember{
+			ID: core.StringPtr(id), Port: core.Int64Ptr(port), Weight: weight, Target: target,
+			Health: core.StringPtr("ok"), ProvisioningStatus: core.StringPtr("active"),
 		}
 	}
-}
+	address := func(address string) *vpcv1.LoadBalancerPoolMemberTarget {
+		return &vpcv1.LoadBalancerPoolMemberTarget{Address: core.StringPtr(address)}
+	}
+	reservedIP := &vpcv1.LoadBalancerPoolMemberTarget{ID: core.StringPtr("rip1"), Address: core.StringPtr("10.0.0.9")}
+	field := func(items []interface{}, index int, name string) interface{} {
+		return items[index].(map[string]interface{})[name]
+	}
 
-func TestLBPoolMembersCreateDoesNotTaint(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.newStatus = "failed"
-	d := lbMembersData(t, "", lbMember(80, "target_address", "10.0.0.1"))
-	diags := resourceIBMISLBPoolMembersCreate(context.Background(), d, meta)
-	requireNoDiagErrors(t, diags)
-	require.Len(t, diags, 1)
-	assert.Equal(t, diag.Warning, diags[0].Severity)
-	assert.Contains(t, diags[0].Detail, "failed provisioning status")
-	assert.Equal(t, "lb1/p1", d.Id())
-
-	// If the PUT itself fails, it is an error and nothing is stored.
-	fake.members, fake.failNext = nil, true
-	d = lbMembersData(t, "", lbMember(80, "target_address", "10.0.0.1"))
-	assert.True(t, resourceIBMISLBPoolMembersCreate(context.Background(), d, meta).HasError())
-	assert.Empty(t, d.Id())
-}
-
-// A member that is already failed, and that an update does not touch, must not
-// make the update fail. A member that the update creates and that fails must.
-func TestLBPoolMembersUpdateFailsOnlyForTouchedMembers(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.1"}})
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.2"}})
-	fake.members[0].Status = "failed"
-	state := lbMembersData(t, "lb1/p1", lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.2")).State()
-	resourceMembers := ResourceIBMISLBPoolMembers()
-	apply := func(members ...interface{}) diag.Diagnostics {
-		config := terraform.NewResourceConfigRaw(map[string]interface{}{"lb": "lb1", "pool": "p1", "members": members})
-		diff, err := resourceMembers.Diff(context.Background(), state, config, meta)
+	t.Run("no weight returned is the default weight", func(t *testing.T) {
+		// The API does not return the weight of a private path load balancer with
+		// the round_robin algorithm: the state must not keep a configured weight.
+		members, details, err := flattenLBPoolMembers([]vpcv1.LoadBalancerPoolMember{member("m1", 80, nil, address("10.0.0.1"))},
+			[]lbPoolMemberSpec{{Port: 80, Weight: 30, Target: lbPoolMemberTarget{Address: "10.0.0.1"}}})
 		require.NoError(t, err)
-		_, diags := resourceMembers.Apply(context.Background(), state, diff, meta)
-		return diags
-	}
+		assert.Equal(t, 50, field(members, 0, "weight"))
+		assert.Equal(t, 0, field(details, 0, "weight"), "member_details shows what the API returned")
+	})
 
-	// Add a healthy member: the untouched failed member is not an error.
-	requireNoDiagErrors(t, apply(lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.2"), lbMember(80, "target_address", "10.0.0.3")))
-	assert.Equal(t, []string{`POST members {"port":80,"target":{"address":"10.0.0.3"}}`}, fake.take())
-
-	// Add a member that fails: that is an error.
-	fake.newStatus = "failed"
-	diags := apply(lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.2"), lbMember(80, "target_address", "10.0.0.3"), lbMember(80, "target_address", "10.0.0.4"))
-	require.True(t, diags.HasError())
-	assert.Contains(t, diags[0].Summary, "failed provisioning status")
-}
-
-func TestLBPoolMembersNoDiffAfterImport(t *testing.T) {
-	for _, algorithm := range []string{"round_robin", "weighted_round_robin"} {
-		t.Run(algorithm, func(t *testing.T) {
-			fake, meta := newFakeLB(t, algorithm)
-			for _, target := range []map[string]interface{}{{"address": "10.0.0.1"}, {"id": "rip1"}, {"fqdn": "a.example.com"}} {
-				fake.add(map[string]interface{}{"port": 80.0, "target": target})
-			}
-			resourceMembers := ResourceIBMISLBPoolMembers()
-			d := resourceMembers.Data(nil)
-			d.SetId("lb1/p1")
-			requireNoDiagErrors(t, resourceIBMISLBPoolMembersRead(context.Background(), d, meta))
-
-			diff := func(config ...interface{}) *terraform.InstanceDiff {
-				raw := map[string]interface{}{"lb": "lb1", "pool": "lb1/p1", "members": config}
-				result, err := resourceMembers.Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(raw), meta)
-				require.NoError(t, err)
-				return result
-			}
-			assert.Nil(t, diff(lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_id", "rip1"), lbMember(80, "target_fqdn", "a.example.com")))
-
-			// The other form of a reserved IP is a diff, but makes no API call.
-			change := diff(lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.9"), lbMember(80, "target_fqdn", "a.example.com"))
-			require.NotNil(t, change)
-			_, diags := resourceMembers.Apply(context.Background(), d.State(), change, meta)
-			requireNoDiagErrors(t, diags)
-			assert.Empty(t, fake.take())
-		})
-	}
-}
-
-// A member that an update deletes has to be gone before the update succeeds,
-// whatever status the API reports for it in the meantime.
-func TestLBPoolMembersUpdateWaitsForDeletedMember(t *testing.T) {
-	fake, meta := newFakeLB(t, "round_robin")
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.1"}})
-	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.2"}})
-	state := lbMembersData(t, "lb1/p1", lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.2")).State()
-	resourceMembers := ResourceIBMISLBPoolMembers()
-	apply := func(ctx context.Context) diag.Diagnostics {
-		config := terraform.NewResourceConfigRaw(map[string]interface{}{"lb": "lb1", "pool": "p1", "members": []interface{}{lbMember(80, "target_address", "10.0.0.1")}})
-		diff, err := resourceMembers.Diff(ctx, state, config, meta)
+	t.Run("a weight that is returned is kept", func(t *testing.T) {
+		members, details, err := flattenLBPoolMembers([]vpcv1.LoadBalancerPoolMember{member("m1", 80, core.Int64Ptr(30), address("10.0.0.1"))}, nil)
 		require.NoError(t, err)
-		_, diags := resourceMembers.Apply(ctx, state, diff, meta)
-		return diags
+		assert.Equal(t, 30, field(members, 0, "weight"))
+		assert.Equal(t, 30, field(details, 0, "weight"))
+	})
+
+	t.Run("a reserved IP keeps the configured form", func(t *testing.T) {
+		live := []vpcv1.LoadBalancerPoolMember{member("m1", 80, core.Int64Ptr(50), reservedIP)}
+		byAddress, _, err := flattenLBPoolMembers(live, []lbPoolMemberSpec{{Port: 80, Weight: 50, Target: lbPoolMemberTarget{Address: "10.0.0.9"}}})
+		require.NoError(t, err)
+		assert.Equal(t, "10.0.0.9", field(byAddress, 0, "target_address"))
+		assert.Equal(t, "", field(byAddress, 0, "target_id"))
+
+		byID, _, err := flattenLBPoolMembers(live, []lbPoolMemberSpec{{Port: 80, Weight: 50, Target: lbPoolMemberTarget{ID: "rip1"}}})
+		require.NoError(t, err)
+		assert.Equal(t, "rip1", field(byID, 0, "target_id"))
+		assert.Equal(t, "", field(byID, 0, "target_address"))
+
+		// Imported: nothing is configured, so the id is stored.
+		imported, details, err := flattenLBPoolMembers(live, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "rip1", field(imported, 0, "target_id"))
+		assert.Equal(t, "", field(imported, 0, "target_address"))
+		assert.Equal(t, "10.0.0.9", field(details, 0, "target_address"), "member_details shows both")
+		assert.Equal(t, "rip1", field(details, 0, "target_id"))
+	})
+
+	t.Run("ordered by id", func(t *testing.T) {
+		_, details, err := flattenLBPoolMembers([]vpcv1.LoadBalancerPoolMember{
+			member("m2", 80, nil, address("10.0.0.2")), member("m1", 80, nil, address("10.0.0.1")),
+		}, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "m1", field(details, 0, "id"))
+		assert.Equal(t, "m2", field(details, 1, "id"))
+	})
+
+	t.Run("an unexpected target type is an error", func(t *testing.T) {
+		_, _, err := flattenLBPoolMembers([]vpcv1.LoadBalancerPoolMember{{ID: core.StringPtr("m1")}}, nil)
+		assert.ErrorContains(t, err, "m1")
+	})
+}
+
+func TestBuildReplaceMembers(t *testing.T) {
+	address := lbPoolMemberTarget{Address: "10.0.0.1"}
+
+	body := func(specs []lbPoolMemberSpec) string {
+		out, err := json.Marshal(buildReplaceMembers(specs))
+		require.NoError(t, err)
+		return string(out)
 	}
 
-	// The member stays in the pool as failed: the update must not report success.
-	fake.lingerDeletes = -1
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	assert.True(t, apply(ctx).HasError())
-	assert.Equal(t, []string{"DELETE members/m02"}, fake.take())
+	// The default weight is sent too: the API keeps the old weight of a member
+	// that is sent without one.
+	assert.JSONEq(t, `[{"port":80,"weight":50,"target":{"address":"10.0.0.1"}}]`,
+		body([]lbPoolMemberSpec{{Port: 80, Weight: 50, Target: address}}))
+	assert.JSONEq(t, `[{"port":80,"weight":20,"target":{"address":"10.0.0.1"}}]`,
+		body([]lbPoolMemberSpec{{Port: 80, Weight: 20, Target: address}}))
+	assert.JSONEq(t, `[{"port":80,"weight":0,"target":{"id":"i1"}},{"port":81,"weight":50,"target":{"fqdn":"a.example.com"}}]`,
+		body([]lbPoolMemberSpec{
+			{Port: 80, Weight: 0, Target: lbPoolMemberTarget{ID: "i1"}},
+			{Port: 81, Weight: 50, Target: lbPoolMemberTarget{Fqdn: "a.example.com"}},
+		}))
 
-	// The member disappears after a few polls: the update succeeds.
-	fake.members[1].Status, fake.members[1].Deleted = "active", false
-	fake.lingerDeletes = 3
-	requireNoDiagErrors(t, apply(context.Background()))
-	assert.Len(t, fake.members, 1)
+	// An empty list must be an empty slice, not nil: the SDK rejects nil.
+	for _, specs := range [][]lbPoolMemberSpec{nil, {}} {
+		members := buildReplaceMembers(specs)
+		assert.NotNil(t, members)
+		assert.Empty(t, members)
+		assert.Equal(t, "[]", body(specs))
+	}
+}
+
+func TestCheckMembersAfterUpdate(t *testing.T) {
+	active, failed := vpcv1.LoadBalancerPoolMemberProvisioningStatusActiveConst, vpcv1.LoadBalancerPoolMemberProvisioningStatusFailedConst
+
+	t.Run("all members as requested", func(t *testing.T) {
+		after := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", active), lbTestMember("m2", active)}
+		assert.NoError(t, checkMembersAfterUpdate("p1", nil, after, 2))
+		assert.NoError(t, checkMembersAfterUpdate("p1", after, nil, 0), "all members removed")
+	})
+
+	t.Run("a member that should be gone is left behind", func(t *testing.T) {
+		before := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", active), lbTestMember("m2", active)}
+		after := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", active), lbTestMember("m2", failed)}
+		err := checkMembersAfterUpdate("p1", before, after, 1)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "m2")
+		assert.Contains(t, err.Error(), "2 member(s)")
+	})
+
+	t.Run("fewer members than requested", func(t *testing.T) {
+		assert.Error(t, checkMembersAfterUpdate("p1", nil, []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", active)}, 2))
+	})
+
+	t.Run("a member that is newly failed", func(t *testing.T) {
+		before := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", active)}
+		after := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", failed)}
+		assert.ErrorContains(t, checkMembersAfterUpdate("p1", before, after, 1), "m1")
+	})
+
+	t.Run("a member that had already failed is not an error", func(t *testing.T) {
+		before := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", failed), lbTestMember("m2", active)}
+		after := []vpcv1.LoadBalancerPoolMember{lbTestMember("m1", failed), lbTestMember("m2", active)}
+		assert.NoError(t, checkMembersAfterUpdate("p1", before, after, 2))
+	})
+}
+
+func TestValidateWeights(t *testing.T) {
+	round := vpcv1.LoadBalancerPoolAlgorithmRoundRobinConst
+	weighted := vpcv1.LoadBalancerPoolAlgorithmWeightedRoundRobinConst
+	forwarding := vpcv1.LoadBalancerPoolAlgorithmWeightedForwardingConst
+	specs := func(weights ...int64) []lbPoolMemberSpec {
+		out := []lbPoolMemberSpec{}
+		for i, weight := range weights {
+			out = append(out, lbPoolMemberSpec{Port: int64(80 + i), Weight: weight, Target: lbPoolMemberTarget{ID: "i1"}})
+		}
+		return out
+	}
+
+	// The private path load balancer does not return a weight that its algorithm ignores.
+	assert.ErrorContains(t, validateWeights("lb1", true, round, specs(30)), "lb1")
+	assert.ErrorContains(t, validateWeights("lb1", true, round, specs(50, 30)), "private path")
+	assert.NoError(t, validateWeights("lb1", true, round, specs(50)))
+	assert.NoError(t, validateWeights("lb1", true, round, nil))
+
+	assert.NoError(t, validateWeights("lb1", true, weighted, specs(30)))
+	assert.NoError(t, validateWeights("lb1", true, forwarding, specs(30)))
+
+	assert.NoError(t, validateWeights("lb1", false, round, specs(30)))
+}
+
+func TestLBPoolWeightMayBeHidden(t *testing.T) {
+	// The load balancer is read only if this is true.
+	specs := func(weight int64) []lbPoolMemberSpec { return []lbPoolMemberSpec{{Port: 80, Weight: weight}} }
+	assert.True(t, lbPoolWeightMayBeHidden(vpcv1.LoadBalancerPoolAlgorithmRoundRobinConst, specs(30)))
+	assert.False(t, lbPoolWeightMayBeHidden(vpcv1.LoadBalancerPoolAlgorithmRoundRobinConst, specs(50)))
+	assert.False(t, lbPoolWeightMayBeHidden(vpcv1.LoadBalancerPoolAlgorithmWeightedRoundRobinConst, specs(30)))
+}
+
+func TestCheckLBPoolNotInstanceGroupManaged(t *testing.T) {
+	assert.NoError(t, checkLBPoolNotInstanceGroupManaged(&vpcv1.LoadBalancerPool{ID: core.StringPtr("p1")}))
+
+	err := checkLBPoolNotInstanceGroupManaged(&vpcv1.LoadBalancerPool{
+		ID:            core.StringPtr("p1"),
+		InstanceGroup: &vpcv1.InstanceGroupReference{ID: core.StringPtr("ig1")},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "p1")
+	assert.Contains(t, err.Error(), "ig1")
+}
+
+func TestCheckLBPoolEmpty(t *testing.T) {
+	assert.NoError(t, checkLBPoolEmpty("p1", 0, "lb1/p1"))
+
+	err := checkLBPoolEmpty("p1", 2, "lb1/p1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "2 member(s)")
+	assert.Contains(t, err.Error(), `"lb1/p1"`, "the message names the import id")
+}
+
+func TestLBPoolMembersCreateWarning(t *testing.T) {
+	diags := lbPoolMembersCreateWarning(diag.Diagnostics{
+		{Severity: diag.Error, Summary: "wait failed"},
+		{Severity: diag.Warning, Summary: "already a warning"},
+	})
+	require.Len(t, diags, 2)
+	for _, item := range diags {
+		assert.Equal(t, diag.Warning, item.Severity, "nothing may fail the create: Terraform would taint the resource")
+	}
+	assert.Contains(t, diags[0].Detail, "wait failed", "the original error is kept")
+	assert.Equal(t, "already a warning", diags[1].Summary)
+
+	assert.Empty(t, lbPoolMembersCreateWarning(nil))
 }

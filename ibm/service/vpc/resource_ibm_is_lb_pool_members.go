@@ -24,13 +24,12 @@ import (
 )
 
 const (
-	isLBPoolMembersResource     = "ibm_is_lb_pool_members"
-	isLBPoolMembersMembers      = "members"
-	isLBPoolMembersAllowEmpty   = "allow_empty"
-	isLBPoolMembersDetails      = "member_details"
-	isLBPoolMembersIDFormat     = "<lb_id>/<pool_id>"
-	isLBPoolMembersTargetFqdn   = "target_fqdn"
-	isLBPoolAlgorithmWeightedRR = "weighted_round_robin"
+	isLBPoolMembersResource   = "ibm_is_lb_pool_members"
+	isLBPoolMembersMembers    = "members"
+	isLBPoolMembersAllowEmpty = "allow_empty"
+	isLBPoolMembersDetails    = "member_details"
+	isLBPoolMembersIDFormat   = "<lb_id>/<pool_id>"
+	isLBPoolMembersTargetFqdn = "target_fqdn"
 )
 
 func ResourceIBMISLBPoolMembers() *schema.Resource {
@@ -99,7 +98,7 @@ func ResourceIBMISLBPoolMembers() *schema.Resource {
 							Optional:     true,
 							Default:      int(lbPoolMemberDefaultWeight),
 							ValidateFunc: validate.InvokeValidator(isLBPoolMembersResource, isLBPoolMemberWeight),
-							Description:  "The weight of the member. Used only if the pool algorithm is weighted_round_robin.",
+							Description:  "The weight of the member. A private path load balancer accepts a weight other than 50 only if the pool algorithm is weighted_round_robin or weighted_forwarding.",
 						},
 					},
 				},
@@ -203,16 +202,6 @@ func (s lbPoolMemberSpec) key() string {
 	return fmt.Sprintf("%s|%d", s.Target.key(), s.Port)
 }
 
-// weightToSend returns nil when the weight must be left out of a create request:
-// the API accepts a weight only for weighted_round_robin pools, and it applies
-// the default weight by itself.
-func (s lbPoolMemberSpec) weightToSend(algorithm string) *int64 {
-	if algorithm != isLBPoolAlgorithmWeightedRR || s.Weight == lbPoolMemberDefaultWeight {
-		return nil
-	}
-	return core.Int64Ptr(s.Weight)
-}
-
 func (s lbPoolMemberSpec) toMap() map[string]interface{} {
 	return map[string]interface{}{
 		isLBPoolMemberPort:          int(s.Port),
@@ -243,116 +232,47 @@ func expandLBPoolMemberSpecs(d *schema.ResourceData) []lbPoolMemberSpec {
 	return specs
 }
 
-// lbPoolMembersPlan is the list of API calls that turn the live members into
-// the desired ones. Replace excludes the other three fields.
-type lbPoolMembersPlan struct {
-	Replace bool
-	Patches []lbPoolMemberPatch
-	Creates []lbPoolMemberSpec
-	Deletes []string
-}
-
-type lbPoolMemberPatch struct {
-	ID    string
-	Patch vpcv1.LoadBalancerPoolMemberPatch
-}
-
-// planLBPoolMembers compares desired with live members. It never reads the
-// Terraform state: comparing with the live members makes a retried or a purely
-// cosmetic update free of API calls.
-func planLBPoolMembers(desired []lbPoolMemberSpec, live []vpcv1.LoadBalancerPoolMember) (*lbPoolMembersPlan, error) {
-	plan := &lbPoolMembersPlan{}
-	if len(desired) == 0 && len(live) == 0 {
-		return plan, nil
+// lbPoolMembersUnchanged reports whether the live members are exactly the wanted
+// ones: the same targets, ports and weights. The API keeps a member with the same
+// target and port when it gets a PUT, but every PUT starts a load balancer update,
+// so an update that changes nothing must not send one. It compares with the live
+// members, not with the Terraform state, which makes a retried update free of calls.
+func lbPoolMembersUnchanged(desired []lbPoolMemberSpec, live []vpcv1.LoadBalancerPoolMember) (bool, error) {
+	if len(desired) != len(live) {
+		return false, nil
 	}
-	if len(desired) == 0 || len(live) == 0 {
-		plan.Replace = true
-		return plan, nil
-	}
-
-	targets := make([]*vpcv1.LoadBalancerPoolMemberTarget, len(live))
-	for i, member := range live {
-		target, err := lbPoolMemberLiveTarget(member)
-		if err != nil {
-			return nil, err
-		}
-		targets[i] = target
-	}
-
-	paired := make([]int, len(desired)) // index into live, or -1
 	used := make([]bool, len(live))
-	pair := func(match func(d, l int) bool) int {
-		count := 0
-		for d := range desired {
-			if paired[d] >= 0 {
+	for _, spec := range desired {
+		found := false
+		for l, member := range live {
+			target, err := lbPoolMemberLiveTarget(member)
+			if err != nil {
+				return false, err
+			}
+			if used[l] || member.Port == nil || *member.Port != spec.Port || !spec.Target.matches(target) {
 				continue
 			}
-			for l := range live {
-				if !used[l] && match(d, l) {
-					paired[d], used[l] = l, true
-					count++
-					break
-				}
+			// The API saves the weight of a private path load balancer with the
+			// round_robin algorithm but does not return it: it cannot be compared.
+			if member.Weight != nil && *member.Weight != spec.Weight {
+				return false, nil
 			}
+			used[l], found = true, true
+			break
 		}
-		return count
-	}
-	for d := range paired {
-		paired[d] = -1
-	}
-	samePort := func(d, l int) bool { return live[l].Port != nil && *live[l].Port == desired[d].Port }
-	sameTarget := func(d, l int) bool { return desired[d].Target.matches(targets[l]) }
-
-	// 1. Unchanged members, or members with only another weight.
-	survivors := pair(func(d, l int) bool { return samePort(d, l) && sameTarget(d, l) })
-	// 2. Same target on another port.
-	survivors += pair(sameTarget)
-	if survivors == 0 && len(desired) > 1 {
-		plan.Replace = true
-		return plan, nil
-	}
-	// 3. Another target: reuse a member that is no longer wanted. This keeps the
-	//    member count within the quota.
-	pair(samePort)
-	pair(func(_, _ int) bool { return true })
-
-	for d, spec := range desired {
-		l := paired[d]
-		if l < 0 {
-			plan.Creates = append(plan.Creates, spec)
-			continue
-		}
-		patch := vpcv1.LoadBalancerPoolMemberPatch{}
-		changed := false
-		if !samePort(d, l) {
-			patch.Port, changed = core.Int64Ptr(spec.Port), true
-		}
-		if !sameTarget(d, l) {
-			patch.Target, changed = spec.Target.prototype(), true
-		}
-		// No live weight means that the pool does not use weights.
-		if live[l].Weight != nil && *live[l].Weight != spec.Weight {
-			patch.Weight, changed = core.Int64Ptr(spec.Weight), true
-		}
-		if changed {
-			plan.Patches = append(plan.Patches, lbPoolMemberPatch{ID: *live[l].ID, Patch: patch})
+		if !found {
+			return false, nil
 		}
 	}
-	for l, member := range live {
-		if !used[l] {
-			plan.Deletes = append(plan.Deletes, *member.ID)
-		}
-	}
-	return plan, nil
+	return true, nil
 }
 
 // lbPoolMembersClient groups what every API call of one operation needs.
 type lbPoolMembersClient struct {
-	sess      *vpcv1.VpcV1
-	lbID      string
-	poolID    string
-	timeout   time.Duration
-	algorithm string
+	sess    *vpcv1.VpcV1
+	lbID    string
+	poolID  string
+	timeout time.Duration
 }
 
 func (c *lbPoolMembersClient) settle(ctx context.Context, opts lbSettleOptions) (*lbPoolSnapshot, error) {
@@ -360,147 +280,125 @@ func (c *lbPoolMembersClient) settle(ctx context.Context, opts lbSettleOptions) 
 	return waitForLBPoolSettled(ctx, c.sess, c.lbID, c.poolID, opts)
 }
 
-func (c *lbPoolMembersClient) replace(ctx context.Context, specs []lbPoolMemberSpec) (*core.DetailedResponse, error) {
-	// The slice must not be nil: the SDK rejects nil, and sends [] for an empty one.
+// buildReplaceMembers returns the members of the PUT request. The weight is always
+// sent, also if it is the default: the API keeps the old weight of a member that
+// is sent without one. The slice is never nil: the SDK rejects nil, and sends []
+// for an empty one.
+func buildReplaceMembers(specs []lbPoolMemberSpec) []vpcv1.LoadBalancerPoolMemberPrototype {
 	members := make([]vpcv1.LoadBalancerPoolMemberPrototype, 0, len(specs))
 	for _, spec := range specs {
 		members = append(members, vpcv1.LoadBalancerPoolMemberPrototype{
 			Port:   core.Int64Ptr(spec.Port),
 			Target: spec.Target.prototype(),
-			Weight: spec.weightToSend(c.algorithm),
+			Weight: core.Int64Ptr(spec.Weight),
 		})
 	}
+	return members
+}
+
+// replace sends one PUT with the complete list of members.
+func (c *lbPoolMembersClient) replace(ctx context.Context, specs []lbPoolMemberSpec) (*core.DetailedResponse, error) {
 	_, response, err := c.sess.ReplaceLoadBalancerPoolMembersWithContext(ctx, &vpcv1.ReplaceLoadBalancerPoolMembersOptions{
 		LoadBalancerID: &c.lbID,
 		PoolID:         &c.poolID,
-		Members:        members,
+		Members:        buildReplaceMembers(specs),
 	})
 	if err != nil {
-		return response, fmt.Errorf("ReplaceLoadBalancerPoolMembersWithContext failed: %w", err)
+		hint := ""
+		if len(specs) > 0 && lbResponseIs(response, http.StatusNotFound) {
+			// The API answers a target that does not exist like a missing pool.
+			hint = ": the pool or one of the targets was not found"
+		}
+		return response, fmt.Errorf("ReplaceLoadBalancerPoolMembersWithContext failed: %w%s", err, hint)
 	}
 	return response, nil
 }
 
-// create adds one member and returns its ID.
-func (c *lbPoolMembersClient) create(ctx context.Context, spec lbPoolMemberSpec) (string, error) {
-	member, _, err := c.sess.CreateLoadBalancerPoolMemberWithContext(ctx, &vpcv1.CreateLoadBalancerPoolMemberOptions{
-		LoadBalancerID: &c.lbID,
-		PoolID:         &c.poolID,
-		Port:           core.Int64Ptr(spec.Port),
-		Target:         spec.Target.prototype(),
-		Weight:         spec.weightToSend(c.algorithm),
-	})
+// setMembers replaces the members of the pool with specs, which can be empty, and
+// waits until the pool settled. before are the members before the call.
+// See checkMembersAfterUpdate for the errors.
+func (c *lbPoolMembersClient) setMembers(ctx context.Context, specs []lbPoolMemberSpec, before []vpcv1.LoadBalancerPoolMember, deleting bool) error {
+	response, err := c.replace(ctx, specs)
 	if err != nil {
-		return "", fmt.Errorf("CreateLoadBalancerPoolMemberWithContext failed: %w", err)
-	}
-	return core.StringNilMapper(member.ID), nil
-}
-
-func (c *lbPoolMembersClient) update(ctx context.Context, patch lbPoolMemberPatch) error {
-	body, err := patch.Patch.AsPatch()
-	if err != nil {
-		return fmt.Errorf("LoadBalancerPoolMemberPatch.AsPatch failed: %w", err)
-	}
-	_, _, err = c.sess.UpdateLoadBalancerPoolMemberWithContext(ctx, &vpcv1.UpdateLoadBalancerPoolMemberOptions{
-		LoadBalancerID:              &c.lbID,
-		PoolID:                      &c.poolID,
-		ID:                          core.StringPtr(patch.ID),
-		LoadBalancerPoolMemberPatch: body,
-	})
-	if err != nil {
-		return fmt.Errorf("UpdateLoadBalancerPoolMemberWithContext (%s) failed: %w", patch.ID, err)
-	}
-	return nil
-}
-
-func (c *lbPoolMembersClient) delete(ctx context.Context, memberID string) error {
-	response, err := c.sess.DeleteLoadBalancerPoolMemberWithContext(ctx, &vpcv1.DeleteLoadBalancerPoolMemberOptions{
-		LoadBalancerID: &c.lbID,
-		PoolID:         &c.poolID,
-		ID:             core.StringPtr(memberID),
-	})
-	if err != nil && !lbResponseIs(response, http.StatusNotFound) {
-		return fmt.Errorf("DeleteLoadBalancerPoolMemberWithContext (%s) failed: %w", memberID, err)
-	}
-	return nil
-}
-
-// removeAll empties the pool. It uses one PUT, and deletes the members one by
-// one if the API refuses an empty list.
-func (c *lbPoolMembersClient) removeAll(ctx context.Context, live []vpcv1.LoadBalancerPoolMember, deleting bool) error {
-	afterMutation := lbSettleOptions{AfterMutation: true, TolerateFailedLB: deleting}
-	response, err := c.replace(ctx, nil)
-	if err == nil {
-		_, err = c.settle(ctx, afterMutation)
+		if len(specs) == 0 && lbResponseIs(response, http.StatusNotFound) {
+			// There is no target in the request: it is the pool that is gone.
+			return fmt.Errorf("%w: %s", errLBPoolNotFound, err)
+		}
 		return err
 	}
-	if lbResponseIs(response, http.StatusNotFound) {
-		return fmt.Errorf("%w: %s", errLBPoolNotFound, err)
-	}
-	if !lbResponseIs(response, http.StatusBadRequest) {
+	snapshot, err := c.settle(ctx, lbSettleOptions{AfterMutation: true, TolerateFailedLB: deleting})
+	if err != nil {
 		return err
 	}
-	log.Printf("[WARN] Emptying load balancer pool (%s) with one request was refused, deleting its members one by one: %s", c.poolID, err)
-	for _, member := range live {
-		if err := c.delete(ctx, *member.ID); err != nil {
-			return err
+	return checkMembersAfterUpdate(c.poolID, before, snapshot.Members, len(specs))
+}
+
+// checkMembersAfterUpdate returns an error if the pool does not have as many
+// members as requested, for example because a member that had to be removed is
+// still there as failed, or if a member failed that had not failed before. A
+// member that was failed before and stays in the pool is not an error.
+func checkMembersAfterUpdate(poolID string, before, after []vpcv1.LoadBalancerPoolMember, requested int) error {
+	if len(after) != requested {
+		ids := make([]string, 0, len(after))
+		for _, member := range after {
+			ids = append(ids, core.StringNilMapper(member.ID))
 		}
-		wait := afterMutation
-		wait.MemberID, wait.MemberAbsent = *member.ID, true
-		if _, err := c.settle(ctx, wait); err != nil {
-			return err
+		return fmt.Errorf("load balancer pool (%s) has %d member(s) %v after the update, but %d were requested",
+			poolID, len(after), ids, requested)
+	}
+	failedBefore := map[string]bool{}
+	for _, member := range before {
+		if core.StringNilMapper(member.ProvisioningStatus) == vpcv1.LoadBalancerPoolMemberProvisioningStatusFailedConst {
+			failedBefore[core.StringNilMapper(member.ID)] = true
+		}
+	}
+	for _, member := range after {
+		id := core.StringNilMapper(member.ID)
+		if core.StringNilMapper(member.ProvisioningStatus) == vpcv1.LoadBalancerPoolMemberProvisioningStatusFailedConst && !failedBefore[id] {
+			return fmt.Errorf("load balancer pool member (%s) is in failed provisioning status", id)
 		}
 	}
 	return nil
 }
 
-// lbPoolMembersStep is one API call. It returns what to wait for afterwards.
-// Only a member that the call created or changed may fail the update, and a
-// deleted member must be gone. A member that was already failed and is not
-// touched is not an error of this update.
-type lbPoolMembersStep func() (wait lbSettleOptions, err error)
+// lbPoolWeightMayBeHidden reports whether the API could save a weight but not
+// return it: only a weighted algorithm returns the weight of a private path load
+// balancer. Only a weight other than the default can be hidden.
+func lbPoolWeightMayBeHidden(algorithm string, specs []lbPoolMemberSpec) bool {
+	if algorithm == vpcv1.LoadBalancerPoolAlgorithmWeightedRoundRobinConst || algorithm == vpcv1.LoadBalancerPoolAlgorithmWeightedForwardingConst {
+		return false
+	}
+	for _, spec := range specs {
+		if spec.Weight != lbPoolMemberDefaultWeight {
+			return true
+		}
+	}
+	return false
+}
 
-func (c *lbPoolMembersClient) apply(ctx context.Context, plan *lbPoolMembersPlan, desired []lbPoolMemberSpec, live []vpcv1.LoadBalancerPoolMember) error {
-	if plan.Replace {
-		if len(desired) == 0 {
-			return c.removeAll(ctx, live, false)
-		}
-		if _, err := c.replace(ctx, desired); err != nil {
-			return err
-		}
-		// Every member was created by the PUT.
-		_, err := c.settle(ctx, lbSettleOptions{AfterMutation: true, FailOnFailedMember: true})
-		return err
+// validateWeights rejects a weight that a private path load balancer would save
+// but not return. Terraform would show a change after every apply.
+func validateWeights(lbID string, privatePath bool, algorithm string, specs []lbPoolMemberSpec) error {
+	if !privatePath || !lbPoolWeightMayBeHidden(algorithm, specs) {
+		return nil
 	}
+	return fmt.Errorf("the pool algorithm of private path load balancer (%s) is %s, which does not use member weights. "+
+		"Leave the weight of every member at %d, or use the %s or %s algorithm",
+		lbID, algorithm, lbPoolMemberDefaultWeight,
+		vpcv1.LoadBalancerPoolAlgorithmWeightedRoundRobinConst, vpcv1.LoadBalancerPoolAlgorithmWeightedForwardingConst)
+}
 
-	steps := make([]lbPoolMembersStep, 0, len(plan.Patches)+len(plan.Creates)+len(plan.Deletes))
-	for _, patch := range plan.Patches {
-		steps = append(steps, func() (lbSettleOptions, error) {
-			return lbSettleOptions{FailOnFailedMemberIDs: []string{patch.ID}}, c.update(ctx, patch)
-		})
+// checkWeights reads the load balancer, only if a weight could be hidden, and
+// calls validateWeights.
+func (c *lbPoolMembersClient) checkWeights(ctx context.Context, desired []lbPoolMemberSpec, algorithm string) error {
+	if !lbPoolWeightMayBeHidden(algorithm, desired) {
+		return nil
 	}
-	for _, spec := range plan.Creates {
-		steps = append(steps, func() (lbSettleOptions, error) {
-			id, err := c.create(ctx, spec)
-			return lbSettleOptions{FailOnFailedMemberIDs: []string{id}}, err
-		})
+	lb, _, err := c.sess.GetLoadBalancerWithContext(ctx, &vpcv1.GetLoadBalancerOptions{ID: &c.lbID})
+	if err != nil {
+		return fmt.Errorf("GetLoadBalancerWithContext failed: %w", err)
 	}
-	for _, id := range plan.Deletes {
-		steps = append(steps, func() (lbSettleOptions, error) {
-			return lbSettleOptions{MemberID: id, MemberAbsent: true}, c.delete(ctx, id)
-		})
-	}
-	for _, step := range steps {
-		wait, err := step()
-		if err != nil {
-			return err
-		}
-		wait.AfterMutation = true
-		if _, err := c.settle(ctx, wait); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validateWeights(c.lbID, lb.IsPrivatePath != nil && *lb.IsPrivatePath, algorithm, desired)
 }
 
 func lbPoolMembersError(err error, operation, discriminator string) diag.Diagnostics {
@@ -519,20 +417,16 @@ func checkLBPoolNotInstanceGroupManaged(pool *vpcv1.LoadBalancerPool) error {
 		core.StringNilMapper(pool.ID), core.StringNilMapper(pool.InstanceGroup.ID), isLBPoolMembersResource)
 }
 
-func lbPoolMembersWeightWarning(desired []lbPoolMemberSpec, algorithm string) diag.Diagnostics {
-	if algorithm == isLBPoolAlgorithmWeightedRR {
+// checkLBPoolEmpty rejects a pool that has members: creating the resource would
+// delete them. id is the import id of the resource.
+func checkLBPoolEmpty(poolID string, members int, id string) error {
+	if members == 0 {
 		return nil
 	}
-	for _, spec := range desired {
-		if spec.Weight != lbPoolMemberDefaultWeight {
-			return diag.Diagnostics{{
-				Severity: diag.Warning,
-				Summary:  "Load balancer pool member weight is not used",
-				Detail:   fmt.Sprintf("The pool algorithm is %s. Member weights are sent only if it is %s.", algorithm, isLBPoolAlgorithmWeightedRR),
-			}}
-		}
-	}
-	return nil
+	return fmt.Errorf("load balancer pool (%s) already has %d member(s). Creating %s would delete them. "+
+		"To manage the existing members, import them with the id %q. "+
+		"If ibm_is_lb_pool_member resources manage them, first remove those from the state without destroying them",
+		poolID, members, isLBPoolMembersResource, id)
 }
 
 // lbPoolMembersCreateWarning turns errors into warnings.
@@ -589,14 +483,12 @@ func resourceIBMISLBPoolMembersCreate(ctx context.Context, d *schema.ResourceDat
 		return lbPoolMembersError(err, "create", "instance-group")
 	}
 	id := fmt.Sprintf("%s/%s", client.lbID, client.poolID)
-	if len(snapshot.Members) > 0 {
-		err = fmt.Errorf("load balancer pool (%s) already has %d member(s). Creating %s would delete them. "+
-			"To manage the existing members, import them with the id %q. "+
-			"If ibm_is_lb_pool_member resources manage them, first remove those from the state without destroying them",
-			client.poolID, len(snapshot.Members), isLBPoolMembersResource, id)
+	if err = checkLBPoolEmpty(client.poolID, len(snapshot.Members), id); err != nil {
 		return lbPoolMembersError(err, "create", "pool-not-empty")
 	}
-	client.algorithm = core.StringNilMapper(snapshot.Pool.Algorithm)
+	if err = client.checkWeights(ctx, desired, core.StringNilMapper(snapshot.Pool.Algorithm)); err != nil {
+		return lbPoolMembersError(err, "create", "weight")
+	}
 
 	if len(desired) > 0 {
 		if _, err = client.replace(ctx, desired); err != nil {
@@ -608,7 +500,7 @@ func resourceIBMISLBPoolMembersCreate(ctx context.Context, d *schema.ResourceDat
 	// The members exist from here on. An error would make Terraform taint the
 	// resource, and the next apply would empty the pool and fill it again. So
 	// everything that fails from here on is reported as a warning.
-	diags := lbPoolMembersWeightWarning(desired, client.algorithm)
+	var diags diag.Diagnostics
 	if len(desired) > 0 {
 		if _, err = client.settle(ctx, lbSettleOptions{AfterMutation: true, FailOnFailedMember: true}); err != nil {
 			diags = append(diags, lbPoolMembersCreateWarning(lbPoolMembersError(err, "create", "wait-after"))...)
@@ -675,7 +567,7 @@ func resourceIBMISLBPoolMembersRead(ctx context.Context, d *schema.ResourceData,
 // flattenLBPoolMembers converts the live members to the member blocks and to
 // member_details. known holds the member blocks from the configuration or the
 // state. They decide the form of a target that has several (a reserved IP has an
-// id and an address), and the weight where the API returns none.
+// id and an address). A weight that the API does not return is the default one.
 func flattenLBPoolMembers(live []vpcv1.LoadBalancerPoolMember, known []lbPoolMemberSpec) (members, details []interface{}, err error) {
 	sorted := append([]vpcv1.LoadBalancerPoolMember{}, live...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -700,7 +592,6 @@ func flattenLBPoolMembers(live []vpcv1.LoadBalancerPoolMember, known []lbPoolMem
 			}
 			spec.Target = candidate.Target
 			if candidate.Port == spec.Port {
-				spec.Weight = candidate.Weight
 				break
 			}
 		}
@@ -758,19 +649,22 @@ func resourceIBMISLBPoolMembersUpdate(ctx context.Context, d *schema.ResourceDat
 	if err = checkLBPoolNotInstanceGroupManaged(snapshot.Pool); err != nil {
 		return lbPoolMembersError(err, "update", "instance-group")
 	}
-	client.algorithm = core.StringNilMapper(snapshot.Pool.Algorithm)
+	// Before the comparison: a weight that the API would hide looks unchanged.
+	if err = client.checkWeights(ctx, desired, core.StringNilMapper(snapshot.Pool.Algorithm)); err != nil {
+		return lbPoolMembersError(err, "update", "weight")
+	}
 
-	plan, err := planLBPoolMembers(desired, snapshot.Members)
+	unchanged, err := lbPoolMembersUnchanged(desired, snapshot.Members)
 	if err != nil {
-		return lbPoolMembersError(err, "update", "plan-members")
+		return lbPoolMembersError(err, "update", "compare-members")
 	}
-	log.Printf("[DEBUG] Load balancer pool (%s) members: replace=%t patch=%d create=%d delete=%d",
-		client.poolID, plan.Replace, len(plan.Patches), len(plan.Creates), len(plan.Deletes))
-	if err = client.apply(ctx, plan, desired, snapshot.Members); err != nil {
-		return lbPoolMembersError(err, "update", "apply-members")
+	if unchanged {
+		log.Printf("[DEBUG] Load balancer pool (%s) already has the wanted members", client.poolID)
+	} else if err = client.setMembers(ctx, desired, snapshot.Members, false); err != nil {
+		return lbPoolMembersError(err, "update", "replace-members")
 	}
 
-	return append(lbPoolMembersWeightWarning(desired, client.algorithm), resourceIBMISLBPoolMembersRead(ctx, d, meta)...)
+	return resourceIBMISLBPoolMembersRead(ctx, d, meta)
 }
 
 func resourceIBMISLBPoolMembersDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -800,7 +694,7 @@ func resourceIBMISLBPoolMembersDelete(ctx context.Context, d *schema.ResourceDat
 			}}
 		}
 		if len(snapshot.Members) > 0 {
-			err = client.removeAll(ctx, snapshot.Members, true)
+			err = client.setMembers(ctx, nil, snapshot.Members, true)
 		}
 	}
 	if err != nil && !errors.Is(err, errLBPoolNotFound) {
