@@ -88,9 +88,9 @@ resource "ibm_is_lb_pool_member" "example" {
 ## Timeouts
 The `ibm_is_lb_pool_member` resource provides the following [Timeouts](https://www.terraform.io/docs/language/resources/syntax.html) configuration options:
 
-- **create** - (Default 10 minutes) Used for creating Instance.
-- **update** - (Default 10 minutes) Used for updating Instance.
-- **delete** - (Default 10 minutes) Used for deleting Instance.
+- **create** - (Default 30 minutes) Used for creating Instance.
+- **update** - (Default 30 minutes) Used for updating Instance.
+- **delete** - (Default 30 minutes) Used for deleting Instance.
 
 
 ## Argument reference

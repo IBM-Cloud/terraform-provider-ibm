@@ -5,8 +5,10 @@ package vpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 
@@ -16,7 +18,6 @@ import (
 	"github.com/IBM/go-sdk-core/v5/core"
 	"github.com/IBM/vpc-go-sdk/vpcv1"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -29,10 +30,7 @@ const (
 	isLBPoolMemberProvisioningStatus = "provisioning_status"
 	isLBPoolMemberHealth             = "health"
 	isLBPoolMemberHref               = "href"
-	isLBPoolMemberDeletePending      = "delete_pending"
-	isLBPoolMemberDeleted            = "done"
-	isLBPoolMemberActive             = "active"
-	isLBPoolUpdating                 = "updating"
+	isLBPoolMemberIDFormat           = "<lb_id>/<pool_id>/<member_id>"
 )
 
 func ResourceIBMISLBPoolMember() *schema.Resource {
@@ -41,39 +39,21 @@ func ResourceIBMISLBPoolMember() *schema.Resource {
 		ReadContext:   resourceIBMISLBPoolMemberRead,
 		UpdateContext: resourceIBMISLBPoolMemberUpdate,
 		DeleteContext: resourceIBMISLBPoolMemberDelete,
-		Exists:        resourceIBMISLBPoolMemberExists,
 		Importer:      &schema.ResourceImporter{},
 
 		Timeouts: &schema.ResourceTimeout{
-			Create: schema.DefaultTimeout(10 * time.Minute),
-			Update: schema.DefaultTimeout(10 * time.Minute),
-			Delete: schema.DefaultTimeout(10 * time.Minute),
+			Create: schema.DefaultTimeout(30 * time.Minute),
+			Update: schema.DefaultTimeout(30 * time.Minute),
+			Delete: schema.DefaultTimeout(30 * time.Minute),
 		},
 
 		Schema: map[string]*schema.Schema{
 			isLBPoolID: {
-				Type:     schema.TypeString,
-				Required: true,
-				ForceNew: true,
-				DiffSuppressFunc: func(k, o, n string, d *schema.ResourceData) bool {
-					if o == "" {
-						return false
-					}
-					// if state file entry and tf file entry matches
-					if strings.Compare(n, o) == 0 {
-						return true
-					}
-
-					if strings.Contains(n, "/") {
-						new := strings.Split(n, "/")
-						if strings.Compare(new[1], o) == 0 {
-							return true
-						}
-					}
-
-					return false
-				},
-				Description: "Loadblancer Poold ID",
+				Type:             schema.TypeString,
+				Required:         true,
+				ForceNew:         true,
+				DiffSuppressFunc: suppressLBPoolIDDiff,
+				Description:      "Load balancer pool ID",
 			},
 
 			isLBID: {
@@ -117,7 +97,7 @@ func ResourceIBMISLBPoolMember() *schema.Resource {
 				Optional:     true,
 				Computed:     true,
 				ValidateFunc: validate.InvokeValidator("ibm_is_lb_pool_member", isLBPoolMemberWeight),
-				Description:  "Load balcner pool member weight",
+				Description:  "Load balancer pool member weight",
 			},
 
 			isLBPoolMemberProvisioningStatus: {
@@ -165,7 +145,7 @@ func ResourceIBMISLBPoolMemberValidator() *validate.ResourceValidator {
 
 func resourceIBMISLBPoolMemberCreate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 
-	log.Printf("[DEBUG] LB Pool create")
+	log.Printf("[DEBUG] LB pool member create")
 	lbPoolID, err := getPoolId(d.Get(isLBPoolID).(string))
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "create", "sep-id-parts").GetDiag()
@@ -175,13 +155,11 @@ func resourceIBMISLBPoolMemberCreate(context context.Context, d *schema.Resource
 	port := d.Get(isLBPoolMemberPort).(int)
 	port64 := int64(port)
 
-	var weight int64
-
 	isLBKey := "load_balancer_key_" + lbID
 	conns.IbmMutexKV.Lock(isLBKey)
 	defer conns.IbmMutexKV.Unlock(isLBKey)
 
-	diag := lbpMemberCreate(context, d, meta, lbID, lbPoolID, port64, weight)
+	diag := lbpMemberCreate(context, d, meta, lbID, lbPoolID, port64)
 	if diag != nil {
 		return diag
 	}
@@ -189,23 +167,20 @@ func resourceIBMISLBPoolMemberCreate(context context.Context, d *schema.Resource
 	return resourceIBMISLBPoolMemberRead(context, d, meta)
 }
 
-func lbpMemberCreate(context context.Context, d *schema.ResourceData, meta interface{}, lbID, lbPoolID string, port, weight int64) diag.Diagnostics {
+func lbpMemberCreate(context context.Context, d *schema.ResourceData, meta interface{}, lbID, lbPoolID string, port int64) diag.Diagnostics {
 	sess, err := vpcClient(meta)
 	if err != nil {
 		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "create", "initialize-client")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
-	_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutCreate))
+	_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+		Timeout:          d.Timeout(schema.TimeoutCreate),
+		TolerateFailedLB: true,
+		IgnoreMembers:    true,
+	})
 	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutCreate))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
@@ -236,7 +211,7 @@ func lbpMemberCreate(context context.Context, d *schema.ResourceData, meta inter
 		options.Target = target
 	}
 	if w, ok := d.GetOkExists(isLBPoolMemberWeight); ok {
-		weight = int64(w.(int))
+		weight := int64(w.(int))
 		options.Weight = &weight
 	}
 
@@ -250,23 +225,15 @@ func lbpMemberCreate(context context.Context, d *schema.ResourceData, meta inter
 	d.SetId(fmt.Sprintf("%s/%s/%s", lbID, lbPoolID, *lbPoolMember.ID))
 	log.Printf("[INFO] lbpool member : %s", *lbPoolMember.ID)
 
-	_, err = isWaitForLBPoolMemberAvailable(sess, lbID, lbPoolID, *lbPoolMember.ID, d.Timeout(schema.TimeoutCreate))
+	_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+		Timeout:            d.Timeout(schema.TimeoutCreate),
+		AfterMutation:      true,
+		TolerateFailedLB:   true,
+		MemberID:           *lbPoolMember.ID,
+		FailOnFailedMember: true,
+	})
 	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolMemberAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutCreate))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutCreate))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "create")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
@@ -274,54 +241,11 @@ func lbpMemberCreate(context context.Context, d *schema.ResourceData, meta inter
 	return nil
 }
 
-func isWaitForLBPoolMemberAvailable(lbc *vpcv1.VpcV1, lbID, lbPoolID, lbPoolMemID string, timeout time.Duration) (interface{}, error) {
-	log.Printf("Waiting for load balancer pool member(%s) to be available.", lbPoolMemID)
-
-	stateConf := &resource.StateChangeConf{
-		Pending:    []string{"create_pending", "update_pending", "maintenance_pending"},
-		Target:     []string{isLBPoolMemberActive, ""},
-		Refresh:    isLBPoolMemberRefreshFunc(lbc, lbID, lbPoolID, lbPoolMemID),
-		Timeout:    timeout,
-		Delay:      10 * time.Second,
-		MinTimeout: 10 * time.Second,
-	}
-
-	return stateConf.WaitForState()
-}
-
-func isLBPoolMemberRefreshFunc(lbc *vpcv1.VpcV1, lbID, lbPoolID, lbPoolMemID string) resource.StateRefreshFunc {
-	return func() (interface{}, string, error) {
-
-		getlbpmoptions := &vpcv1.GetLoadBalancerPoolMemberOptions{
-			LoadBalancerID: &lbID,
-			PoolID:         &lbPoolID,
-			ID:             &lbPoolMemID,
-		}
-		lbPoolMem, response, err := lbc.GetLoadBalancerPoolMember(getlbpmoptions)
-		if err != nil {
-			return nil, "", fmt.Errorf("[ERROR] Error Getting Load Balancer Pool Member: %s\n%s", err, response)
-		}
-
-		if *lbPoolMem.ProvisioningStatus == isLBPoolMemberActive {
-			return lbPoolMem, *lbPoolMem.ProvisioningStatus, nil
-		}
-
-		return lbPoolMem, *lbPoolMem.ProvisioningStatus, nil
-	}
-}
-
 func resourceIBMISLBPoolMemberRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 
-	parts, err := flex.IdParts(d.Id())
+	parts, err := parseLBCompositeID(d.Id(), 3, isLBPoolMemberIDFormat)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "read", "sep-id-parts").GetDiag()
-	}
-
-	if len(parts) < 3 {
-		err = fmt.Errorf(
-			"The id should contain loadbalancer Id, loadbalancer pool Id and loadbalancer poolmemebr Id")
-		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "read", "sep-id-parts").GetDiag()
-
 	}
 
 	lbID := parts[0]
@@ -421,25 +345,29 @@ func lbpmemberGet(context context.Context, d *schema.ResourceData, meta interfac
 		err = fmt.Errorf("Error setting href: %s", err)
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "read", "set-href").GetDiag()
 	}
-	getLoadBalancerOptions := &vpcv1.GetLoadBalancerOptions{
-		ID: &lbID,
-	}
-	lb, response, err := sess.GetLoadBalancerWithContext(context, getLoadBalancerOptions)
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetLoadBalancerWithContext failed: %s", err.Error()), "ibm_is_lb_pool_member", "read")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-	if err = d.Set(flex.RelatedCRN, *lb.CRN); err != nil {
-		err = fmt.Errorf("Error setting related_crn: %s", err)
-		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "read", "set-related_crn").GetDiag()
+	// The CRN of the load balancer never changes, so it is read only once.
+	if d.Get(flex.RelatedCRN).(string) == "" {
+		lb, response, err := sess.GetLoadBalancerWithContext(context, &vpcv1.GetLoadBalancerOptions{ID: &lbID})
+		if err != nil {
+			if lbResponseIs(response, http.StatusNotFound) {
+				d.SetId("")
+				return nil
+			}
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetLoadBalancerWithContext failed: %s", err.Error()), "ibm_is_lb_pool_member", "read")
+			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
+			return tfErr.GetDiag()
+		}
+		if err = d.Set(flex.RelatedCRN, lb.CRN); err != nil {
+			err = fmt.Errorf("Error setting related_crn: %s", err)
+			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "read", "set-related_crn").GetDiag()
+		}
 	}
 	return nil
 }
 
 func resourceIBMISLBPoolMemberUpdate(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 
-	parts, err := flex.IdParts(d.Id())
+	parts, err := parseLBCompositeID(d.Id(), 3, isLBPoolMemberIDFormat)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "update", "sep-id-parts").GetDiag()
 	}
@@ -456,6 +384,31 @@ func resourceIBMISLBPoolMemberUpdate(context context.Context, d *schema.Resource
 	return resourceIBMISLBPoolMemberRead(context, d, meta)
 }
 
+// lbPoolMemberChanges holds the fields of a member that changed. A nil field did
+// not change and is not sent.
+type lbPoolMemberChanges struct {
+	Port          *int64
+	Weight        *int64
+	TargetAddress *string
+	TargetFqdn    *string
+	TargetID      *string
+}
+
+// buildMemberPatch returns the update request for the changed fields. Only one
+// target is sent: the address, then the fqdn, then the id.
+func buildMemberPatch(changes lbPoolMemberChanges) *vpcv1.LoadBalancerPoolMemberPatch {
+	patch := &vpcv1.LoadBalancerPoolMemberPatch{Port: changes.Port, Weight: changes.Weight}
+	switch {
+	case changes.TargetAddress != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{Address: changes.TargetAddress}
+	case changes.TargetFqdn != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{Fqdn: changes.TargetFqdn}
+	case changes.TargetID != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{ID: changes.TargetID}
+	}
+	return patch
+}
+
 func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta interface{}, lbID, lbPoolID, lbPoolMemID string) diag.Diagnostics {
 	sess, err := vpcClient(meta)
 	if err != nil {
@@ -466,30 +419,17 @@ func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta inter
 
 	if d.HasChange(isLBPoolMemberTargetID) || d.HasChange(isLBPoolMemberTargetAddress) || d.HasChange("target_fqdn") || d.HasChange(isLBPoolMemberPort) || d.HasChange(isLBPoolMemberWeight) {
 
-		port := int64(d.Get(isLBPoolMemberPort).(int))
-		weight := int64(d.Get(isLBPoolMemberWeight).(int))
-
 		isLBKey := "load_balancer_key_" + lbID
 		conns.IbmMutexKV.Lock(isLBKey)
 		defer conns.IbmMutexKV.Unlock(isLBKey)
 
-		_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutUpdate))
+		_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+			Timeout:          d.Timeout(schema.TimeoutUpdate),
+			TolerateFailedLB: true,
+			MemberID:         lbPoolMemID,
+		})
 		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
-			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-			return tfErr.GetDiag()
-		}
-
-		_, err = isWaitForLBPoolMemberAvailable(sess, lbID, lbPoolID, lbPoolMemID, d.Timeout(schema.TimeoutCreate))
-		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolMemberAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
-			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-			return tfErr.GetDiag()
-		}
-
-		_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutUpdate))
-		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
 		}
@@ -500,30 +440,30 @@ func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta inter
 			ID:             &lbPoolMemID,
 		}
 
-		loadBalancerPoolMemberPatchModel := &vpcv1.LoadBalancerPoolMemberPatch{
-			Port:   &port,
-			Weight: &weight,
+		// Only changed values are sent. A weight that was not configured is
+		// not sent as 0, which would stop the traffic to the member.
+		changes := lbPoolMemberChanges{}
+		if d.HasChange(isLBPoolMemberPort) {
+			port := int64(d.Get(isLBPoolMemberPort).(int))
+			changes.Port = &port
 		}
-
+		if d.HasChange(isLBPoolMemberWeight) {
+			weight := int64(d.Get(isLBPoolMemberWeight).(int))
+			changes.Weight = &weight
+		}
 		if d.HasChange(isLBPoolMemberTargetAddress) {
 			targetAddress := d.Get(isLBPoolMemberTargetAddress).(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototypeIP{
-				Address: &targetAddress,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
-		} else if d.HasChange("target_fqdn") {
-			targetFqdn := d.Get("target_fqdn").(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototype{
-				Fqdn: &targetFqdn,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
-		} else if d.HasChange(isLBPoolMemberTargetID) {
-			targetID := d.Get(isLBPoolMemberTargetID).(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototype{
-				ID: &targetID,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
+			changes.TargetAddress = &targetAddress
 		}
+		if d.HasChange("target_fqdn") {
+			targetFqdn := d.Get("target_fqdn").(string)
+			changes.TargetFqdn = &targetFqdn
+		}
+		if d.HasChange(isLBPoolMemberTargetID) {
+			targetID := d.Get(isLBPoolMemberTargetID).(string)
+			changes.TargetID = &targetID
+		}
+		loadBalancerPoolMemberPatchModel := buildMemberPatch(changes)
 
 		loadBalancerPoolMemberPatch, err := loadBalancerPoolMemberPatchModel.AsPatch()
 		if err != nil {
@@ -539,23 +479,15 @@ func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta inter
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
 		}
-		_, err = isWaitForLBPoolMemberAvailable(sess, lbID, lbPoolID, lbPoolMemID, d.Timeout(schema.TimeoutCreate))
+		_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+			Timeout:            d.Timeout(schema.TimeoutUpdate),
+			AfterMutation:      true,
+			TolerateFailedLB:   true,
+			MemberID:           lbPoolMemID,
+			FailOnFailedMember: true,
+		})
 		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolMemberAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
-			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-			return tfErr.GetDiag()
-		}
-
-		_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutUpdate))
-		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
-			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-			return tfErr.GetDiag()
-		}
-
-		_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutUpdate))
-		if err != nil {
-			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
+			tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "update")
 			log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 			return tfErr.GetDiag()
 		}
@@ -565,7 +497,7 @@ func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta inter
 
 func resourceIBMISLBPoolMemberDelete(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 
-	parts, err := flex.IdParts(d.Id())
+	parts, err := parseLBCompositeID(d.Id(), 3, isLBPoolMemberIDFormat)
 	if err != nil {
 		return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "delete", "sep-id-parts").GetDiag()
 	}
@@ -594,38 +526,17 @@ func lbpmemberDelete(context context.Context, d *schema.ResourceData, meta inter
 		return tfErr.GetDiag()
 	}
 
-	getlbpmoptions := &vpcv1.GetLoadBalancerPoolMemberOptions{
-		LoadBalancerID: &lbID,
-		PoolID:         &lbPoolID,
-		ID:             &lbPoolMemID,
-	}
-	_, response, err := sess.GetLoadBalancerPoolMemberWithContext(context, getlbpmoptions)
+	_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+		Timeout:          d.Timeout(schema.TimeoutDelete),
+		TolerateFailedLB: true,
+		IgnoreMembers:    true,
+	})
 	if err != nil {
-		if response != nil && response.StatusCode == 404 {
+		if errors.Is(err, errLBPoolNotFound) {
 			d.SetId("")
 			return nil
 		}
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetLoadBalancerPoolMemberWithContext failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-	_, err = isWaitForLBPoolMemberAvailable(sess, lbID, lbPoolID, lbPoolMemID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolMemberAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
@@ -635,117 +546,33 @@ func lbpmemberDelete(context context.Context, d *schema.ResourceData, meta inter
 		PoolID:         &lbPoolID,
 		ID:             &lbPoolMemID,
 	}
-	response, err = sess.DeleteLoadBalancerPoolMemberWithContext(context, dellbpmoptions)
+	response, err := sess.DeleteLoadBalancerPoolMemberWithContext(context, dellbpmoptions)
 	if err != nil {
+		if lbResponseIs(response, http.StatusNotFound) {
+			d.SetId("")
+			return nil
+		}
 		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("DeleteLoadBalancerPoolMemberWithContext failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
 
-	_, err = isWaitForLBPoolMemberDeleted(sess, lbID, lbPoolID, lbPoolMemID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolMemberDeleted failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBPoolActive(sess, lbID, lbPoolID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBPoolActive failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return tfErr.GetDiag()
-	}
-
-	_, err = isWaitForLBAvailable(sess, lbID, d.Timeout(schema.TimeoutDelete))
-	if err != nil {
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("isWaitForLBAvailable failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
+	_, err = waitForLBPoolSettled(context, sess, lbID, lbPoolID, lbSettleOptions{
+		Timeout:            d.Timeout(schema.TimeoutDelete),
+		AfterMutation:      true,
+		TolerateFailedLB:   true,
+		MemberID:           lbPoolMemID,
+		MemberAbsent:       true,
+		FailOnFailedMember: true,
+	})
+	if err != nil && !errors.Is(err, errLBPoolNotFound) {
+		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("waitForLBPoolSettled failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
 		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
 		return tfErr.GetDiag()
 	}
 
 	d.SetId("")
 	return nil
-}
-
-func isWaitForLBPoolMemberDeleted(lbc *vpcv1.VpcV1, lbID, lbPoolID, lbPoolMemID string, timeout time.Duration) (interface{}, error) {
-	log.Printf("Waiting for  (%s) to be deleted.", lbPoolMemID)
-
-	stateConf := &resource.StateChangeConf{
-		Pending:    []string{isLBPoolMemberDeletePending},
-		Target:     []string{isLBPoolMemberDeleted, ""},
-		Refresh:    isDeleteLBPoolMemberRefreshFunc(lbc, lbID, lbPoolID, lbPoolMemID),
-		Timeout:    timeout,
-		Delay:      10 * time.Second,
-		MinTimeout: 10 * time.Second,
-	}
-
-	return stateConf.WaitForState()
-}
-
-func isDeleteLBPoolMemberRefreshFunc(lbc *vpcv1.VpcV1, lbID, lbPoolID, lbPoolMemID string) resource.StateRefreshFunc {
-	return func() (interface{}, string, error) {
-
-		getlbpmoptions := &vpcv1.GetLoadBalancerPoolMemberOptions{
-			LoadBalancerID: &lbID,
-			PoolID:         &lbPoolID,
-			ID:             &lbPoolMemID,
-		}
-		lbPoolMem, response, err := lbc.GetLoadBalancerPoolMember(getlbpmoptions)
-		if err != nil {
-			if response != nil && response.StatusCode == 404 {
-				return lbPoolMem, isLBPoolMemberDeleted, nil
-			}
-			return nil, "", fmt.Errorf("[ERROR] Error Deleting Load balancer pool member: %s\n%s", err, response)
-		}
-		return lbPoolMem, isLBPoolMemberDeletePending, nil
-	}
-}
-
-func resourceIBMISLBPoolMemberExists(d *schema.ResourceData, meta interface{}) (bool, error) {
-	parts, err := flex.IdParts(d.Id())
-	if err != nil {
-		return false, flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "delete", "sep-id-parts")
-
-	}
-	if len(parts) != 3 {
-		err = fmt.Errorf(
-			"The id should contain loadbalancer Id, loadbalancer pool Id and loadbalancer poolmemebr Id")
-		return false, flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "delete", "sep-id-parts")
-
-	}
-
-	lbID := parts[0]
-	lbPoolID := parts[1]
-	lbPoolMemID := parts[2]
-
-	exists, err := lbpmemberExists(d, meta, lbID, lbPoolID, lbPoolMemID)
-	return exists, err
-
-}
-
-func lbpmemberExists(d *schema.ResourceData, meta interface{}, lbID, lbPoolID, lbPoolMemID string) (bool, error) {
-	sess, err := vpcClient(meta)
-	if err != nil {
-		tfErr := flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_is_lb_pool_member", "exists", "initialize-client")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return false, tfErr
-	}
-
-	getlbpmoptions := &vpcv1.GetLoadBalancerPoolMemberOptions{
-		LoadBalancerID: &lbID,
-		PoolID:         &lbPoolID,
-		ID:             &lbPoolMemID,
-	}
-	_, response, err := sess.GetLoadBalancerPoolMember(getlbpmoptions)
-	if err != nil {
-		if response != nil && response.StatusCode == 404 {
-			return false, nil
-		}
-		tfErr := flex.TerraformErrorf(err, fmt.Sprintf("GetLoadBalancerPoolMember failed: %s", err.Error()), "ibm_is_lb_pool_member", "delete")
-		log.Printf("[DEBUG]\n%s", tfErr.GetDebugMessage())
-		return false, tfErr
-	}
-	return true, nil
 }
 
 func getPoolId(id string) (string, error) {
