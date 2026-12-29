@@ -286,6 +286,41 @@ func TestAccIBMISLBPoolMember_basic_opt_weight_check(t *testing.T) {
 	})
 }
 
+// Changing only the port must not send a weight: the weight of the member stays.
+func TestAccIBMISLBPoolMember_port_update_keeps_weight(t *testing.T) {
+	var lb string
+
+	vpcname := fmt.Sprintf("tflbpm-vpc-%d", acctest.RandIntRange(10, 100))
+	subnetname := fmt.Sprintf("tflbpmc-name-%d", acctest.RandIntRange(10, 100))
+	name := fmt.Sprintf("tfcreate%d", acctest.RandIntRange(10, 100))
+	poolName := fmt.Sprintf("tflbpoolc%d", acctest.RandIntRange(10, 100))
+	address := "127.0.0.1"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMemberDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMISLBPoolMemberWeightedConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, name, poolName, "8080", address),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckIBMISLBPoolMemberExists("ibm_is_lb_pool_member.testacc_lb_mem_wgt", lb),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "port", "8080"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "weight", "20"),
+				),
+			},
+			{
+				Config: testAccCheckIBMISLBPoolMemberWeightedConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, name, poolName, "8081", address),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckIBMISLBPoolMemberExists("ibm_is_lb_pool_member.testacc_lb_mem_wgt", lb),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "port", "8081"),
+					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "weight", "20"),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckIBMISLBPoolMemberDestroy(s *terraform.State) error {
 
 	sess, _ := acc.TestAccProvider.Meta().(conns.ClientSession).VpcV1API()
@@ -531,6 +566,42 @@ func testAccCheckIBMISLBPoolMemberWeightConfig(vpcname, subnetname, zone, cidr, 
 		lb = "${ibm_is_lb.testacc_LB.id}"
 		pool = "${element(split("/",ibm_is_lb_pool.testacc_lb_pool.id),1)}"
 		port 	=	"%s"
+		target_address = "%s"
+}`, vpcname, subnetname, zone, cidr, name, poolName, port, address)
+}
+
+func testAccCheckIBMISLBPoolMemberWeightedConfig(vpcname, subnetname, zone, cidr, name, poolName, port, address string) string {
+	return fmt.Sprintf(`
+	resource "ibm_is_vpc" "testacc_vpc" {
+		name = "%s"
+	}
+
+	resource "ibm_is_subnet" "testacc_subnet" {
+		name = "%s"
+		vpc = "${ibm_is_vpc.testacc_vpc.id}"
+		zone = "%s"
+		ipv4_cidr_block = "%s"
+	}
+	resource "ibm_is_lb" "testacc_LB" {
+		name = "%s"
+		subnets = ["${ibm_is_subnet.testacc_subnet.id}"]
+	}
+	resource "ibm_is_lb_pool" "testacc_lb_pool" {
+		name = "%s"
+		lb = "${ibm_is_lb.testacc_LB.id}"
+		algorithm = "weighted_round_robin"
+		protocol = "http"
+		health_delay= 45
+		health_retries = 5
+		health_timeout = 30
+		health_type = "tcp"
+		health_monitor {}
+	}
+	resource "ibm_is_lb_pool_member" "testacc_lb_mem_wgt" {
+		lb = "${ibm_is_lb.testacc_LB.id}"
+		pool = "${element(split("/",ibm_is_lb_pool.testacc_lb_pool.id),1)}"
+		port 	=	"%s"
+		weight = 20
 		target_address = "%s"
 }`, vpcname, subnetname, zone, cidr, name, poolName, port, address)
 }
