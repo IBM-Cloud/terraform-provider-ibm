@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/IBM/vpc-go-sdk/vpcv1"
 	"github.com/hashicorp/go-cty/cty"
@@ -348,4 +349,34 @@ func TestLBPoolMembersNoDiffAfterImport(t *testing.T) {
 			assert.Empty(t, fake.take())
 		})
 	}
+}
+
+// A member that an update deletes has to be gone before the update succeeds,
+// whatever status the API reports for it in the meantime.
+func TestLBPoolMembersUpdateWaitsForDeletedMember(t *testing.T) {
+	fake, meta := newFakeLB(t, "round_robin")
+	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.1"}})
+	fake.add(map[string]interface{}{"port": 80.0, "target": map[string]interface{}{"address": "10.0.0.2"}})
+	state := lbMembersData(t, "lb1/p1", lbMember(80, "target_address", "10.0.0.1"), lbMember(80, "target_address", "10.0.0.2")).State()
+	resourceMembers := ResourceIBMISLBPoolMembers()
+	apply := func(ctx context.Context) diag.Diagnostics {
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{"lb": "lb1", "pool": "p1", "members": []interface{}{lbMember(80, "target_address", "10.0.0.1")}})
+		diff, err := resourceMembers.Diff(ctx, state, config, meta)
+		require.NoError(t, err)
+		_, diags := resourceMembers.Apply(ctx, state, diff, meta)
+		return diags
+	}
+
+	// The member stays in the pool as failed: the update must not report success.
+	fake.lingerDeletes = -1
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	assert.True(t, apply(ctx).HasError())
+	assert.Equal(t, []string{"DELETE members/m02"}, fake.take())
+
+	// The member disappears after a few polls: the update succeeds.
+	fake.members[1].Status, fake.members[1].Deleted = "active", false
+	fake.lingerDeletes = 3
+	requireNoDiagErrors(t, apply(context.Background()))
+	assert.Len(t, fake.members, 1)
 }

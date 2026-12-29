@@ -445,17 +445,20 @@ func (c *lbPoolMembersClient) removeAll(ctx context.Context, live []vpcv1.LoadBa
 		if err := c.delete(ctx, *member.ID); err != nil {
 			return err
 		}
-		if _, err := c.settle(ctx, afterMutation); err != nil {
+		wait := afterMutation
+		wait.MemberID, wait.MemberAbsent = *member.ID, true
+		if _, err := c.settle(ctx, wait); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// lbPoolMembersStep is one API call. It returns the IDs of the members that the
-// call created or changed: only those may fail the update. A member that was
-// already failed and is not touched is not an error of this update.
-type lbPoolMembersStep func() (touched []string, err error)
+// lbPoolMembersStep is one API call. It returns what to wait for afterwards.
+// Only a member that the call created or changed may fail the update, and a
+// deleted member must be gone. A member that was already failed and is not
+// touched is not an error of this update.
+type lbPoolMembersStep func() (wait lbSettleOptions, err error)
 
 func (c *lbPoolMembersClient) apply(ctx context.Context, plan *lbPoolMembersPlan, desired []lbPoolMemberSpec, live []vpcv1.LoadBalancerPoolMember) error {
 	if plan.Replace {
@@ -472,23 +475,28 @@ func (c *lbPoolMembersClient) apply(ctx context.Context, plan *lbPoolMembersPlan
 
 	steps := make([]lbPoolMembersStep, 0, len(plan.Patches)+len(plan.Creates)+len(plan.Deletes))
 	for _, patch := range plan.Patches {
-		steps = append(steps, func() ([]string, error) { return []string{patch.ID}, c.update(ctx, patch) })
+		steps = append(steps, func() (lbSettleOptions, error) {
+			return lbSettleOptions{FailOnFailedMemberIDs: []string{patch.ID}}, c.update(ctx, patch)
+		})
 	}
 	for _, spec := range plan.Creates {
-		steps = append(steps, func() ([]string, error) {
+		steps = append(steps, func() (lbSettleOptions, error) {
 			id, err := c.create(ctx, spec)
-			return []string{id}, err
+			return lbSettleOptions{FailOnFailedMemberIDs: []string{id}}, err
 		})
 	}
 	for _, id := range plan.Deletes {
-		steps = append(steps, func() ([]string, error) { return nil, c.delete(ctx, id) })
+		steps = append(steps, func() (lbSettleOptions, error) {
+			return lbSettleOptions{MemberID: id, MemberAbsent: true}, c.delete(ctx, id)
+		})
 	}
 	for _, step := range steps {
-		touched, err := step()
+		wait, err := step()
 		if err != nil {
 			return err
 		}
-		if _, err := c.settle(ctx, lbSettleOptions{AfterMutation: true, FailOnFailedMemberIDs: touched}); err != nil {
+		wait.AfterMutation = true
+		if _, err := c.settle(ctx, wait); err != nil {
 			return err
 		}
 	}
