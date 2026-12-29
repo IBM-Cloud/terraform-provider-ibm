@@ -29,7 +29,8 @@ import (
 // provider package, if it is linked into the test binary, sets the full dictionary.
 func init() {
 	validate.SetValidatorDict(validate.ValidatorDict{ResourceValidatorDictionary: map[string]*validate.ResourceValidator{
-		"ibm_is_lb_pool_member": ResourceIBMISLBPoolMemberValidator(),
+		"ibm_is_lb_pool_member":  ResourceIBMISLBPoolMemberValidator(),
+		"ibm_is_lb_pool_members": ResourceIBMISLBPoolMembersValidator(),
 	}})
 }
 

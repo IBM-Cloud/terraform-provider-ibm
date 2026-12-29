@@ -21,6 +21,8 @@ provider "ibm" {
 }
 ```
 
+~> **Note:** To manage all members of a pool with one resource, use [`ibm_is_lb_pool_members`](is_lb_pool_members.html). Do not use both resources for the same pool: `ibm_is_lb_pool_members` removes members that it does not list.
+
 ## Example usage
 
 ### Sample to create a load balancer pool member for application load balancer.
