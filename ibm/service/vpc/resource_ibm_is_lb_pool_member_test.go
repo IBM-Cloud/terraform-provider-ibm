@@ -286,7 +286,9 @@ func TestAccIBMISLBPoolMember_basic_opt_weight_check(t *testing.T) {
 	})
 }
 
-// Changing only the port must not send a weight: the weight of the member stays.
+// Changing only the port keeps the weight of the member. This does not prove that
+// the weight is left out of the request: the API returns the weight here, so the
+// old code would send the same 20. See TestAccIBMISLBPoolMember_port_update_hidden_weight.
 func TestAccIBMISLBPoolMember_port_update_keeps_weight(t *testing.T) {
 	var lb string
 
@@ -316,6 +318,48 @@ func TestAccIBMISLBPoolMember_port_update_keeps_weight(t *testing.T) {
 					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "port", "8081"),
 					resource.TestCheckResourceAttr("ibm_is_lb_pool_member.testacc_lb_mem_wgt", "weight", "20"),
 				),
+			},
+		},
+	})
+}
+
+// A private path load balancer with a round_robin pool saves a weight but does not
+// return it. If an update sends a weight that was not changed, it sends 0, and
+// the member has weight 0 as soon as the pool uses weights. Only the weight 50 of
+// a member that was created without one shows that nothing was sent.
+func TestAccIBMISLBPoolMember_port_update_hidden_weight(t *testing.T) {
+	var lb string
+
+	vpcname := fmt.Sprintf("tflbpm-vpc-%d", acctest.RandIntRange(10, 100))
+	subnetname := fmt.Sprintf("tflbpmc-name-%d", acctest.RandIntRange(10, 100))
+	albName := fmt.Sprintf("tfalbcreate%d", acctest.RandIntRange(10, 100))
+	nlbName := fmt.Sprintf("tfnlbcreate%d", acctest.RandIntRange(10, 100))
+	nlbPoolName := fmt.Sprintf("tfnlbpoolc%d", acctest.RandIntRange(10, 100))
+	member := "ibm_is_lb_pool_member.testacc_nlb_mem"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIBMISLBPoolMemberDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCheckIBMISLBPoolMemberHiddenWeightConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, albName, nlbName, nlbPoolName, "round_robin", 8080),
+				Check:  testAccCheckIBMISLBPoolMemberExists(member, lb),
+			},
+			{
+				Config: testAccCheckIBMISLBPoolMemberHiddenWeightConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, albName, nlbName, nlbPoolName, "round_robin", 8081),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckIBMISLBPoolMemberExists(member, lb),
+					resource.TestCheckResourceAttr(member, "port", "8081"),
+				),
+			},
+			{
+				Config: testAccCheckIBMISLBPoolMemberHiddenWeightConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, albName, nlbName, nlbPoolName, "weighted_round_robin", 8081),
+			},
+			{
+				// The same configuration again: the refresh at the start reads the weight.
+				Config: testAccCheckIBMISLBPoolMemberHiddenWeightConfig(vpcname, subnetname, acc.ISZoneName, acc.ISCIDR, albName, nlbName, nlbPoolName, "weighted_round_robin", 8081),
+				Check:  resource.TestCheckResourceAttr(member, "weight", "50"),
 			},
 		},
 	})
@@ -646,6 +690,47 @@ func testAccCheckIBMISLBPoolMemberIDConfigWithLBTarget(vpcname, subnetname, zone
 		target_id = "${ibm_is_lb.testacc_LB.id}"
 	}
 `, vpcname, subnetname, zone, cidr, albName, nlbName, nlbPoolName)
+}
+
+func testAccCheckIBMISLBPoolMemberHiddenWeightConfig(vpcname, subnetname, zone, cidr, albName, nlbName, nlbPoolName, algorithm string, port int) string {
+	return fmt.Sprintf(`
+	resource "ibm_is_vpc" "testacc_vpc" {
+		name = "%s"
+	}
+	resource "ibm_is_subnet" "testacc_subnet" {
+		name = "%s"
+		vpc = "${ibm_is_vpc.testacc_vpc.id}"
+		zone = "%s"
+		ipv4_cidr_block = "%s"
+	}
+	resource "ibm_is_lb" "testacc_LB" {
+		name = "%s"
+		subnets = ["${ibm_is_subnet.testacc_subnet.id}"]
+	}
+	resource "ibm_is_lb" "testacc_NLB" {
+		name = "%s"
+		subnets = ["${ibm_is_subnet.testacc_subnet.id}"]
+		profile = "network-private-path"
+		type    = "private_path"
+	}
+	resource "ibm_is_lb_pool" "testacc_nlb_pool" {
+		name = "%s"
+		lb = "${ibm_is_lb.testacc_NLB.id}"
+		algorithm      = "%s"
+		protocol       = "tcp"
+		health_delay   = 60
+		health_retries = 5
+		health_timeout = 30
+		health_type    = "tcp"
+		health_monitor {}
+	}
+	resource "ibm_is_lb_pool_member" "testacc_nlb_mem" {
+		lb = "${ibm_is_lb.testacc_NLB.id}"
+		pool = "${element(split("/",ibm_is_lb_pool.testacc_nlb_pool.id),1)}"
+		port = %d
+		target_id = "${ibm_is_lb.testacc_LB.id}"
+	}
+`, vpcname, subnetname, zone, cidr, albName, nlbName, nlbPoolName, algorithm, port)
 }
 
 func testAccCheckIBMISLBPoolMemberIDConfigWithReservedIPTarget(vpcname, subnetname, zone, cidr, resIpSubnetName, nlbName, nlbPoolName string) string {
