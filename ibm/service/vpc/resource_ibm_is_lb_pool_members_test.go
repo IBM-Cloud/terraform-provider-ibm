@@ -233,7 +233,8 @@ func TestAccIBMISLBPoolMembers_weightBackToDefault(t *testing.T) {
 }
 
 // A private path load balancer does not return a weight that its algorithm
-// ignores, so the weight is refused before any member is created.
+// ignores, so the weight is refused before any member is created. A private path
+// load balancer accepts only an application load balancer as a target.
 func TestAccIBMISLBPoolMembers_privatePathWeight(t *testing.T) {
 	suffix := acctest.RandIntRange(1000, 9999)
 	config := func(weight int) string {
@@ -246,6 +247,10 @@ func TestAccIBMISLBPoolMembers_privatePathWeight(t *testing.T) {
 			vpc             = ibm_is_vpc.testacc_vpc.id
 			zone            = "%[2]s"
 			ipv4_cidr_block = "%[3]s"
+		}
+		resource "ibm_is_lb" "testacc_alb" {
+			name    = "tflbpms-alb-%[1]d"
+			subnets = [ibm_is_subnet.testacc_subnet.id]
 		}
 		resource "ibm_is_lb" "testacc_lb" {
 			name    = "tflbpms-lb-%[1]d"
@@ -267,9 +272,9 @@ func TestAccIBMISLBPoolMembers_privatePathWeight(t *testing.T) {
 			lb   = ibm_is_lb.testacc_lb.id
 			pool = ibm_is_lb_pool.testacc_pool.pool_id
 			members {
-				port           = 8080
-				target_address = "192.168.0.1"
-				weight         = %[4]d
+				port      = 8080
+				target_id = ibm_is_lb.testacc_alb.id
+				weight    = %[4]d
 			}
 		}`, suffix, acc.ISZoneName, acc.ISCIDR, weight)
 	}
