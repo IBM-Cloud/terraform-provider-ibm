@@ -10,7 +10,6 @@ import (
 	"log"
 	"net/http"
 	"net/netip"
-	"slices"
 	"strings"
 	"time"
 
@@ -66,10 +65,6 @@ type lbSettleOptions struct {
 	MemberAbsent bool
 	// FailOnFailedMember returns an error for a checked member in "failed" status.
 	FailOnFailedMember bool
-	// FailOnFailedMemberIDs returns an error only if one of these members is in
-	// "failed" status. Other members must still leave a pending status, but a
-	// failed one that the caller did not touch is not the caller's error.
-	FailOnFailedMemberIDs []string
 }
 
 // waitForLBPoolSettled waits until the load balancer, the pool and the checked
@@ -171,7 +166,7 @@ func lbPoolMembersState(members []vpcv1.LoadBalancerPoolMember, opts lbSettleOpt
 		switch core.StringNilMapper(member.ProvisioningStatus) {
 		case vpcv1.LoadBalancerPoolMemberProvisioningStatusActiveConst:
 		case vpcv1.LoadBalancerPoolMemberProvisioningStatusFailedConst:
-			if opts.FailOnFailedMember || slices.Contains(opts.FailOnFailedMemberIDs, id) {
+			if opts.FailOnFailedMember {
 				return "", fmt.Errorf("load balancer pool member (%s) is in failed provisioning status", id)
 			}
 		default:

@@ -384,6 +384,31 @@ func resourceIBMISLBPoolMemberUpdate(context context.Context, d *schema.Resource
 	return resourceIBMISLBPoolMemberRead(context, d, meta)
 }
 
+// lbPoolMemberChanges holds the fields of a member that changed. A nil field did
+// not change and is not sent.
+type lbPoolMemberChanges struct {
+	Port          *int64
+	Weight        *int64
+	TargetAddress *string
+	TargetFqdn    *string
+	TargetID      *string
+}
+
+// buildMemberPatch returns the update request for the changed fields. Only one
+// target is sent: the address, then the fqdn, then the id.
+func buildMemberPatch(changes lbPoolMemberChanges) *vpcv1.LoadBalancerPoolMemberPatch {
+	patch := &vpcv1.LoadBalancerPoolMemberPatch{Port: changes.Port, Weight: changes.Weight}
+	switch {
+	case changes.TargetAddress != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{Address: changes.TargetAddress}
+	case changes.TargetFqdn != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{Fqdn: changes.TargetFqdn}
+	case changes.TargetID != nil:
+		patch.Target = &vpcv1.LoadBalancerPoolMemberTargetPrototype{ID: changes.TargetID}
+	}
+	return patch
+}
+
 func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta interface{}, lbID, lbPoolID, lbPoolMemID string) diag.Diagnostics {
 	sess, err := vpcClient(meta)
 	if err != nil {
@@ -415,37 +440,30 @@ func lbpmemberUpdate(context context.Context, d *schema.ResourceData, meta inter
 			ID:             &lbPoolMemID,
 		}
 
-		// Only changed values are sent. The API accepts a weight only if the
-		// algorithm of the pool is weighted_round_robin.
-		loadBalancerPoolMemberPatchModel := &vpcv1.LoadBalancerPoolMemberPatch{}
+		// Only changed values are sent. A weight that was not configured is
+		// not sent as 0, which would stop the traffic to the member.
+		changes := lbPoolMemberChanges{}
 		if d.HasChange(isLBPoolMemberPort) {
 			port := int64(d.Get(isLBPoolMemberPort).(int))
-			loadBalancerPoolMemberPatchModel.Port = &port
+			changes.Port = &port
 		}
 		if d.HasChange(isLBPoolMemberWeight) {
 			weight := int64(d.Get(isLBPoolMemberWeight).(int))
-			loadBalancerPoolMemberPatchModel.Weight = &weight
+			changes.Weight = &weight
 		}
-
 		if d.HasChange(isLBPoolMemberTargetAddress) {
 			targetAddress := d.Get(isLBPoolMemberTargetAddress).(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototype{
-				Address: &targetAddress,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
-		} else if d.HasChange("target_fqdn") {
-			targetFqdn := d.Get("target_fqdn").(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototype{
-				Fqdn: &targetFqdn,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
-		} else if d.HasChange(isLBPoolMemberTargetID) {
-			targetID := d.Get(isLBPoolMemberTargetID).(string)
-			target := &vpcv1.LoadBalancerPoolMemberTargetPrototype{
-				ID: &targetID,
-			}
-			loadBalancerPoolMemberPatchModel.Target = target
+			changes.TargetAddress = &targetAddress
 		}
+		if d.HasChange("target_fqdn") {
+			targetFqdn := d.Get("target_fqdn").(string)
+			changes.TargetFqdn = &targetFqdn
+		}
+		if d.HasChange(isLBPoolMemberTargetID) {
+			targetID := d.Get(isLBPoolMemberTargetID).(string)
+			changes.TargetID = &targetID
+		}
+		loadBalancerPoolMemberPatchModel := buildMemberPatch(changes)
 
 		loadBalancerPoolMemberPatch, err := loadBalancerPoolMemberPatchModel.AsPatch()
 		if err != nil {
