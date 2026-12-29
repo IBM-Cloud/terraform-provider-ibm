@@ -21,6 +21,8 @@ provider "ibm" {
 }
 ```
 
+~> **Note:** To manage all members of a pool with one resource, use [`ibm_is_lb_pool_members`](is_lb_pool_members.html). Do not use both resources for the same pool: `ibm_is_lb_pool_members` removes members that it does not list.
+
 ## Example usage
 
 ### Sample to create a load balancer pool member for application load balancer.
@@ -88,9 +90,9 @@ resource "ibm_is_lb_pool_member" "example" {
 ## Timeouts
 The `ibm_is_lb_pool_member` resource provides the following [Timeouts](https://www.terraform.io/docs/language/resources/syntax.html) configuration options:
 
-- **create** - (Default 10 minutes) Used for creating Instance.
-- **update** - (Default 10 minutes) Used for updating Instance.
-- **delete** - (Default 10 minutes) Used for deleting Instance.
+- **create** - (Default 30 minutes) Used for creating Instance.
+- **update** - (Default 30 minutes) Used for updating Instance.
+- **delete** - (Default 30 minutes) Used for deleting Instance.
 
 
 ## Argument reference
