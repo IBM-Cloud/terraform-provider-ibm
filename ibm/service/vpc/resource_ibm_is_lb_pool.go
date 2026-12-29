@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/IBM-Cloud/terraform-provider-ibm/ibm/conns"
@@ -331,10 +332,11 @@ func ResourceIBMISLBPool() *schema.Resource {
 										Description: "The PCRE-flavor regular expression that HTTP response bodies must match for successful health checks.If absent, health checks will ignore any response body.",
 									},
 									"codes": &schema.Schema{
-										Type:        schema.TypeList,
-										Optional:    true,
-										Description: "The HTTP response codes expected for successful health checks.",
-										Elem:        &schema.Schema{Type: schema.TypeString},
+										Type:             schema.TypeList,
+										Optional:         true,
+										Description:      "The HTTP response codes expected for successful health checks.",
+										Elem:             &schema.Schema{Type: schema.TypeString},
+										DiffSuppressFunc: suppressDefaultHealthMonitorCodes,
 									},
 								},
 							},
@@ -1116,12 +1118,13 @@ func lbPoolUpdate(context context.Context, d *schema.ResourceData, meta interfac
 			if responseWasCleared {
 				hmPatch["response"] = nil
 			} else if codesWereCleared {
-				// codes removed but body_regex still present: send codes as [] to clear.
+				// codes removed but body_regex still present. The API requires at least
+				// one code (minItems: 1), so reset codes to the service default.
 				if respPatch, ok := hmPatch["response"].(map[string]interface{}); ok {
-					respPatch["codes"] = []interface{}{}
+					respPatch["codes"] = []interface{}{isLBPoolDefaultHealthMonitorCode}
 				} else {
 					hmPatch["response"] = map[string]interface{}{
-						"codes": []interface{}{},
+						"codes": []interface{}{isLBPoolDefaultHealthMonitorCode},
 					}
 				}
 			}
@@ -1441,6 +1444,20 @@ func suppressNullTarget(k, old, new string, d *schema.ResourceData) bool {
 	}
 
 	return false
+}
+
+const isLBPoolDefaultHealthMonitorCode = "200"
+
+func suppressDefaultHealthMonitorCodes(k, old, new string, d *schema.ResourceData) bool {
+	o, _ := d.GetChange("health_monitor.0.response.0.codes")
+	oldCodes, _ := o.([]interface{})
+	if len(oldCodes) != 1 || oldCodes[0] != isLBPoolDefaultHealthMonitorCode {
+		return false
+	}
+	if strings.HasSuffix(k, ".#") {
+		return new == "0"
+	}
+	return old == isLBPoolDefaultHealthMonitorCode && new == ""
 }
 
 func ResourceIBMIsLbPoolMapToLoadBalancerPoolHealthMonitorPrototype(
