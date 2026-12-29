@@ -164,6 +164,10 @@ func lbPoolMembersState(members []vpcv1.LoadBalancerPoolMember, opts lbSettleOpt
 			continue
 		}
 		found = true
+		if opts.MemberAbsent {
+			// Whatever its status is, the member has to disappear.
+			return lbSettleStatePending, nil
+		}
 		switch core.StringNilMapper(member.ProvisioningStatus) {
 		case vpcv1.LoadBalancerPoolMemberProvisioningStatusActiveConst:
 		case vpcv1.LoadBalancerPoolMemberProvisioningStatusFailedConst:
@@ -174,13 +178,8 @@ func lbPoolMembersState(members []vpcv1.LoadBalancerPoolMember, opts lbSettleOpt
 			return lbSettleStatePending, nil
 		}
 	}
-	if opts.MemberID != "" {
-		if opts.MemberAbsent && found {
-			return lbSettleStatePending, nil
-		}
-		if !opts.MemberAbsent && !found {
-			return "", fmt.Errorf("load balancer pool member (%s) not found", opts.MemberID)
-		}
+	if opts.MemberID != "" && !opts.MemberAbsent && !found {
+		return "", fmt.Errorf("load balancer pool member (%s) not found", opts.MemberID)
 	}
 	return lbSettleStateReady, nil
 }

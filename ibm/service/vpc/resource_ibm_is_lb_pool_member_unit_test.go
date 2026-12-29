@@ -39,6 +39,10 @@ type fakeLBMember struct {
 	Weight int64
 	Target map[string]interface{}
 	Status string
+	// Deleted members stay listed as failed for Linger more list calls, or
+	// for ever if Linger is negative.
+	Deleted bool
+	Linger  int
 }
 
 // fakeLBAPI is an in-memory load balancer with one pool. Each mutation makes the
@@ -49,6 +53,7 @@ type fakeLBAPI struct {
 	algorithm     string
 	instanceGroup bool
 	refuseEmpty   bool
+	lingerDeletes int    // list calls that a deleted member stays listed as failed, negative for ever
 	newStatus     string // status of created members, active if empty
 	gone          bool
 	failNext      bool
@@ -104,9 +109,18 @@ func (f *fakeLBAPI) json(m *fakeLBMember) map[string]interface{} {
 
 func (f *fakeLBAPI) list() map[string]interface{} {
 	members := []interface{}{}
+	kept := []*fakeLBMember{}
 	for _, m := range f.members {
+		if m.Deleted && m.Linger >= 0 {
+			if m.Linger == 0 {
+				continue
+			}
+			m.Linger--
+		}
+		kept = append(kept, m)
 		members = append(members, f.json(m))
 	}
+	f.members = kept
 	return map[string]interface{}{"members": members}
 }
 
@@ -210,7 +224,11 @@ func (f *fakeLBAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 				reply(200, f.json(m))
 			case http.MethodDelete:
-				f.members = append(f.members[:i:i], f.members[i+1:]...)
+				if f.lingerDeletes != 0 {
+					m.Status, m.Deleted, m.Linger = "failed", true, f.lingerDeletes
+				} else {
+					f.members = append(f.members[:i:i], f.members[i+1:]...)
+				}
 				reply(202, nil)
 			}
 			f.pending = 2
@@ -303,4 +321,18 @@ func TestLBPoolMemberUpdateSendsOnlyChanges(t *testing.T) {
 	_, diags := resourceMember.Apply(context.Background(), d.State(), diff, meta)
 	requireNoDiagErrors(t, diags)
 	assert.Equal(t, []string{`PATCH members/m01 {"port":81}`}, fake.take())
+}
+
+// The API can list a deleted member as failed for a few more seconds. The delete
+// has to wait until the member is gone, and not stop with an error.
+func TestLBPoolMemberDeleteWaitsForFailedMemberToDisappear(t *testing.T) {
+	fake, meta := newFakeLB(t, "round_robin")
+	d := lbSingleMemberData(t, "", map[string]interface{}{"port": 80, "target_address": "10.0.0.1"})
+	requireNoDiagErrors(t, resourceIBMISLBPoolMemberCreate(context.Background(), d, meta))
+
+	fake.members[0].Status = "failed"
+	fake.lingerDeletes = 3
+	requireNoDiagErrors(t, resourceIBMISLBPoolMemberDelete(context.Background(), d, meta))
+	assert.Empty(t, fake.members)
+	assert.Empty(t, d.Id())
 }
