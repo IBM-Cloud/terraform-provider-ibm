@@ -103,7 +103,7 @@ func TestValidateUserPassword(t *testing.T) {
 		{
 			user: DatabaseUser{
 				Username: "testy",
-				Password: unknownVariableValue,
+				Password: unknownVariableValue, // pragma: allowlist secret
 				Type:     "database",
 			},
 			expectedError: "",
