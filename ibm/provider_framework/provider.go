@@ -535,5 +535,6 @@ func (p *frameworkProvider) Actions(ctx context.Context) []func() action.Action 
 		kubernetes.NewContainerVpcBareMetalWorkerReloadAction,
 		registry.NewCrPlanUpgradeAction,
 		kubernetes.NewContainerVpcWorkerReloadAction,
+		kubernetes.NewContainerVpcWorkerUpdateAction,
 	}
 }
