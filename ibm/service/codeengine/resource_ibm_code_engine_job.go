@@ -581,6 +581,7 @@ func resourceIbmCodeEngineJobRead(context context.Context, d *schema.ResourceDat
 			}
 			runEnvVariables = append(runEnvVariables, runEnvVariablesItemMap)
 		}
+		runEnvVariables = alignJobEnvVariablesOrder(d.Get("run_env_variables").([]interface{}), runEnvVariables)
 		if err = d.Set("run_env_variables", runEnvVariables); err != nil {
 			err = fmt.Errorf("Error setting run_env_variables: %s", err)
 			return flex.DiscriminatedTerraformErrorf(err, err.Error(), "ibm_code_engine_job", "read", "set-run_env_variables").GetDiag()
@@ -948,6 +949,49 @@ func ResourceIbmCodeEngineJobEnvVarToMap(model *codeenginev2.EnvVar) (map[string
 		modelMap["value"] = *model.Value
 	}
 	return modelMap, nil
+}
+
+// alignJobEnvVariablesOrder returns the environment variables read from the API in the order of
+// the prior state, because the service can return the same variables in a different order.
+// Variables are matched by name. Full secret and config map references, and variables that share
+// a name, keep their relative API order, since that order can decide which value takes effect.
+// Variables that are not in the prior state are appended in API order.
+func alignJobEnvVariablesOrder(prior []interface{}, current []map[string]interface{}) []map[string]interface{} {
+	matchKey := func(envVar map[string]interface{}) string {
+		switch envVarType, _ := envVar["type"].(string); envVarType {
+		case "config_map_full_reference", "secret_full_reference":
+			return "full_reference"
+		}
+		name, _ := envVar["name"].(string)
+		return "name:" + name
+	}
+
+	indexesByKey := make(map[string][]int, len(current))
+	for i, envVar := range current {
+		key := matchKey(envVar)
+		indexesByKey[key] = append(indexesByKey[key], i)
+	}
+
+	aligned := make([]map[string]interface{}, 0, len(current))
+	used := make([]bool, len(current))
+	for _, v := range prior {
+		envVar, ok := v.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		key := matchKey(envVar)
+		if indexes := indexesByKey[key]; len(indexes) > 0 {
+			aligned = append(aligned, current[indexes[0]])
+			used[indexes[0]] = true
+			indexesByKey[key] = indexes[1:]
+		}
+	}
+	for i, envVar := range current {
+		if !used[i] {
+			aligned = append(aligned, envVar)
+		}
+	}
+	return aligned
 }
 
 func ResourceIbmCodeEngineJobVolumeMountToMap(model *codeenginev2.VolumeMount) (map[string]interface{}, error) {

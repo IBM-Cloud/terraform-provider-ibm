@@ -54,6 +54,7 @@ You can specify the following arguments for this resource.
   * Constraints: The default value is `false`.
 * `run_env_variables` - (Optional, List) References to config maps, secrets or literal values, which are defined by the function owner and are exposed as environment variables in the job run.
   * Constraints: The maximum length is `100` items. The minimum length is `0` items.
+  * Note: If the service returns the same variables in a different order, for example after the job is updated outside of Terraform, no change is reported. A different order of full secret or config map references, or of variables with the same name, is still reported, because it can affect which value is used.
 Nested schema for **run_env_variables**:
 	* `key` - (Optional, String) The key to reference as environment variable.
 	  * Constraints: The maximum length is `253` characters. The minimum length is `1` character. The value must match regular expression `/^[\\-._a-zA-Z0-9]+$/`.
