@@ -190,6 +190,108 @@ func TestAccIbmCodeEngineJobExtended(t *testing.T) {
 	})
 }
 
+func TestAccIbmCodeEngineJobEnvVariablesOrder(t *testing.T) {
+	var conf codeenginev2.Job
+	name := fmt.Sprintf("tf-job-env-order-%d", acctest.RandIntRange(10, 1000))
+	imageReference := "icr.io/codeengine/helloworld"
+	projectID := acc.CeProjectId
+
+	envVars := `run_env_variables {
+		type  = "literal"
+		name  = "key1"
+		value = "value1"
+	}
+
+	run_env_variables {
+		type  = "literal"
+		name  = "key2"
+		value = "value2"
+	}
+
+	run_env_variables {
+		type  = "literal"
+		name  = "key3"
+		value = "value3"
+	}`
+
+	config := testAccCheckIbmCodeEngineJobConfigBasic(projectID, name, imageReference, envVars)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { acc.TestAccPreCheck(t) },
+		Providers:    acc.TestAccProviders,
+		CheckDestroy: testAccCheckIbmCodeEngineJobDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccCheckIbmCodeEngineJobExists("ibm_code_engine_job.code_engine_job_instance", conf),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.#", "3"),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.0.name", "key1"),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.1.name", "key2"),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.2.name", "key3"),
+				),
+			},
+			{
+				// The same variables in a different order must not be reported as a change
+				PreConfig: func() {
+					testAccIbmCodeEngineJobPatchEnvVariables(t, projectID, name, [][2]string{{"key3", "value3"}, {"key1", "value1"}, {"key2", "value2"}})
+				},
+				Config:   config,
+				PlanOnly: true,
+			},
+			{
+				// A changed value must still be reported
+				PreConfig: func() {
+					testAccIbmCodeEngineJobPatchEnvVariables(t, projectID, name, [][2]string{{"key3", "value3"}, {"key1", "changed"}, {"key2", "value2"}})
+				},
+				Config:             config,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				// An added variable must still be reported
+				PreConfig: func() {
+					testAccIbmCodeEngineJobPatchEnvVariables(t, projectID, name, [][2]string{{"key4", "value4"}, {"key3", "value3"}, {"key1", "value1"}, {"key2", "value2"}})
+				},
+				Config:             config,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config: config,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.#", "3"),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.0.name", "key1"),
+					resource.TestCheckResourceAttr("ibm_code_engine_job.code_engine_job_instance", "run_env_variables.0.value", "value1"),
+				),
+			},
+		},
+	})
+}
+
+// testAccIbmCodeEngineJobPatchEnvVariables replaces the environment variables of a job outside of Terraform.
+func testAccIbmCodeEngineJobPatchEnvVariables(t *testing.T, projectID string, name string, envVars [][2]string) {
+	codeEngineClient, err := acc.TestAccProvider.Meta().(conns.ClientSession).CodeEngineV2()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, response, err := codeEngineClient.GetJob(codeEngineClient.NewGetJobOptions(projectID, name))
+	if err != nil {
+		t.Fatalf("Error getting code_engine_job (%s): %s", name, err)
+	}
+
+	runEnvVariables := []map[string]interface{}{}
+	for _, envVar := range envVars {
+		runEnvVariables = append(runEnvVariables, map[string]interface{}{"type": "literal", "name": envVar[0], "value": envVar[1]})
+	}
+
+	updateJobOptions := codeEngineClient.NewUpdateJobOptions(projectID, name, response.Headers.Get("Etag"), map[string]interface{}{"run_env_variables": runEnvVariables})
+	if _, _, err = codeEngineClient.UpdateJob(updateJobOptions); err != nil {
+		t.Fatalf("Error updating code_engine_job (%s): %s", name, err)
+	}
+}
+
 func testAccCheckIbmCodeEngineJobConfigBasic(projectID string, name string, imageReference string, envVars string) string {
 	return fmt.Sprintf(`
 		data "ibm_code_engine_project" "code_engine_project_instance" {
